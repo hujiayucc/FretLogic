@@ -1,0 +1,237 @@
+package com.hujiayucc.fretlogic.ui.navigation
+import com.hujiayucc.fretlogic.ui.shared.*
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.hujiayucc.fretlogic.R
+import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
+import com.hujiayucc.fretlogic.data.BottomNavigationStyle
+import com.hujiayucc.fretlogic.ui.theme.LiquidGlassBackdrop
+import com.hujiayucc.fretlogic.ui.theme.LocalFretLogicTheme
+
+private val standardNavigationBarHeight = 80.dp
+private val floatingTopPadding = 7.dp
+private val floatingBottomPadding = 4.dp
+private val navigationTopSpacing = 8.dp
+private val floatingBottomGap = 6.dp
+
+internal fun navigationBarHeight(style: BottomNavigationStyle): Dp =
+    if (style == BottomNavigationStyle.COMPACT) 64.dp else standardNavigationBarHeight
+
+private fun navigationContainerHeight(style: BottomNavigationStyle): Dp =
+    navigationBarHeight(style) + navigationTopSpacing +
+        if (style == BottomNavigationStyle.COMPACT) 0.dp else floatingTopPadding + floatingBottomPadding
+
+internal fun navigationClearance(style: BottomNavigationStyle): Dp =
+    navigationContainerHeight(style) + if (style == BottomNavigationStyle.COMPACT) 0.dp else floatingBottomGap
+
+@Composable
+internal fun NavigationPreview(style: BottomNavigationStyle, appearance: BottomNavigationAppearance) {
+    val tokens = LocalFretLogicTheme.current
+    val label = stringResource(R.string.label_navigation_preview)
+    val shape = RoundedCornerShape(14.dp)
+    val backdrop = if (appearance.hasLiveBackdrop()) rememberNavigationBackdropSource() else null
+    var selectedPage by rememberSaveable { mutableStateOf(WorkbenchPage.EXPLORER) }
+
+    Box(
+        Modifier.fillMaxWidth().height(navigationClearance(style) + 28.dp)
+            .clip(shape).border(1.dp, tokens.borderColors.last(), shape)
+            .semantics { contentDescription = label }
+    ) {
+        Box(Modifier.matchParentSize().recordNavigationBackdrop(backdrop)) {
+            LiquidGlassBackdrop(Modifier.matchParentSize())
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 14.dp, vertical = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+            ) {
+                for (chord in listOf("C", "Am", "F", "G")) {
+                    Text(
+                        chord,
+                        Modifier.background(tokens.accentColor.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        color = tokens.textSecondary,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        }
+        WorkbenchNavigation(
+            style, appearance, selectedPage, Modifier.align(Alignment.BottomCenter), navigationBackdrop = backdrop
+        ) { selectedPage = it }
+    }
+}
+
+@Composable
+internal fun NavigationAppearanceSurface(
+    appearance: BottomNavigationAppearance,
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
+    backdrop: NavigationBackdropSource? = null,
+    page: NavigationBackdropSource? = null,
+    floating: Boolean = false,
+    defaultBackgroundAlpha: Float = 0.35f,
+    clearGlassSurface: Boolean = false,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val tokens = LocalFretLogicTheme.current
+    val glass = appearance == BottomNavigationAppearance.LIQUID_GLASS
+    val background = when (appearance) {
+        BottomNavigationAppearance.DEFAULT -> if (tokens.isDarkChrome) {
+            tokens.cardSurface.copy(alpha = (defaultBackgroundAlpha + 0.32f).coerceAtMost(0.88f))
+        } else {
+            Color.White.copy(alpha = defaultBackgroundAlpha)
+        }
+        BottomNavigationAppearance.LIQUID_GLASS,
+        BottomNavigationAppearance.GAUSSIAN_BLUR,
+        BottomNavigationAppearance.OUTLINE -> Color.Transparent
+        BottomNavigationAppearance.FLAT -> tokens.cardSurface
+    }
+    val border = when {
+        glass && !clearGlassSurface -> BorderStroke(1.dp, Brush.linearGradient(listOf(
+            Color.White.copy(alpha = if (tokens.isDarkChrome) 0.42f else 0.94f),
+            tokens.textSecondary.copy(alpha = 0.16f),
+            Color.White.copy(alpha = if (tokens.isDarkChrome) 0.22f else 0.72f)
+        )))
+        appearance == BottomNavigationAppearance.OUTLINE ->
+            BorderStroke(1.dp, tokens.textSecondary.copy(alpha = 0.38f))
+        floating && appearance != BottomNavigationAppearance.FLAT ->
+            BorderStroke(1.dp, tokens.borderColors.last())
+        else -> null
+    }
+    val overlay = when (appearance) {
+        BottomNavigationAppearance.LIQUID_GLASS -> if (clearGlassSurface) {
+            Modifier
+        } else {
+            Modifier.background(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = if (tokens.isDarkChrome) 0.19f else 0.30f),
+                    0.16f to Color.Transparent,
+                    0.85f to Color.Transparent,
+                    1f to tokens.accentColor.copy(alpha = 0.12f)
+                )
+            )
+        }
+        BottomNavigationAppearance.GAUSSIAN_BLUR ->
+            Modifier.background(tokens.cardSurface.copy(alpha = if (tokens.isDarkChrome) 0.48f else 0.32f))
+        else -> Modifier
+    }
+
+    Surface(modifier = modifier, shape = shape, color = background, border = border) {
+        Box(Modifier.navigationBackdrop(appearance, backdrop, page).then(overlay)) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun WorkbenchNavigation(
+    style: BottomNavigationStyle,
+    appearance: BottomNavigationAppearance,
+    selectedPage: WorkbenchPage,
+    modifier: Modifier = Modifier,
+    navigationBackdrop: NavigationBackdropSource? = null,
+    navigationPage: NavigationBackdropSource? = null,
+    bottomInset: Dp = 0.dp,
+    onSelect: (WorkbenchPage) -> Unit
+) {
+    val tokens = LocalFretLogicTheme.current
+    val names = listOf(R.string.tab_chords, R.string.tab_harmony, R.string.tab_transpose, R.string.tab_lab, R.string.tab_scores)
+    val glyphs = listOf("♩", "◉", "⇄", "≡", "♫")
+    val compact = style == BottomNavigationStyle.COMPACT
+    val pill = style != BottomNavigationStyle.COMPACT
+    val glass = appearance == BottomNavigationAppearance.LIQUID_GLASS
+    val flat = appearance == BottomNavigationAppearance.FLAT
+    val outline = appearance == BottomNavigationAppearance.OUTLINE
+    val shape = when {
+        appearance == BottomNavigationAppearance.LIQUID_GLASS -> CircleShape
+        outline -> RoundedCornerShape(14.dp)
+        pill -> RoundedCornerShape(if (flat) 12.dp else 22.dp)
+        else -> RectangleShape
+    }
+    val frame = when {
+        pill -> modifier.padding(start = 12.dp, end = 12.dp, bottom = floatingBottomGap).widthIn(max = 380.dp)
+        glass -> modifier.padding(horizontal = 12.dp)
+        outline -> modifier.padding(horizontal = 12.dp)
+        else -> modifier
+    }
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = tokens.accentColor,
+        selectedTextColor = if (flat || compact && glass) tokens.accentColor else tokens.textPrimary,
+        indicatorColor = if (flat) Color.Transparent else tokens.accentColor.copy(alpha = if (glass) 0.14f else 0.20f),
+        unselectedIconColor = tokens.textSecondary,
+        unselectedTextColor = tokens.textSecondary
+    )
+    val itemHorizontalPadding = if (glass) 12.dp else 0.dp
+
+    NavigationAppearanceSurface(
+        appearance = appearance,
+        modifier = frame.fillMaxWidth().height(navigationContainerHeight(style) + bottomInset),
+        shape = shape,
+        backdrop = navigationBackdrop,
+        page = navigationPage,
+        floating = pill
+    ) {
+        NavigationBar(
+            windowInsets = WindowInsets(0),
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .offset(y = -(bottomInset +
+                    if (pill) floatingBottomPadding + navigationTopSpacing / 2 else 0.dp))
+                .padding(horizontal = itemHorizontalPadding)
+                .height(navigationBarHeight(style)),
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp
+        ) {
+            WorkbenchPage.entries.forEach { page ->
+                val name = stringResource(names[page.ordinal])
+                val label: @Composable () -> Unit = {
+                    Text(name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelSmall)
+                }
+                NavigationBarItem(
+                    selected = selectedPage == page,
+                    onClick = { onSelect(page) },
+                    colors = itemColors,
+                    icon = if (compact) label else ({ Text(glyphs[page.ordinal]) }),
+                    label = if (compact) null else label
+                )
+            }
+        }
+    }
+}

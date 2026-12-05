@@ -1,0 +1,230 @@
+package com.hujiayucc.fretlogic.core.theory.codec
+
+import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
+import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
+import com.hujiayucc.fretlogic.core.theory.model.Progression
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+sealed interface ImportedScoreDocument {
+    val bpm: Int
+
+    data class Tablature(
+        val score: TablatureScore,
+        val preview: TablatureImportPreview
+    ) : ImportedScoreDocument {
+        override val bpm: Int get() = score.bpm
+    }
+
+    data class ChordSheet(
+        val progression: Progression,
+        override val bpm: Int
+    ) : ImportedScoreDocument
+}
+
+/** Round-trip JSON encoder/decoder for `fretlogic-score` exports (both TAB and chord sheets). */
+object ScoreDocumentCodec {
+    private val json = JsonProgressionCodec.json
+    private val validNoteArts = setOf(
+        "PICK", "HAMMER", "PULL", "SLIDE", "SLIDE_IN", "SLIDE_OUT", "VIBRATO",
+        "STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN", "BEND_UP", "BEND_HALF_UP",
+        "BEND_QUARTER", "BEND_UP_REL", "BEND_HOLD_UP", "PREBEND_REL", "VIB_BEND_TAIL",
+        "TAP", "TRILL", "HARMONIC", "PALM_MUTE", "LET_RING", "DEAD_NOTE", "TIE"
+    )
+    private val validEventArts = validNoteArts + "CHORD"
+
+    fun looksLikeScoreJson(raw: String): Boolean {
+        val trimmed = raw.trimStart()
+        if (!trimmed.startsWith("{")) return false
+        val root = runCatching { Json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull() ?: return false
+        return (root["format"] as? JsonPrimitive)?.contentOrNull == "fretlogic-score"
+    }
+
+    fun encodeTablature(
+        tab: TablatureScore,
+        tuningId: String,
+        openMidiNotes: List<Int>,
+        capo: Int,
+        bpm: Int
+    ): String = buildJsonObject {
+        put("format", "fretlogic-score")
+        put("schemaVersion", 1)
+        put("bpm", bpm)
+        put("capo", capo)
+        put("tuningId", tuningId)
+        putJsonArray("openMidiNotes") { openMidiNotes.forEach { add(it) } }
+        put("kind", "tablature")
+        put("timeSignatureNumerator", tab.timeSignatureNumerator)
+        put("beatUnit", tab.beatUnit)
+        put("beatsPerBar", tab.beatsPerBar)
+        put("ticksPerBeat", tab.ticksPerBeat)
+        put("measureTicks", tab.measureTicks)
+        put("measureCount", tab.measureCount)
+        putJsonArray("systemEndMeasures") { tab.systemEndMeasures.forEach { add(it) } }
+        putJsonArray("chordMarks") {
+            tab.chordMarks.forEach { mark ->
+                addJsonObject {
+                    put("measure", mark.measure)
+                    put("startTick", mark.startTick)
+                    put("chordSymbol", mark.chordSymbol)
+                }
+            }
+        }
+        putJsonArray("events") {
+            tab.events.forEach { event ->
+                addJsonObject {
+                    put("measure", event.measure)
+                    put("startTick", event.startTick)
+                    put("durationTicks", event.durationTicks)
+                    put("art", event.art)
+                    putJsonArray("notes") {
+                        event.notes.forEach { note ->
+                            addJsonObject {
+                                put("stringNumber", note.stringNumber)
+                                put("fret", note.fret)
+                                put("art", note.art)
+                                put("velocity", note.velocity)
+                                put("chordReference", note.chordReference)
+                                note.durationTicks?.let { put("durationTicks", it) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }.toString()
+
+    fun encodeProgression(
+        progression: Progression,
+        tuningId: String,
+        openMidiNotes: List<Int>,
+        capo: Int,
+        bpm: Int
+    ): String = buildJsonObject {
+        put("format", "fretlogic-score")
+        put("schemaVersion", 1)
+        put("bpm", bpm)
+        put("capo", capo)
+        put("tuningId", tuningId)
+        putJsonArray("openMidiNotes") { openMidiNotes.forEach { add(it) } }
+        put("kind", "chordProgression")
+        put("progression", json.parseToJsonElement(JsonProgressionCodec.encode(progression)))
+    }.toString()
+
+    fun decode(
+        raw: String,
+        customQualities: List<ChordQualitySpec> = emptyList()
+    ): Result<ImportedScoreDocument> = runCatching {
+        val root = json.parseToJsonElement(raw).jsonObject
+        require(root.string("format") == "fretlogic-score") { "Unsupported score format" }
+        require(root.int("schemaVersion") == 1) { "Unsupported score schema version" }
+        val bpm = root.int("bpm") ?: error("Missing bpm")
+        when (root.string("kind")) {
+            "tablature" -> {
+                require(bpm in 40..240) { "Tempo out of range" }
+                val numerator = root.int("timeSignatureNumerator") ?: error("Missing numerator")
+                val beatUnit = root.int("beatUnit") ?: error("Missing beatUnit")
+                val ticksPerBeat = root.int("ticksPerBeat") ?: error("Missing ticksPerBeat")
+                val measureTicks = root.int("measureTicks") ?: error("Missing measureTicks")
+                val measureCount = root.int("measureCount") ?: error("Missing measureCount")
+                require(numerator in 1..16 && beatUnit in setOf(2, 4, 8, 16) && ticksPerBeat in 1..16)
+                require(measureCount > 0)
+                val expectedMeasureTicks = (numerator * 4 * ticksPerBeat) / beatUnit
+                require((numerator * 4 * ticksPerBeat) % beatUnit == 0 && expectedMeasureTicks == measureTicks)
+                val beatsPerBar = numerator * 4f / beatUnit
+
+                val systemEnds = (root["systemEndMeasures"] as? JsonArray).orEmpty().mapNotNull {
+                    (it as? JsonPrimitive)?.intOrNull
+                }.filter { it in 1..measureCount }.distinct().sorted()
+                    .ifEmpty { listOf(measureCount) }
+
+                val chordMarks = (root["chordMarks"] as? JsonArray).orEmpty().map { element ->
+                    val obj = element.jsonObject
+                    val measure = obj.int("measure") ?: error("Missing chord mark measure")
+                    val startTick = obj.int("startTick") ?: error("Missing chord mark startTick")
+                    val symbol = obj.string("chordSymbol") ?: error("Missing chordSymbol")
+                    require(measure in 1..measureCount && startTick in 0 until measureTicks)
+                    val parsedChord = ChordParser.parse(symbol, customQualities)
+                        ?: error("Unsupported chord symbol: $symbol")
+                    TablatureChordMark(measure, startTick, parsedChord.displayName())
+                }.sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick })
+                require(chordMarks.map { it.measure to it.startTick }.distinct().size == chordMarks.size) {
+                    "Duplicate chord mark on the same beat"
+                }
+
+                val events = (root["events"] as? JsonArray).orEmpty().mapNotNull { element ->
+                    val obj = element.jsonObject
+                    val measure = obj.int("measure") ?: error("Missing event measure")
+                    val startTick = obj.int("startTick") ?: error("Missing event startTick")
+                    val durationTicks = obj.int("durationTicks") ?: 1
+                    val art = obj.string("art") ?: "PICK"
+                    val notes = (obj["notes"] as? JsonArray).orEmpty().map { noteEl ->
+                        val noteObj = noteEl.jsonObject
+                        val stringNumber = noteObj.int("stringNumber") ?: error("Missing stringNumber")
+                        val fret = noteObj.int("fret") ?: error("Missing fret")
+                        val noteArt = noteObj.string("art") ?: "PICK"
+                        require(noteArt in validNoteArts) { "Unsupported note technique: $noteArt" }
+                        val velocity = (noteObj["velocity"] as? JsonPrimitive)?.floatOrNull ?: 0.85f
+                        val chordReference = (noteObj["chordReference"] as? JsonPrimitive)?.booleanOrNull ?: false
+                        val noteDuration = noteObj.int("durationTicks")
+                        TablatureNoteEvent(stringNumber, fret, noteArt, velocity, chordReference, noteDuration)
+                    }
+                    if (notes.isEmpty()) {
+                        require(art == "REST") { "Unsupported rest event technique: $art" }
+                        null
+                    } else {
+                        require(art in validEventArts) { "Unsupported event technique: $art" }
+                        TablatureScoreEvent(measure, startTick, durationTicks, art, notes)
+                    }
+                }
+
+                val baseScore = TablatureScore(
+                    bpm = bpm,
+                    timeSignatureNumerator = numerator,
+                    beatUnit = beatUnit,
+                    beatsPerBar = beatsPerBar,
+                    ticksPerBeat = ticksPerBeat,
+                    measureTicks = measureTicks,
+                    measureCount = measureCount,
+                    events = emptyList(),
+                    systemEndMeasures = systemEnds,
+                    chordMarks = chordMarks
+                )
+                val validated = baseScore.withEditedEvents(events).getOrThrow()
+                val noteMeasures = validated.events.filter { it.notes.isNotEmpty() }.mapTo(hashSetOf()) { it.measure }
+                val rests = (1..validated.measureCount).filterNot { it in noteMeasures }.toSet()
+                ImportedScoreDocument.Tablature(
+                    score = validated,
+                    preview = TablatureImportPreview(
+                        score = validated,
+                        ignoredNumbers = 0,
+                        confirmedRestMeasures = rests,
+                        pageEndMeasures = listOf(validated.measureCount)
+                    )
+                )
+            }
+            "chordProgression" -> {
+                val progressionElement = root["progression"] ?: error("Missing progression")
+                val progression = JsonProgressionCodec.decode(json.encodeToString(progressionElement)).getOrThrow()
+                ImportedScoreDocument.ChordSheet(progression, bpm.coerceIn(40, 200))
+            }
+            else -> error("Unsupported score document kind")
+        }
+    }
+
+    private fun JsonObject.string(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.int(key: String): Int? = (get(key) as? JsonPrimitive)?.intOrNull
+}

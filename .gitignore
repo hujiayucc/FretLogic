@@ -1,0 +1,51 @@
+# Gradle & Kotlin build outputs
+build/
+.gradle/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Android packages & compiled binaries
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.hprof
+
+# Local configuration & signing secrets
+local.properties
+keystore.properties
+signing.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# IDE & editor files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.swp
+*.swo
+*~
+
+# Python helper caches
+__pycache__/
+*.py[cod]
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local notes & private score samples
+HANDOFF.md
+/Sample/
+/guitar-tab-example/

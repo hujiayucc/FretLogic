@@ -1,0 +1,153 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - "[0-9]*-[0-9]*.[0-9]*.[0-9]*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, sign, and publish APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version from tag
+        id: version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^([1-9][0-9]*)-([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "Tag must be versionCode-versionName, for example 2-1.0.1." >&2
+            exit 1
+          fi
+          echo "code=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "name=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+          echo "title=v${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Missing KEYSTORE_BASE64 repository secret." >&2; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "Missing KEYSTORE_PASSWORD repository secret." >&2; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing KEY_ALIAS repository secret." >&2; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing KEY_PASSWORD repository secret." >&2; exit 1; }
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager" || { echo "sdkmanager not found under ANDROID_HOME=$ANDROID_HOME" >&2; exit 1; }
+          set +o pipefail
+          yes | "$sdkmanager" --licenses >/dev/null
+          yes | "$sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"
+          set -o pipefail
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          keystore="$RUNNER_TEMP/fretlogic-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+
+      - name: Build and sign ABI APKs
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          ./gradlew :app:assembleRelease --no-daemon --console=plain
+          -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/37.0.0/aapt2"
+          -PreleaseVersionCode=${{ steps.version.outputs.code }}
+          -PreleaseVersionName=${{ steps.version.outputs.name }}
+
+      - name: Verify APK ABIs and v2/v3 signatures
+        env:
+          RELEASE_VERSION_CODE: ${{ steps.version.outputs.code }}
+          RELEASE_VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import os
+          import subprocess
+          import zipfile
+
+          output = Path("app/build/outputs/apk/release")
+          metadata = json.loads((output / "output-metadata.json").read_text())
+          for element in metadata["elements"]:
+              if (element["versionCode"] != int(os.environ["RELEASE_VERSION_CODE"]) or
+                      element["versionName"] != os.environ["RELEASE_VERSION_NAME"]):
+                  raise SystemExit(f"Unexpected version metadata in {element['outputFile']}")
+          expected = {
+              "app-release-arm64-v8a.apk": {"arm64-v8a"},
+              "app-release-armeabi-v7a.apk": {"armeabi-v7a"},
+              "app-release-x86.apk": {"x86"},
+              "app-release-x86_64.apk": {"x86_64"},
+              "app-release-universal.apk": {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"},
+          }
+          apksigner = Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0/apksigner"
+          for filename, expected_abis in expected.items():
+              apk = output / filename
+              if not apk.is_file():
+                  raise SystemExit(f"Missing APK: {apk}")
+              with zipfile.ZipFile(apk) as package:
+                  actual_abis = {
+                      name.split("/")[1]
+                      for name in package.namelist()
+                      if name.startswith("lib/") and name.endswith(".so")
+                  }
+              if actual_abis != expected_abis:
+                  raise SystemExit(f"{filename}: expected {expected_abis}, found {actual_abis}")
+              verified = subprocess.run(
+                  [str(apksigner), "verify", "--verbose", str(apk)],
+                  check=True, capture_output=True, text=True
+              ).stdout
+              for scheme in ("v2", "v3"):
+                  line = f"Verified using {scheme} scheme (APK Signature Scheme {scheme}): true"
+                  if line not in verified:
+                      raise SystemExit(f"{filename}: {scheme} signature verification failed")
+              print(f"{filename}: {sorted(actual_abis)}; v2 and v3 signatures verified")
+          PY
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ steps.version.outputs.title }}
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/release/app-release-arm64-v8a.apk
+            app/build/outputs/apk/release/app-release-armeabi-v7a.apk
+            app/build/outputs/apk/release/app-release-x86.apk
+            app/build/outputs/apk/release/app-release-x86_64.apk
+            app/build/outputs/apk/release/app-release-universal.apk

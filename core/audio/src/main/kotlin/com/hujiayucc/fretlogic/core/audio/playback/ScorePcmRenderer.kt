@@ -1,0 +1,268 @@
+package com.hujiayucc.fretlogic.core.audio.playback
+
+import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
+import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
+import com.hujiayucc.fretlogic.core.theory.model.BeatActionType
+import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
+import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
+import com.hujiayucc.fretlogic.core.theory.model.RhythmPattern
+import com.hujiayucc.fretlogic.core.theory.model.Tuning
+import kotlin.math.roundToLong
+
+/** Sample clock and stereo PCM source shared by device playback and reference-WAV tests. */
+class ScorePcmRenderer private constructor(
+    private val createSynth: (SoundBankPreset, Float) -> ScoreSynth,
+    val sampleRate: Int,
+    initialBank: SoundBankPreset,
+    initialBrightness: Float,
+    private val bars: Int,
+    startBarIndex: Int,
+    startTickInBar: Int,
+    private val ticksPerBar: Int,
+    private val ticksPerBeat: Double,
+    bpm: Int,
+    private val loop: Boolean,
+    countIn: Boolean,
+    private val metronome: Boolean,
+    private val notes: Map<Int, List<Pluck>>,
+    private val chucks: Map<Int, Double>,
+    private val chordShapes: List<IntArray>
+) {
+    private data class Pluck(val string: Int, val fret: Int, val art: ScoreSynth.Art, val velocity: Double,
+        val duration: Double, val delay: Double = 0.0, val pickPosition: Double? = null)
+    private val framesPerTick = sampleRate * 60.0 / bpm / ticksPerBeat
+    private val totalTicks = bars.toLong() * ticksPerBar
+    private var bank = initialBank
+    private var brightness = initialBrightness
+    private var synth = createSynth(bank, brightness)
+    private var soundingBank = initialBank
+    private var previousSynth: ScoreSynth? = null
+    private val transitionFrames = sampleRate / 125 // 8 ms between instruments
+    private val transitionPcm = ShortArray(2 * transitionFrames)
+    private var transitionRemaining = 0
+
+    /** Called by the score worker between buffers. New notes use the new bank at the current tick. */
+    internal fun selectInstrument(selected: SoundBankPreset) {
+        if (bank == selected) return
+        bank = selected
+        brightness = selected.brightness
+    }
+
+    private var firstScoreTick = startBarIndex.toLong() * ticksPerBar + startTickInBar
+    private var introTicks = if (countIn) ticksPerBar else 0
+    private var tick = 0L
+    private var cursor = 0L
+    private var nextBoundary = 0L
+    private var lastClick = -sampleRate.toLong()
+    private var accent = false
+    private var tailStart = ((introTicks + totalTicks - firstScoreTick) * framesPerTick).roundToLong()
+
+    /** Start a fresh audio clock with the existing note plan and no voices from before the jump. */
+    internal fun seekToBar(index: Int) {
+        require(index in 0 until bars)
+        synth = createSynth(bank, brightness)
+        soundingBank = bank
+        previousSynth = null
+        transitionRemaining = 0
+        firstScoreTick = index.toLong() * ticksPerBar
+        introTicks = 0
+        tick = 0
+        cursor = 0
+        nextBoundary = 0
+        lastClick = -sampleRate.toLong()
+        accent = false
+        tailStart = ((totalTicks - firstScoreTick) * framesPerTick).roundToLong()
+    }
+
+    val finished: Boolean get() = !loop && cursor >= tailStart + sampleRate
+
+    fun render(pcm: ShortArray, onTick: (PlaybackTick) -> Unit): Int =
+        renderTimed(pcm) { _, position -> onTick(position) }
+
+    internal fun renderTimed(pcm: ShortArray, onTick: (Long, PlaybackTick) -> Unit): Int {
+        var written = 0
+        val capacity = pcm.size / 2
+        while (written < capacity && !finished) {
+            val tail = !loop && cursor >= tailStart
+            if (!tail && cursor == nextBoundary) {
+                val countIn = tick < introTicks
+                val index = if (countIn) tick.toInt() else ((firstScoreTick + tick - introTicks) % totalTicks).toInt()
+                val step = index % ticksPerBar
+                val beat = (step / ticksPerBeat).roundToLong()
+                if ((metronome || countIn) && (beat * ticksPerBeat).roundToLong().toInt() == step) {
+                    lastClick = cursor
+                    accent = step == 0
+                }
+                val plucks = if (countIn) emptyList() else notes[index].orEmpty()
+                val chuck = if (countIn) null else chucks[index]
+                if (soundingBank != bank && (plucks.isNotEmpty() || chuck != null)) {
+                    previousSynth = synth
+                    transitionRemaining = transitionFrames
+                    synth = createSynth(bank, brightness)
+                    soundingBank = bank
+                }
+                chuck?.let(synth::chuck)
+                if (!countIn && step == 0 && chordShapes.isNotEmpty()) synth.changeChord(chordShapes[index / ticksPerBar])
+                if (chordShapes.isEmpty() && plucks.isNotEmpty()) synth.dampUnused(plucks.fold(0) { mask, p -> mask or (1 shl p.string) })
+                for (p in plucks) {
+                    if (p.pickPosition != null) synth.pick(p.string, p.fret, p.duration, p.art, p.delay, p.velocity, p.pickPosition)
+                    else synth.trigger(p.string, p.fret, p.duration, p.art, p.delay, p.velocity)
+                }
+                onTick(cursor, PlaybackTick(if (countIn) -1 else index / ticksPerBar, step,
+                    plucks.mapTo(mutableSetOf()) { 6 - it.string }, countIn))
+                tick++
+                nextBoundary = (tick * framesPerTick).roundToLong()
+            }
+            val end = if (tail) tailStart + sampleRate else nextBoundary
+            val n = minOf((capacity - written).toLong(), end - cursor).toInt()
+            val clickAge = (cursor - lastClick).coerceAtMost(sampleRate.toLong()).toInt()
+            val tailFrame = if (tail) (cursor - tailStart).toInt() else -1
+            val clicking = clickAge < sampleRate / 25
+            synth.render(pcm, written, n, tailFrame, clicking, clickAge, accent)
+            previousSynth?.let { previous ->
+                val frames = minOf(n, transitionRemaining)
+                previous.render(transitionPcm, 0, frames, tailFrame, clicking, clickAge, accent)
+                for (frame in 0 until frames) {
+                    val oldGain = (transitionRemaining - frame).toFloat() / transitionFrames
+                    for (channel in 0..1) {
+                        val i = (written + frame) * 2 + channel
+                        pcm[i] = (pcm[i] + oldGain * (transitionPcm[frame * 2 + channel] - pcm[i])).toInt().toShort()
+                    }
+                }
+                transitionRemaining -= frames
+                if (transitionRemaining == 0) previousSynth = null
+            }
+            cursor += n
+            written += n
+        }
+        return written
+    }
+
+    companion object {
+        const val SAMPLE_RATE = 48000
+        private fun instrument(tuning: Tuning, capo: Int, bank: SoundBankPreset, brightness: Float, rate: Int): ScoreSynth {
+            require(tuning.stringCount == 6)
+            val open = IntArray(7) { if (it == 0) 0 else tuning.openMidiNotes[6 - it] }
+            val type = when (bank) {
+                SoundBankPreset.ACOUSTIC_STEEL -> ScoreSynth.Instrument.STEEL_ACOUSTIC
+                SoundBankPreset.NYLON_CLASSICAL -> ScoreSynth.Instrument.NYLON_CLASSICAL
+                SoundBankPreset.ELECTRIC_CLEAN -> ScoreSynth.Instrument.ELECTRIC_CLEAN
+                SoundBankPreset.ELECTRIC_OVERDRIVE -> ScoreSynth.Instrument.ELECTRIC_OVERDRIVE
+                SoundBankPreset.FINGERSTYLE_BASS -> ScoreSynth.Instrument.FINGERSTYLE_BASS
+            }
+            return ScoreSynth(open, capo, type, (brightness - bank.brightness).toDouble(), rate)
+        }
+
+        @JvmOverloads
+        fun tablature(score: TablatureScore, tuning: Tuning, capo: Int, bpm: Int, bank: SoundBankPreset,
+            brightness: Float, loop: Boolean, countIn: Boolean, metronome: Boolean, startBarIndex: Int = 0,
+            sampleRate: Int = SAMPLE_RATE, startTickInBar: Int = 0): ScorePcmRenderer {
+            require(startBarIndex in 0 until score.measureCount)
+            require(startTickInBar in 0 until score.measureTicks)
+            val tempo = bpm.coerceIn(40, 240)
+            val voicingCache = HashMap<String, ChordVoicing?>()
+            fun resolveVoicing(symbol: String): ChordVoicing? = voicingCache.getOrPut(symbol) {
+                val chord = ChordParser.parse(symbol) ?: return@getOrPut null
+                VoicingGenerator.generateShapeOnCapo(chord, tuning, capo, limit = 1).firstOrNull()
+            }
+            val noteEvents = score.events.mapNotNull { event ->
+                if (event.notes.isEmpty()) return@mapNotNull null
+                val resolvedNotes = event.notes.map { note ->
+                    if (!note.chordReference) return@map note
+                    val mark = score.effectiveChordMarkFor(event.measure, event.startTick)
+                    val stringState = mark?.let { resolveVoicing(it.chordSymbol) }
+                        ?.strings
+                        ?.getOrNull(tuning.stringCount - note.stringNumber)
+                    val fret = stringState?.absoluteFret?.minus(capo)
+                    if (fret != null && fret in 0..24) {
+                        note.copy(fret = fret, chordReference = false)
+                    } else {
+                        note.copy(fret = 0, art = "DEAD_NOTE", chordReference = false)
+                    }
+                }
+                event.copy(notes = resolvedNotes)
+            }
+            val noteMap = noteEvents.groupBy {
+                (it.measure - 1) * score.measureTicks + it.startTick
+            }.mapValues { (tick, events) ->
+                events.flatMap { tabPlucks(it, tuning, capo, tempo, score.ticksPerBeat, tick) }
+            }
+            return ScorePcmRenderer({ next, tone -> instrument(tuning, capo, next, tone, sampleRate) }, sampleRate, bank, brightness,
+                score.measureCount, startBarIndex, startTickInBar, score.measureTicks,
+                score.ticksPerBeat.toDouble(), tempo, loop, countIn, metronome, noteMap, emptyMap(), emptyList())
+        }
+
+        private val strokes = setOf("STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN")
+
+        private fun tabPlucks(event: TablatureScoreEvent, tuning: Tuning, capo: Int, bpm: Int,
+            ticksPerBeat: Int, tick: Int): List<Pluck> {
+            fun duration(note: TablatureNoteEvent) =
+                (note.durationTicks ?: event.durationTicks) * 60.0 / bpm / ticksPerBeat
+            return event.notes.groupBy { if (it.art == "PICK" && event.art in strokes) event.art else it.art }
+                .flatMap { (art, notes) ->
+                    if (art in strokes) {
+                        val strings = notes.map {
+                            val index = 6 - it.stringNumber
+                            RhythmSequencer.StringPluckPlan(index, tuning.openMidiNotes[index] + capo + it.fret, 0f, it.velocity)
+                        }
+                        val fullChordDuration = notes.maxOf(::duration)
+                        val brush = RhythmSequencer.brush(strings, art == "STRUM_DOWN" || art == "ARP_ROLL",
+                            bpm, tick, rolled = art == "ARP_ROLL" || art == "ARP_DOWN")
+                        val durationByString = notes.associate { it.stringNumber to duration(it) }
+                        accompanimentPlucks(brush, tuning, capo, fullChordDuration).map { pluck ->
+                            pluck.copy(duration = durationByString[pluck.string] ?: pluck.duration)
+                        }
+                    } else {
+                        val technique = if (art == "TIE") ScoreSynth.Art.LET_RING else ScoreSynth.Art.valueOf(art)
+                        // Written block chords keep their simultaneous attack, including on a re-struck string.
+                        val position = if (art == "PICK" && event.notes.size > 1) 0.0 else null
+                        notes.map {
+                            Pluck(it.stringNumber, it.fret, technique, it.velocity.toDouble(), duration(it), pickPosition = position)
+                        }
+                    }
+                }
+        }
+
+        private fun accompanimentPlucks(plans: List<RhythmSequencer.StringPluckPlan>, tuning: Tuning, capo: Int,
+            duration: Double): List<Pluck> {
+            val secondsPerMs = RhythmSequencer.secondsPerDelayMs(plans, duration)
+            return plans.map { plan ->
+                val fret = plan.midiNote?.minus(tuning.openMidiNotes[plan.stringIndex] + capo)
+                Pluck(6 - plan.stringIndex, fret ?: 0, if (fret == null) ScoreSynth.Art.DEAD_NOTE else ScoreSynth.Art.PICK,
+                    plan.velocity.toDouble(), duration, plan.delayMs * secondsPerMs, plan.pickPositionOffset)
+            }
+        }
+
+        @JvmOverloads
+        fun chords(voicings: List<ChordVoicing>, pattern: RhythmPattern, bpm: Int, bank: SoundBankPreset,
+            brightness: Float, loop: Boolean, countIn: Boolean, metronome: Boolean, startBarIndex: Int = 0,
+            sampleRate: Int = SAMPLE_RATE, startTickInBar: Int = 0): ScorePcmRenderer {
+            require(startBarIndex in voicings.indices)
+            require(startTickInBar in 0 until pattern.stepsPerBar)
+            val tempo = bpm.coerceIn(40, 200)
+            val ticksPerBeat = pattern.stepsPerBar.toDouble() / pattern.beatsPerBar
+            val duration = 60.0 / tempo / ticksPerBeat
+            val noteMap = mutableMapOf<Int, List<Pluck>>()
+            val chucks = mutableMapOf<Int, Double>()
+            voicings.forEachIndexed { bar, voicing ->
+                pattern.steps.forEach { step ->
+                    val index = bar * pattern.stepsPerBar + step.stepIndex
+                    if (step.action == BeatActionType.CHUCK_MUTE) chucks[index] = step.velocity.toDouble()
+                    else noteMap[index] = accompanimentPlucks(
+                        RhythmSequencer.planRhythmStep(step, voicing, index, tempo), voicing.tuning, voicing.capo, duration)
+                }
+            }
+            val chordShapes = voicings.map { voicing ->
+                IntArray(6) { s -> voicing.strings[s].displayFret(voicing.capo) ?: -1 }
+            }
+            val first = voicings.first()
+            return ScorePcmRenderer({ next, tone -> instrument(first.tuning, first.capo, next, tone, sampleRate) }, sampleRate, bank, brightness,
+                voicings.size, startBarIndex, startTickInBar,
+                pattern.stepsPerBar, ticksPerBeat, tempo, loop, countIn, metronome, noteMap, chucks, chordShapes)
+        }
+    }
+}
