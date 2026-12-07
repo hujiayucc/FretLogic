@@ -4,6 +4,7 @@
   <p>一款離線優先的 Android 吉他工作台，整合和弦指法查詢、和聲探索、移調與移調夾建議、和弦進行練習與互動式六線譜編輯。</p>
 
   <p>
+    <a href="https://hujiayucc.github.io/FretLogic/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="官網" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/releases"><img src="https://img.shields.io/github/v/release/hujiayucc/FretLogic?label=Release&color=16A34A" alt="GitHub Release" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
@@ -16,6 +17,42 @@
     <a href="README.md">English</a> | <a href="README.zh_CN.md">简体中文</a> | <strong>繁體中文</strong>
   </p>
 </div>
+
+---
+
+## 介面預覽
+
+<p><strong>流螢</strong> 主題實機擷圖，支援淺色與深色雙模式（同步展示於專案靜態官網 <a href="websize/">websize/</a>）：</p>
+
+<table>
+  <tr>
+    <td align="center"><img src="websize/images/chords-light.webp" width="220" alt="和弦探索（淺色）" /><br /><sub>和弦探索</sub></td>
+    <td align="center"><img src="websize/images/harmony-light.webp" width="220" alt="和聲與五度圈（淺色）" /><br /><sub>和聲與五度圈</sub></td>
+    <td align="center"><img src="websize/images/transpose-light.webp" width="220" alt="移調與移調夾（淺色）" /><br /><sub>移調與移調夾</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="websize/images/progression-light.webp" width="220" alt="進行與譜面實驗室（淺色）" /><br /><sub>進行與譜面實驗室</sub></td>
+    <td align="center"><img src="websize/images/tab-light.webp" width="220" alt="互動式六線譜編輯（淺色）" /><br /><sub>互動式六線譜編輯</sub></td>
+    <td align="center"><img src="websize/images/settings-light.webp" width="220" alt="外觀與設定（淺色）" /><br /><sub>外觀與設定</sub></td>
+  </tr>
+</table>
+
+<details>
+  <summary>檢視深色模式擷圖</summary>
+  <br />
+  <table>
+    <tr>
+      <td align="center"><img src="websize/images/chords-dark.webp" width="220" alt="和弦探索（深色）" /><br /><sub>和弦探索</sub></td>
+      <td align="center"><img src="websize/images/harmony-dark.webp" width="220" alt="和聲與五度圈（深色）" /><br /><sub>和聲與五度圈</sub></td>
+      <td align="center"><img src="websize/images/transpose-dark.webp" width="220" alt="移調與移調夾（深色）" /><br /><sub>移調與移調夾</sub></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="websize/images/progression-dark.webp" width="220" alt="進行與譜面實驗室（深色）" /><br /><sub>進行與譜面實驗室</sub></td>
+      <td align="center"><img src="websize/images/tab-dark.webp" width="220" alt="互動式六線譜編輯（深色）" /><br /><sub>互動式六線譜編輯</sub></td>
+      <td align="center"><img src="websize/images/settings-dark.webp" width="220" alt="外觀與設定（深色）" /><br /><sub>外觀與設定</sub></td>
+    </tr>
+  </table>
+</details>
 
 ---
 
@@ -63,7 +100,8 @@ FretLogic/
 │   ├── theory/     # 純 Kotlin 樂理引擎（和弦解析、指法產生、和聲分析、聲部進行、六線譜編解碼）
 │   ├── audio/      # 即時吉他音訊合成引擎、PCM 離線渲染與 WAV 匯出
 │   └── score/      # 選用多協定 AI 轉譜/修補用戶端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、中轉站）與加密設定儲存
-└── scripts/        # 自動化驗證腳本（多語系一致性、音訊驗證、實機驗證）
+├── scripts/        # 自動化驗證腳本（多語系一致性、音訊驗證、實機驗證）
+└── websize/        # 靜態官網頁面（三語切換、明暗連動、Web Audio 互動指板展示與實機擷圖）
 ```
 
 ---
@@ -115,6 +153,7 @@ Copyright (C) 2026 胡佳宇 (HUJIAYUCC)
 
 本專案依 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 授權釋出。
 
+- 官方網站：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)（原始碼：[websize/](websize/)）
 - 專案倉庫：[https://github.com/hujiayucc/FretLogic](https://github.com/hujiayucc/FretLogic)
 - 版本下載：[https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases)
 - 問題回報：[https://github.com/hujiayucc/FretLogic/issues](https://github.com/hujiayucc/FretLogic/issues)

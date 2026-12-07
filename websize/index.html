@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+  <title>FretLogic</title>
+  <meta content="FretLogic 是离线优先的 Android 吉他工作台：和弦指法、和声分析、移调与变调夹、进行练习、六线谱编辑。" name="description"/>
+  <link rel="icon" type="image/webp" href="images/icon.webp"/>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"> <span class="orb o1"></span> <span class="orb o2"></span> <span class="orb o3"></span> <span class="orb o4"></span>
+  </div>
+  <div class="wrap">
+    <header> <a class="brand" href="#top">FretLogic</a>
+      <nav aria-label="主导航" data-ia="k1"> <a data-i="k2" href="#features">功能</a><a data-i="k3" href="#look">外观</a><a data-i="k4" href="#privacy">隐私</a>
+        <div class="lang-box" id="langBox"><button type="button" class="tg lang-btn" id="langBtn" data-ia="x" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"></button><div class="lang-menu glass" id="langMenu" role="menu" data-ia="x" hidden><button type="button" role="menuitemradio" aria-checked="true" data-lang="zh-CN"><span>简体中文</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="zh-TW"><span>繁體中文</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="en"><span>English</span><i>✓</i></button></div>
+        </div><button type="button" class="tg" id="th">☾</button> <a class="dl" data-i="k5" href="#get">下载</a>
+      </nav>
+    </header>
+    <main id="top">
+      <div class="hero">
+        <h1 data-i="k6">把每个和弦，点成一盏灯</h1>
+        <p class="lead" data-i="k7">FretLogic 是离线优先的 Android 吉他工作台：查指法、看和声、算移调与变调夹、练和弦进行，还能直接在六线谱上记谱。</p>
+        <div class="cta"> <a class="btn main" data-i="k8" href="https://github.com/hujiayucc/FretLogic/releases">下载 APK</a> <a class="btn" data-i="k9" href="https://github.com/hujiayucc/FretLogic">查看源码</a>
+        </div>
+        <p class="small" data-i="k10">需要 Android 8.0 及以上。免费开源，遵循 GPL-3.0。</p>
+        <div class="night glass"> <canvas aria-label="吉他指板演示：点选和弦，指法会像萤火一样飞到对应品位" id="fb" role="img"></canvas>
+          <div aria-label="选择和弦" class="chords" data-ia="k11" role="group"> <button aria-pressed="true" data-c="Am" type="button">Am</button> <button aria-pressed="false" data-c="C" type="button">C</button> <button aria-pressed="false" data-c="G" type="button">G</button> <button aria-pressed="false" data-c="F" type="button">F</button> <button aria-pressed="false" data-c="Em" type="button">Em</button> <button aria-pressed="false" data-c="D" type="button">D</button> <output aria-live="polite" id="tab"></output>
+          </div>
+        </div>
+        <p class="small" data-i="k12" style="margin:12px 0 0">点一个和弦，或点按指板试听。演示音色由浏览器合成，仅供示意。</p>
+      </div>
+      <section id="screens">
+        <div class="sec-head">
+          <div>
+            <h2 data-i="s0">应用界面一览</h2>
+            <p class="sub" data-i="s_sub">流萤主题实机截图，随页面明暗模式自动切换；左右滑动浏览，点击可放大查看。</p>
+          </div>
+          <div class="rail-nav" aria-hidden="true"> <button type="button" class="rail-btn" id="railPrev">‹</button> <button type="button" class="rail-btn" id="railNext">›</button>
+          </div>
+        </div>
+        <div class="shots-rail" id="shotsRail" role="region" aria-label="应用界面截图" data-ia="s0"> <button type="button" class="shot glass" data-idx="0"><img src="images/chords-light.webp" alt="" loading="lazy"/><span data-i="s1">和弦指法</span></button> <button type="button" class="shot glass" data-idx="1"><img src="images/harmony-light.webp" alt="" loading="lazy"/><span data-i="s2">和声与五度圈</span></button> <button type="button" class="shot glass" data-idx="2"><img src="images/transpose-light.webp" alt="" loading="lazy"/><span data-i="s3">移调与变调夹</span></button> <button type="button" class="shot glass" data-idx="3"><img src="images/progression-light.webp" alt="" loading="lazy"/><span data-i="s4">进行与练习</span></button> <button type="button" class="shot glass" data-idx="4"><img src="images/tab-light.webp" alt="" loading="lazy"/><span data-i="s5">六线谱编辑</span></button> <button type="button" class="shot glass" data-idx="5"><img src="images/settings-light.webp" alt="" loading="lazy"/><span data-i="s6">外观与设置</span></button>
+        </div>
+      </section>
+      <section id="features">
+        <h2 data-i="k13">练琴所需，全在手边</h2>
+        <p class="sub" data-i="k14">从找到一个指法，到写完一首谱子，不用切换应用，也不用联网。</p>
+        <ul class="rows">
+          <li>
+            <h3 data-i="k15">和弦指法</h3>
+            <p data-i="k16">按标准、替代和自定义调弦<b>实时生成并排序指法</b>，支持变调夹（保持指型或保持音高）。15 品指板可叠加音阶，也能在指板上点按，<b>反查和弦与音程</b>。</p>
+          </li>
+          <li>
+            <h3 data-i="k17">和声与五度圈</h3>
+            <p data-i="k18">点按或拖动五度圈切换调式：大调、自然小调、和声小调、多利亚、混合利底亚。查看三和弦与七和弦、功能（T / S / D）、副属、借用和弦与三全音替代，并分析<b>转调的枢纽和弦</b>。</p>
+          </li>
+          <li>
+            <h3 data-i="k19">移调与变调夹</h3>
+            <p data-i="k20">把原调和目标调的进行并排对比，配上紧凑的和弦图。<b>按空弦数量和横按减少程度排序</b>变调夹位置，一键套用。</p>
+          </li>
+          <li>
+            <h3 data-i="k21">进行与练习</h3>
+            <p data-i="k22">用和弦名或罗马数字（ii7、V7、Imaj7）编排小节，保存自己的进行。<b>声部连接优化</b>会给出逐步报告；练习时可调 BPM、节奏型、循环、节拍器与预备拍。</p>
+          </li>
+          <li>
+            <h3 data-i="k23">谱面与六线谱编辑</h3>
+            <p data-i="k24">六线谱与和弦谱两种模式。可从图片（端侧 OCR）、文本或 ChordPro、JSON 导入；点弦直接输入品位，多小节复制、剪切、撤销。完成后导出 <b>16 位立体声 WAV</b> 或 JSON 谱面。</p>
+          </li>
+          <li>
+            <h3 data-i="k25">端侧吉他音色</h3>
+            <p data-i="k26">钢弦木吉他、尼龙古典、电吉他清音、电吉他失真、指弹贝斯，全部在手机上合成。音质可选 22.05 / 44.1 / 96 kHz 或自动。</p>
+          </li>
+        </ul>
+      </section>
+      <section class="quiet glass" id="look">
+        <h2 data-i="k27">五套主题，左右手都顺手</h2>
+        <p class="sub" data-i="k28">浅色、深色或跟随系统；导航可固定、悬浮或紧凑；指板与和弦图支持左手镜像。</p>
+        <ul class="themes">
+          <li class="active-theme"><i style="background:linear-gradient(135deg,#A2D8D1,#B5CEF0,#C0ACDB,#E2B4C8)"></i><span data-i="t1">流萤</span></li>
+          <li><i style="background:linear-gradient(135deg,#EFE4D4,#D3A86F,#967042)"></i><span data-i="t2">经典木吉他</span></li>
+          <li><i style="background:linear-gradient(135deg,#D4C5F0,#654B8C,#00F5D4)"></i><span data-i="t3">赛博霓虹</span></li>
+          <li><i style="background:linear-gradient(135deg,#DED6D1 46%,#FF845E 54%,#DA6948)"></i><span data-i="t4">极简工业</span></li>
+          <li><i style="background:conic-gradient(#7EA6E0,#9EC9E2,#A9D8B8,#E9C48C,#D8A7B1,#7EA6E0)"></i><span data-i="t5">动态莫奈</span></li>
+        </ul>
+      </section>
+      <section id="privacy">
+        <h2 data-i="k29">像萤火一样，只在你需要时亮起</h2>
+        <ul class="vows">
+          <li><span data-i="k30">没有账号</span><small data-i="k31">打开就能用。</small></li>
+          <li><span data-i="k32">没有广告</span><small data-i="k33">界面里只有琴和谱。</small></li>
+          <li><span data-i="k34">没有统计</span><small data-i="k35">不收集使用数据。</small></li>
+          <li><span data-i="k36">没有云同步</span><small data-i="k37">偏好、收藏和自定义乐理数据只存在本机。</small></li>
+        </ul>
+        <p class="sub" data-i="k38" style="margin:34px 0 0">AI 转写与修复是可选功能：只有在你主动提交时，请求才会发往你自己配置的接口。</p>
+      </section>
+      <section class="quiet glass" id="get">
+        <h2 data-i="k39">获取 FretLogic</h2>
+        <p class="sub" data-i="k40">在 GitHub Releases 下载最新的 APK，安装后即可离线使用。</p>
+        <div class="cta"> <a class="btn main" data-i="k41" href="https://github.com/hujiayucc/FretLogic/releases">前往下载</a> <a class="btn" data-i="k42" href="https://github.com/hujiayucc/FretLogic/issues">反馈问题</a>
+        </div>
+        <div class="links"> <a data-i="k43" href="https://github.com/hujiayucc/FretLogic">源代码</a> <a href="mailto:hujiayucc@qq.com">hujiayucc@qq.com</a>
+        </div>
+      </section>
+    </main>
+    <footer data-i="k44">© 2026 HUJIAYUCC，以 GNU GPL v3.0 授权发布。</footer>
+  </div>
+  <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="放大查看截图" data-ia="lb_l" hidden> <button type="button" class="lb-btn lb-close" id="lbClose" aria-label="关闭" data-ia="lb_c">×</button>
+    <div class="lb-stage"><img id="lbImg" src="" alt=""/></div>
+    <div class="lb-bar"> <button type="button" class="lb-btn" id="lbPrev" aria-label="上一张" data-ia="lb_p">‹</button> <span class="lb-cap" id="lbCap"></span> <span class="lb-idx" id="lbIdx"></span> <button type="button" class="lb-btn" id="lbNext" aria-label="下一张" data-ia="lb_n">›</button>
+    </div>
+  </div>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

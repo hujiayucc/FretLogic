@@ -4,6 +4,7 @@
   <p>An offline-first Android guitar workbench for chord fingerings, harmony analysis, transposition, progression practice, and interactive tablature editing.</p>
 
   <p>
+    <a href="https://hujiayucc.github.io/FretLogic/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="Website" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/releases"><img src="https://img.shields.io/github/v/release/hujiayucc/FretLogic?label=Release&color=16A34A" alt="GitHub Release" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
@@ -16,6 +17,42 @@
     <strong>English</strong> | <a href="README.zh_CN.md">简体中文</a> | <a href="README.zh_TW.md">繁體中文</a>
   </p>
 </div>
+
+---
+
+## Screenshots
+
+<p>Real-device captures in the <strong>Fireflies</strong> theme across light and dark modes (also featured in the <a href="websize/">showcase website</a>):</p>
+
+<table>
+  <tr>
+    <td align="center"><img src="websize/images/chords-light.webp" width="220" alt="Chord Explorer (Light)" /><br /><sub>Chord Explorer</sub></td>
+    <td align="center"><img src="websize/images/harmony-light.webp" width="220" alt="Harmony &amp; Circle of Fifths (Light)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
+    <td align="center"><img src="websize/images/transpose-light.webp" width="220" alt="Transposition &amp; Capo (Light)" /><br /><sub>Transposition &amp; Capo</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="websize/images/progression-light.webp" width="220" alt="Progression &amp; TAB Lab (Light)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
+    <td align="center"><img src="websize/images/tab-light.webp" width="220" alt="Interactive TAB Editor (Light)" /><br /><sub>Interactive TAB Editor</sub></td>
+    <td align="center"><img src="websize/images/settings-light.webp" width="220" alt="Appearance &amp; Settings (Light)" /><br /><sub>Appearance &amp; Settings</sub></td>
+  </tr>
+</table>
+
+<details>
+  <summary>Dark Mode Screenshots</summary>
+  <br />
+  <table>
+    <tr>
+      <td align="center"><img src="websize/images/chords-dark.webp" width="220" alt="Chord Explorer (Dark)" /><br /><sub>Chord Explorer</sub></td>
+      <td align="center"><img src="websize/images/harmony-dark.webp" width="220" alt="Harmony &amp; Circle of Fifths (Dark)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
+      <td align="center"><img src="websize/images/transpose-dark.webp" width="220" alt="Transposition &amp; Capo (Dark)" /><br /><sub>Transposition &amp; Capo</sub></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="websize/images/progression-dark.webp" width="220" alt="Progression &amp; TAB Lab (Dark)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
+      <td align="center"><img src="websize/images/tab-dark.webp" width="220" alt="Interactive TAB Editor (Dark)" /><br /><sub>Interactive TAB Editor</sub></td>
+      <td align="center"><img src="websize/images/settings-dark.webp" width="220" alt="Appearance &amp; Settings (Dark)" /><br /><sub>Appearance &amp; Settings</sub></td>
+    </tr>
+  </table>
+</details>
 
 ---
 
@@ -63,7 +100,8 @@ FretLogic/
 │   ├── theory/     # Pure Kotlin music theory engine (chord parser, voicings, harmony, voice leading, TAB codec)
 │   ├── audio/      # Real-time physical/synthesized guitar audio engine, PCM renderer, WAV exporter
 │   └── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) & encrypted config store
-└── scripts/        # Verification scripts (i18n parity, audio checks, device verification)
+├── scripts/        # Verification scripts (i18n parity, audio checks, device verification)
+└── websize/        # Static showcase website (en / zh-CN / zh-TW, light/dark sync, Web Audio fretboard demo, screenshots)
 ```
 
 ---
@@ -115,6 +153,7 @@ Copyright (C) 2026 HUJIAYUCC
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
 
+- Website: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/) ([websize/](websize/))
 - Repository: [https://github.com/hujiayucc/FretLogic](https://github.com/hujiayucc/FretLogic)
 - Releases: [https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases)
 - Issues: [https://github.com/hujiayucc/FretLogic/issues](https://github.com/hujiayucc/FretLogic/issues)
