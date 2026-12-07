@@ -4,12 +4,19 @@ on:
   push:
     tags:
       - "[0-9]*-[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. 1-1.0.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -20,18 +27,20 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
       - name: Read version from tag
         id: version
         shell: bash
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^([1-9][0-9]*)-([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
             echo "Tag must be versionCode-versionName, for example 2-1.0.1." >&2
             exit 1
           fi
+          echo "tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           echo "code=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           echo "name=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
           echo "title=v${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
@@ -90,15 +99,25 @@ jobs:
           -PreleaseVersionCode=${{ steps.version.outputs.code }}
           -PreleaseVersionName=${{ steps.version.outputs.name }}
 
-      - name: Verify APK ABIs and v2/v3 signatures
+      - name: Verify APK ABIs, v2/v3 signatures, and generate release manifest
         env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION_CODE: ${{ steps.version.outputs.code }}
           RELEASE_VERSION_NAME: ${{ steps.version.outputs.name }}
+          REPO_SLUG: ${{ github.repository }}
+          OSS_BUCKET: ${{ secrets.OSS_BUCKET || vars.OSS_BUCKET }}
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT || vars.OSS_ENDPOINT }}
+          OSS_PREFIX: ${{ secrets.OSS_PREFIX || vars.OSS_PREFIX }}
+          OSS_PUBLIC_BASE_URL: ${{ secrets.OSS_PUBLIC_BASE_URL || vars.OSS_PUBLIC_BASE_URL }}
+          OSS_READY: ${{ secrets.OSS_ACCESS_KEY_ID != '' && secrets.OSS_ACCESS_KEY_SECRET != '' }}
         run: |
           python3 - <<'PY'
+          from datetime import datetime, timezone
+          import hashlib
           import json
-          from pathlib import Path
           import os
+          from pathlib import Path
+          import re
           import subprocess
           import zipfile
 
@@ -108,15 +127,18 @@ jobs:
               if (element["versionCode"] != int(os.environ["RELEASE_VERSION_CODE"]) or
                       element["versionName"] != os.environ["RELEASE_VERSION_NAME"]):
                   raise SystemExit(f"Unexpected version metadata in {element['outputFile']}")
-          expected = {
-              "app-release-arm64-v8a.apk": {"arm64-v8a"},
-              "app-release-armeabi-v7a.apk": {"armeabi-v7a"},
-              "app-release-x86.apk": {"x86"},
-              "app-release-x86_64.apk": {"x86_64"},
-              "app-release-universal.apk": {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"},
-          }
+          expected = [
+              ("arm64-v8a", "app-release-arm64-v8a.apk", {"arm64-v8a"}, True),
+              ("universal", "app-release-universal.apk", {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}, False),
+              ("armeabi-v7a", "app-release-armeabi-v7a.apk", {"armeabi-v7a"}, False),
+              ("x86_64", "app-release-x86_64.apk", {"x86_64"}, False),
+              ("x86", "app-release-x86.apk", {"x86"}, False),
+          ]
           apksigner = Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0/apksigner"
-          for filename, expected_abis in expected.items():
+          cert_sha256 = None
+          files = []
+          checksum_lines = []
+          for arch, filename, expected_abis, recommended in expected:
               apk = output / filename
               if not apk.is_file():
                   raise SystemExit(f"Missing APK: {apk}")
@@ -129,20 +151,66 @@ jobs:
               if actual_abis != expected_abis:
                   raise SystemExit(f"{filename}: expected {expected_abis}, found {actual_abis}")
               verified = subprocess.run(
-                  [str(apksigner), "verify", "--verbose", str(apk)],
+                  [str(apksigner), "verify", "--verbose", "--print-certs", str(apk)],
                   check=True, capture_output=True, text=True
               ).stdout
               for scheme in ("v2", "v3"):
                   line = f"Verified using {scheme} scheme (APK Signature Scheme {scheme}): true"
                   if line not in verified:
                       raise SystemExit(f"{filename}: {scheme} signature verification failed")
-              print(f"{filename}: {sorted(actual_abis)}; v2 and v3 signatures verified")
+              if cert_sha256 is None:
+                  m = re.search(r"certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", verified)
+                  if not m:
+                      raise SystemExit("Could not parse certificate SHA-256 digest from apksigner output")
+                  cert_sha256 = m.group(1).lower()
+              digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+              size = apk.stat().st_size
+              checksum_lines.append(f"{digest}  {filename}")
+              files.append({
+                  "arch": arch,
+                  "file": filename,
+                  "size": size,
+                  "sha256": digest,
+                  "recommended": recommended,
+              })
+              print(f"{filename}: {sorted(actual_abis)}; v2/v3 verified; sha256={digest}")
+
+          (output / "SHA256SUMS.txt").write_text("\n".join(checksum_lines) + "\n", encoding="utf-8")
+
+          tag = os.environ["RELEASE_TAG"]
+          repo_slug = os.environ["REPO_SLUG"]
+          prefix = (os.environ.get("OSS_PREFIX") or "fretlogic/releases").strip("/")
+          subpath = f"{prefix}/{tag}" if prefix else tag
+          public_root = os.environ.get("OSS_PUBLIC_BASE_URL", "").strip().rstrip("/")
+          bucket = os.environ.get("OSS_BUCKET", "").strip()
+          endpoint = os.environ.get("OSS_ENDPOINT", "").strip()
+          endpoint_host = endpoint.removeprefix("https://").removeprefix("http://").strip("/")
+          oss_ready = os.environ.get("OSS_READY", "").lower() == "true" and bool(bucket and endpoint_host)
+          if oss_ready and public_root:
+              oss_base = f"{public_root}/{subpath}/"
+          elif oss_ready:
+              oss_base = f"https://{bucket}.{endpoint_host}/{subpath}/"
+          else:
+              oss_base = ""
+
+          manifest = {
+              "version": os.environ["RELEASE_VERSION_NAME"],
+              "versionCode": int(os.environ["RELEASE_VERSION_CODE"]),
+              "tag": tag,
+              "publishedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "certSha256": cert_sha256,
+              "githubBase": f"https://github.com/{repo_slug}/releases/download/{tag}/",
+              "ossBase": oss_base,
+              "files": files,
+          }
+          (output / "latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          print("Generated latest.json with ossBase:", oss_base or "(disabled)")
           PY
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.title }}
           generate_release_notes: true
           files: |
@@ -151,3 +219,105 @@ jobs:
             app/build/outputs/apk/release/app-release-x86.apk
             app/build/outputs/apk/release/app-release-x86_64.apk
             app/build/outputs/apk/release/app-release-universal.apk
+            app/build/outputs/apk/release/SHA256SUMS.txt
+            app/build/outputs/apk/release/latest.json
+
+      - name: Upload APKs to Aliyun OSS
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_BUCKET: ${{ secrets.OSS_BUCKET || vars.OSS_BUCKET }}
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT || vars.OSS_ENDPOINT }}
+          OSS_PREFIX: ${{ secrets.OSS_PREFIX || vars.OSS_PREFIX }}
+        run: |
+          if [ -z "$OSS_ACCESS_KEY_ID" ] || [ -z "$OSS_ACCESS_KEY_SECRET" ] || [ -z "$OSS_BUCKET" ] || [ -z "$OSS_ENDPOINT" ]; then
+            echo "::notice::Skipping Aliyun OSS upload (configure OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_BUCKET, OSS_ENDPOINT secrets to enable)."
+            exit 0
+          fi
+          python3 -m pip install --quiet --no-cache-dir oss2
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import oss2
+
+          ak = os.environ["OSS_ACCESS_KEY_ID"].strip()
+          sk = os.environ["OSS_ACCESS_KEY_SECRET"].strip()
+          bucket_name = os.environ["OSS_BUCKET"].strip()
+          raw_ep = os.environ["OSS_ENDPOINT"].strip()
+          endpoint = raw_ep if raw_ep.startswith(("http://", "https://")) else f"https://{raw_ep}"
+          prefix = (os.environ.get("OSS_PREFIX") or "fretlogic/releases").strip("/")
+          tag = os.environ["RELEASE_TAG"]
+          base_key = f"{prefix}/{tag}" if prefix else tag
+
+          auth = oss2.Auth(ak, sk)
+          bucket = oss2.Bucket(auth, endpoint, bucket_name)
+
+          release_dir = Path("app/build/outputs/apk/release")
+          artifacts = [
+              ("app-release-arm64-v8a.apk", "application/vnd.android.package-archive"),
+              ("app-release-armeabi-v7a.apk", "application/vnd.android.package-archive"),
+              ("app-release-x86.apk", "application/vnd.android.package-archive"),
+              ("app-release-x86_64.apk", "application/vnd.android.package-archive"),
+              ("app-release-universal.apk", "application/vnd.android.package-archive"),
+              ("SHA256SUMS.txt", "text/plain; charset=utf-8"),
+              ("latest.json", "application/json; charset=utf-8"),
+          ]
+          for fname, ctype in artifacts:
+              key = f"{base_key}/{fname}"
+              headers = {
+                  "Content-Type": ctype,
+                  "Cache-Control": "public, max-age=31536000, immutable",
+              }
+              oss2.resumable_upload(
+                  bucket,
+                  key,
+                  str(release_dir / fname),
+                  multipart_threshold=8 * 1024 * 1024,
+                  part_size=4 * 1024 * 1024,
+                  num_threads=4,
+                  headers=headers,
+              )
+              print(f"Uploaded oss://{bucket_name}/{key}")
+
+          latest_key = f"{prefix}/latest.json" if prefix else "latest.json"
+          bucket.put_object_from_file(
+              latest_key,
+              str(release_dir / "latest.json"),
+              headers={
+                  "Content-Type": "application/json; charset=utf-8",
+                  "Cache-Control": "no-cache, max-age=0",
+              },
+          )
+          print(f"Updated oss://{bucket_name}/{latest_key}")
+          PY
+
+      - name: Sync website manifest and redeploy Pages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          sync_dir="$RUNNER_TEMP/main-sync"
+          git fetch origin main --depth=1
+          git worktree add "$sync_dir" origin/main
+          if [ ! -f "$sync_dir/websize/index.html" ]; then
+            git worktree remove --force "$sync_dir" || true
+            exit 0
+          fi
+          cp app/build/outputs/apk/release/latest.json "$sync_dir/websize/latest.json"
+          pushd "$sync_dir" >/dev/null
+          if ! git diff --quiet -- websize/latest.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add websize/latest.json
+            git commit -m "chore(web): update release manifest for ${RELEASE_TAG}"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::notice::Could not trigger pages.yml automatically."
+          else
+            echo "websize/latest.json already up to date."
+          fi
+          popd >/dev/null
+          git worktree remove --force "$sync_dir" || true

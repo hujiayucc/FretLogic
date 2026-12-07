@@ -1,0 +1,46 @@
+{
+  "version": "1.0.0",
+  "versionCode": 1,
+  "tag": "1-1.0.0",
+  "publishedAt": "2026-12-05T17:54:32Z",
+  "certSha256": "303829fde3deec84679c1fbf8c91e7806c7a2986dbc43b33d5a132316087a91e",
+  "githubBase": "https://github.com/hujiayucc/FretLogic/releases/download/1-1.0.0/",
+  "ossBase": "",
+  "files": [
+    {
+      "arch": "arm64-v8a",
+      "file": "app-release-arm64-v8a.apk",
+      "size": 21743368,
+      "sha256": "d373ff2e63efe269f54f57b87ed6329d968049973c4e3048c845ee1f295bd2a5",
+      "recommended": true
+    },
+    {
+      "arch": "universal",
+      "file": "app-release-universal.apk",
+      "size": 51829706,
+      "sha256": "c644c7475ea2f7fce1d30e4b6ed8d63a8ee344015841a001e6ab6d2895bd0bee",
+      "recommended": false
+    },
+    {
+      "arch": "armeabi-v7a",
+      "file": "app-release-armeabi-v7a.apk",
+      "size": 17460770,
+      "sha256": "ef36b70f04b2c5c4209602e2771d06ed41526a3a75882ec10458458e21d70560",
+      "recommended": false
+    },
+    {
+      "arch": "x86_64",
+      "file": "app-release-x86_64.apk",
+      "size": 22304943,
+      "sha256": "4ea8d64eec8acb88b6f9d740b1efab9c40ee833e4d6f5d6d4dbf972d8eb285dd",
+      "recommended": false
+    },
+    {
+      "arch": "x86",
+      "file": "app-release-x86.apk",
+      "size": 22239854,
+      "sha256": "1834c1f8e9a669a29989d8fc8689f2bb8a7d5107088ab67095741aa0d5e5d8b4",
+      "recommended": false
+    }
+  ]
+}

@@ -377,6 +377,85 @@ footer{padding:36px 0 48px;border-top:1px solid var(--line);color:var(--mute);fo
   html{scroll-behavior:auto}
   .orb{animation:none}
 }
+/* Multi-source APK download modal */
+.dlm{
+  position:fixed;inset:0;z-index:999;
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;
+  background:rgba(10,16,26,.68);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+.dlm[hidden]{display:none}
+.dlm-card{
+  width:min(560px,100%);
+  max-height:86vh;
+  overflow-y:auto;
+  border-radius:26px;
+  padding:22px;
+  background:var(--menu-bg);
+  color:var(--ink);
+  box-shadow:0 28px 80px rgba(0,0,0,.42),inset 0 1px 0 var(--glass-top);
+}
+.dlm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.dlm-title-row{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.dlm-head h2{margin:0;font:800 1.35rem/1.25 var(--serif);max-width:none}
+.dlm-ver{
+  display:inline-flex;align-items:center;
+  padding:3px 10px;border-radius:99px;
+  background:var(--accent-soft);color:var(--accent);
+  font-size:.8rem;font-weight:500;font-variant-numeric:tabular-nums;
+}
+.dlm-close{font-size:1.3rem}
+.dlm-rec{
+  padding:16px;border-radius:20px;
+  border:1px solid var(--accent);
+  background:var(--accent-soft);
+}
+.dlm-badge{
+  display:inline-block;
+  font-size:.78rem;font-weight:500;
+  color:var(--accent);margin-bottom:4px;
+}
+.dlm-name{font:600 1rem/1.35 var(--serif);color:var(--ink);word-break:break-all}
+.dlm-sub{font-size:.85rem;color:var(--mute);margin:2px 0 12px}
+.dlm-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dlm-actions .btn{padding:9px 18px;font-size:.88rem}
+.dlm-more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.dlm-more summary{
+  cursor:pointer;color:var(--mute);font-size:.9rem;font-weight:500;
+  list-style:none;display:flex;align-items:center;justify-content:space-between;
+}
+.dlm-more summary::-webkit-details-marker{display:none}
+.dlm-more summary::after{content:"▾";font-size:.9rem;transition:transform .16s ease}
+.dlm-more[open] summary::after{transform:rotate(180deg)}
+.dlm-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.dlm-item{
+  padding:12px 14px;border-radius:16px;
+  border:1px solid var(--line);background:var(--surface);
+  display:flex;flex-direction:column;gap:8px;
+}
+.dlm-item-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.dlm-arch{font-weight:500;font-size:.94rem;color:var(--ink)}
+.dlm-size{font-size:.82rem;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dlm-item-desc{font-size:.82rem;color:var(--mute)}
+.dlm-hash{
+  border:1px solid var(--line);background:var(--surface);color:var(--mute);
+  border-radius:99px;padding:5px 11px;font:400 .78rem/1.1 monospace;
+  cursor:pointer;transition:border-color .16s ease,color .16s ease;
+}
+.dlm-hash:hover{border-color:var(--accent);color:var(--ink)}
+.dlm-foot{
+  margin-top:14px;padding-top:12px;border-top:1px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;
+  font-size:.8rem;color:var(--mute);
+}
+.dlm-foot a{text-decoration:none;border-bottom:1px solid var(--line)}
+.dlm-foot a:hover{color:var(--accent);border-color:var(--accent)}
+@media (max-width:620px){
+  .dlm{padding:14px}
+  .dlm-card{padding:18px;border-radius:22px}
+  .dlm-actions .btn{width:100%;text-align:center}
+}
 :root:lang(zh-TW){--serif:"Noto Serif TC","Noto Serif SC","PMingLiU",serif;--sans:"Noto Sans TC","Noto Sans SC","Microsoft JhengHei",sans-serif}
 :root:lang(en){--serif:"Source Serif 4",Georgia,serif;--sans:Inter,system-ui,sans-serif}
 :lang(en) body{line-height:1.7}:lang(en) h1{letter-spacing:-.015em;max-width:10em}:lang(en) h2{max-width:16em}

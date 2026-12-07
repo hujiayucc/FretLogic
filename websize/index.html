@@ -15,14 +15,14 @@
     <header> <a class="brand" href="#top">FretLogic</a>
       <nav aria-label="主导航" data-ia="k1"> <a data-i="k2" href="#features">功能</a><a data-i="k3" href="#look">外观</a><a data-i="k4" href="#privacy">隐私</a>
         <div class="lang-box" id="langBox"><button type="button" class="tg lang-btn" id="langBtn" data-ia="x" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"></button><div class="lang-menu glass" id="langMenu" role="menu" data-ia="x" hidden><button type="button" role="menuitemradio" aria-checked="true" data-lang="zh-CN"><span>简体中文</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="zh-TW"><span>繁體中文</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="en"><span>English</span><i>✓</i></button></div>
-        </div><button type="button" class="tg" id="th">☾</button> <a class="dl" data-i="k5" href="#get">下载</a>
+        </div><button type="button" class="tg" id="th">☾</button> <a class="dl" data-i="k5" data-dl="1" href="https://github.com/hujiayucc/FretLogic/releases">下载</a>
       </nav>
     </header>
     <main id="top">
       <div class="hero">
         <h1 data-i="k6">把每个和弦，点成一盏灯</h1>
         <p class="lead" data-i="k7">FretLogic 是离线优先的 Android 吉他工作台：查指法、看和声、算移调与变调夹、练和弦进行，还能直接在六线谱上记谱。</p>
-        <div class="cta"> <a class="btn main" data-i="k8" href="https://github.com/hujiayucc/FretLogic/releases">下载 APK</a> <a class="btn" data-i="k9" href="https://github.com/hujiayucc/FretLogic">查看源码</a>
+        <div class="cta"> <a class="btn main" data-i="k8" data-dl="1" href="https://github.com/hujiayucc/FretLogic/releases">下载 APK</a> <a class="btn" data-i="k9" href="https://github.com/hujiayucc/FretLogic">查看源码</a>
         </div>
         <p class="small" data-i="k10">需要 Android 8.0 及以上。免费开源，遵循 GPL-3.0。</p>
         <div class="night glass"> <canvas aria-label="吉他指板演示：点选和弦，指法会像萤火一样飞到对应品位" id="fb" role="img"></canvas>
@@ -97,7 +97,7 @@
       <section class="quiet glass" id="get">
         <h2 data-i="k39">获取 FretLogic</h2>
         <p class="sub" data-i="k40">在 GitHub Releases 下载最新的 APK，安装后即可离线使用。</p>
-        <div class="cta"> <a class="btn main" data-i="k41" href="https://github.com/hujiayucc/FretLogic/releases">前往下载</a> <a class="btn" data-i="k42" href="https://github.com/hujiayucc/FretLogic/issues">反馈问题</a>
+        <div class="cta"> <a class="btn main" data-i="k41" data-dl="1" href="https://github.com/hujiayucc/FretLogic/releases">前往下载</a> <a class="btn" data-i="k42" href="https://github.com/hujiayucc/FretLogic/issues">反馈问题</a>
         </div>
         <div class="links"> <a data-i="k43" href="https://github.com/hujiayucc/FretLogic">源代码</a> <a href="mailto:hujiayucc@qq.com">hujiayucc@qq.com</a>
         </div>
@@ -108,6 +108,19 @@
   <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="放大查看截图" data-ia="lb_l" hidden> <button type="button" class="lb-btn lb-close" id="lbClose" aria-label="关闭" data-ia="lb_c">×</button>
     <div class="lb-stage"><img id="lbImg" src="" alt=""/></div>
     <div class="lb-bar"> <button type="button" class="lb-btn" id="lbPrev" aria-label="上一张" data-ia="lb_p">‹</button> <span class="lb-cap" id="lbCap"></span> <span class="lb-idx" id="lbIdx"></span> <button type="button" class="lb-btn" id="lbNext" aria-label="下一张" data-ia="lb_n">›</button>
+    </div>
+  </div>
+  <div class="dlm" id="dlModal" role="dialog" aria-modal="true" aria-labelledby="dlTitle" hidden>
+    <div class="dlm-card glass">
+      <div class="dlm-head">
+        <div class="dlm-title-row">
+          <h2 id="dlTitle" data-i="dm_t">下载 FretLogic</h2>
+          <span class="dlm-ver" id="dlVer"></span>
+        </div>
+        <button type="button" class="tg dlm-close" id="dlClose" aria-label="关闭" data-ia="lb_c">×</button>
+      </div>
+      <div class="dlm-body" id="dlBody"></div>
+      <div class="dlm-foot" id="dlFoot"></div>
     </div>
   </div>
   <script src="js/app.js" defer></script>
