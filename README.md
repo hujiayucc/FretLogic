@@ -4,7 +4,7 @@
   <p>An offline-first Android guitar workbench for chord fingerings, harmony analysis, transposition, progression practice, and interactive tablature editing.</p>
 
   <p>
-    <a href="https://hujiayucc.github.io/FretLogic/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="Website" /></a>
+    <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="Website" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/releases"><img src="https://img.shields.io/github/v/release/hujiayucc/FretLogic?label=Release&color=16A34A" alt="GitHub Release" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
@@ -153,8 +153,8 @@ Copyright (C) 2026 HUJIAYUCC
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
 
-- Website: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/) ([websize/](websize/))
+- Website: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) (Mirror: [GitHub Pages](https://hujiayucc.github.io/FretLogic/), source: [websize/](websize/))
 - Repository: [https://github.com/hujiayucc/FretLogic](https://github.com/hujiayucc/FretLogic)
-- Releases: [https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases)
+- Releases: [https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases) (Direct OSS mirror available on the website)
 - Issues: [https://github.com/hujiayucc/FretLogic/issues](https://github.com/hujiayucc/FretLogic/issues)
 - Contact: `hujiayucc@qq.com`

@@ -4,7 +4,7 @@
   <p>一款離線優先的 Android 吉他工作台，整合和弦指法查詢、和聲探索、移調與移調夾建議、和弦進行練習與互動式六線譜編輯。</p>
 
   <p>
-    <a href="https://hujiayucc.github.io/FretLogic/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="官網" /></a>
+    <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="官網" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/releases"><img src="https://img.shields.io/github/v/release/hujiayucc/FretLogic?label=Release&color=16A34A" alt="GitHub Release" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
@@ -153,8 +153,8 @@ Copyright (C) 2026 胡佳宇 (HUJIAYUCC)
 
 本專案依 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 授權釋出。
 
-- 官方網站：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)（原始碼：[websize/](websize/)）
+- 官方網站：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（備用鏡像：[GitHub Pages](https://hujiayucc.github.io/FretLogic/)，原始碼：[websize/](websize/)）
 - 專案倉庫：[https://github.com/hujiayucc/FretLogic](https://github.com/hujiayucc/FretLogic)
-- 版本下載：[https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases)
+- 版本下載：[https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases)（國內高速下載請前往官網）
 - 問題回報：[https://github.com/hujiayucc/FretLogic/issues](https://github.com/hujiayucc/FretLogic/issues)
 - 聯絡信箱：`hujiayucc@qq.com`
