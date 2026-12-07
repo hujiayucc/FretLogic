@@ -14,7 +14,16 @@
   <div class="wrap">
     <header> <a class="brand" href="#top">FretLogic</a>
       <nav aria-label="主导航" data-ia="k1"> <a data-i="k2" href="#features">功能</a><a data-i="k3" href="#look">外观</a><a data-i="k4" href="#privacy">隐私</a>
-        <div class="lang-box" id="langBox"><button type="button" class="tg lang-btn" id="langBtn" data-ia="x" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"></button><div class="lang-menu glass" id="langMenu" role="menu" data-ia="x" hidden><button type="button" role="menuitemradio" aria-checked="true" data-lang="zh-CN"><span>简体中文</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="zh-TW"><span>繁體中文</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="en"><span>English</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="ja"><span>日本語</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="es"><span>Español</span><i>✓</i></button><button type="button" role="menuitemradio" aria-checked="false" data-lang="ko"><span>한국어</span><i>✓</i></button></div>
+        <div class="lang-box" id="langBox">
+          <button type="button" class="tg lang-btn" id="langBtn" data-ia="x" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"></button>
+          <div class="lang-menu glass" id="langMenu" role="menu" data-ia="x" hidden>
+            <button type="button" role="menuitemradio" aria-checked="true" data-lang="zh-CN"><span>简体中文</span><i>✓</i></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-lang="zh-TW"><span>繁體中文</span><i>✓</i></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-lang="en"><span>English</span><i>✓</i></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-lang="ja"><span>日本語</span><i>✓</i></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-lang="es"><span>Español</span><i>✓</i></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-lang="ko"><span>한국어</span><i>✓</i></button>
+          </div>
         </div><button type="button" class="tg" id="th">☾</button> <a class="dl" data-i="k5" data-dl="1" href="https://github.com/hujiayucc/FretLogic/releases">下载</a>
       </nav>
     </header>
@@ -26,7 +35,14 @@
         </div>
         <p class="small" data-i="k10">需要 Android 8.0 及以上。免费开源，遵循 GPL-3.0。</p>
         <div class="night glass"> <canvas aria-label="吉他指板演示：点选和弦，指法会像萤火一样飞到对应品位" id="fb" role="img"></canvas>
-          <div aria-label="选择和弦" class="chords" data-ia="k11" role="group"> <button aria-pressed="true" data-c="Am" type="button">Am</button> <button aria-pressed="false" data-c="C" type="button">C</button> <button aria-pressed="false" data-c="G" type="button">G</button> <button aria-pressed="false" data-c="F" type="button">F</button> <button aria-pressed="false" data-c="Em" type="button">Em</button> <button aria-pressed="false" data-c="D" type="button">D</button> <output aria-live="polite" id="tab"></output>
+          <div aria-label="选择和弦" class="chords" data-ia="k11" role="group">
+            <button aria-pressed="true" data-c="Am" type="button">Am</button>
+            <button aria-pressed="false" data-c="C" type="button">C</button>
+            <button aria-pressed="false" data-c="G" type="button">G</button>
+            <button aria-pressed="false" data-c="F" type="button">F</button>
+            <button aria-pressed="false" data-c="Em" type="button">Em</button>
+            <button aria-pressed="false" data-c="D" type="button">D</button>
+            <output aria-live="polite" id="tab"></output>
           </div>
         </div>
         <p class="small" data-i="k12" style="margin:12px 0 0">点一个和弦，或点按指板试听。演示音色由浏览器合成，仅供示意。</p>
@@ -37,10 +53,18 @@
             <h2 data-i="s0">应用界面一览</h2>
             <p class="sub" data-i="s_sub">流萤主题实机截图，随页面明暗模式自动切换；左右滑动浏览，点击可放大查看。</p>
           </div>
-          <div class="rail-nav" aria-hidden="true"> <button type="button" class="rail-btn" id="railPrev">‹</button> <button type="button" class="rail-btn" id="railNext">›</button>
+          <div class="rail-nav">
+            <button type="button" class="rail-btn" id="railPrev" aria-label="上一张" data-ia="lb_p">‹</button>
+            <button type="button" class="rail-btn" id="railNext" aria-label="下一张" data-ia="lb_n">›</button>
           </div>
         </div>
-        <div class="shots-rail" id="shotsRail" role="region" aria-label="应用界面截图" data-ia="s0"> <button type="button" class="shot glass" data-idx="0"><img src="images/chords-light.webp" alt="" loading="lazy"/><span data-i="s1">和弦指法</span></button> <button type="button" class="shot glass" data-idx="1"><img src="images/harmony-light.webp" alt="" loading="lazy"/><span data-i="s2">和声与五度圈</span></button> <button type="button" class="shot glass" data-idx="2"><img src="images/transpose-light.webp" alt="" loading="lazy"/><span data-i="s3">移调与变调夹</span></button> <button type="button" class="shot glass" data-idx="3"><img src="images/progression-light.webp" alt="" loading="lazy"/><span data-i="s4">进行与练习</span></button> <button type="button" class="shot glass" data-idx="4"><img src="images/tab-light.webp" alt="" loading="lazy"/><span data-i="s5">六线谱编辑</span></button> <button type="button" class="shot glass" data-idx="5"><img src="images/settings-light.webp" alt="" loading="lazy"/><span data-i="s6">外观与设置</span></button>
+        <div class="shots-rail" id="shotsRail" role="region" aria-label="应用界面截图" data-ia="s0">
+          <button type="button" class="shot glass" data-idx="0"><img src="images/chords-light.webp" alt="" loading="lazy"/><span data-i="s1">和弦指法</span></button>
+          <button type="button" class="shot glass" data-idx="1"><img src="images/harmony-light.webp" alt="" loading="lazy"/><span data-i="s2">和声与五度圈</span></button>
+          <button type="button" class="shot glass" data-idx="2"><img src="images/transpose-light.webp" alt="" loading="lazy"/><span data-i="s3">移调与变调夹</span></button>
+          <button type="button" class="shot glass" data-idx="3"><img src="images/progression-light.webp" alt="" loading="lazy"/><span data-i="s4">进行与练习</span></button>
+          <button type="button" class="shot glass" data-idx="4"><img src="images/tab-light.webp" alt="" loading="lazy"/><span data-i="s5">六线谱编辑</span></button>
+          <button type="button" class="shot glass" data-idx="5"><img src="images/settings-light.webp" alt="" loading="lazy"/><span data-i="s6">外观与设置</span></button>
         </div>
       </section>
       <section id="features">
