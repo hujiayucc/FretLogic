@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <a href="README.md">English</a> | <a href="README.zh_CN.md">简体中文</a> | <strong>繁體中文</strong>
+    <a href="README.md">English</a> | <a href="README.zh_CN.md">简体中文</a> | <strong>繁體中文</strong> | <a href="README.ja.md">日本語</a> | <a href="README.es.md">Español</a> | <a href="README.ko.md">한국어</a>
   </p>
 </div>
 
@@ -101,7 +101,7 @@ FretLogic/
 │   ├── audio/      # 即時吉他音訊合成引擎、PCM 離線渲染與 WAV 匯出
 │   └── score/      # 選用多協定 AI 轉譜/修補用戶端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、中轉站）與加密設定儲存
 ├── scripts/        # 自動化驗證腳本（多語系一致性、音訊驗證、實機驗證）
-└── websize/        # 靜態官網頁面（三語切換、明暗連動、Web Audio 互動指板展示與實機擷圖）
+└── websize/        # 靜態官網頁面（六語切換、明暗連動、Web Audio 互動指板展示與實機擷圖）
 ```
 
 ---
@@ -143,7 +143,7 @@ FretLogic/
 
 ## 隱私與離線說明
 
-弦理預設完全離線運作，**無帳號、無廣告、無使用統計、無雲端同步**，所有偏好設定、收藏與自訂資料庫皆儲存在本機裝置。僅當你主動啟用並提交 AI 轉寫或修補時，才會向你自己設定的 API 服務傳送所選內容。
+弦理預設完全離線運作，**無帳號、無廣告、無使用統計、無雲端同步**，所有偏好設定、收藏與自訂資料庫皆儲存在本機裝置。僅當你主動觸發 AI 轉寫/修補，或手動透過「官網 / GitHub」偵測應用程式更新時，才會發起網路請求。
 
 ---
 

@@ -14,7 +14,7 @@
   </p>
 
   <p>
-    <strong>English</strong> | <a href="README.zh_CN.md">简体中文</a> | <a href="README.zh_TW.md">繁體中文</a>
+    <strong>English</strong> | <a href="README.zh_CN.md">简体中文</a> | <a href="README.zh_TW.md">繁體中文</a> | <a href="README.ja.md">日本語</a> | <a href="README.es.md">Español</a> | <a href="README.ko.md">한국어</a>
   </p>
 </div>
 
@@ -101,7 +101,7 @@ FretLogic/
 │   ├── audio/      # Real-time physical/synthesized guitar audio engine, PCM renderer, WAV exporter
 │   └── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) & encrypted config store
 ├── scripts/        # Verification scripts (i18n parity, audio checks, device verification)
-└── websize/        # Static showcase website (en / zh-CN / zh-TW, light/dark sync, Web Audio fretboard demo, screenshots)
+└── websize/        # Static showcase website (en / zh-CN / zh-TW / ja / es / ko, light/dark sync, Web Audio demo, screenshots)
 ```
 
 ---
@@ -143,7 +143,7 @@ For signed release builds, set either `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `K
 
 ## Privacy & Offline Design
 
-FretLogic is designed to work completely offline with **no accounts, no ads, no analytics, and no cloud sync**. All preferences, favorites, and custom music data stay on your device. If you opt in to AI score transcription or repair, requests are sent only when you explicitly submit them to the API endpoint you configure.
+FretLogic is designed to work completely offline with **no accounts, no ads, no analytics, and no cloud sync**. All preferences, favorites, and custom music data stay on your device. Optional AI score transcription/repair or manual app update checks (`Website` or `GitHub`) only send network requests when you explicitly trigger them.
 
 ---
 

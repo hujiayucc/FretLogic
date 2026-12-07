@@ -2,7 +2,7 @@
   <h1>为弦理（FretLogic）做出贡献</h1>
   <p>感谢你关注并愿意参与弦理（FretLogic）的开发与改进。</p>
   <p>
-    <a href="CONTRIBUTING.md">English</a> | <strong>简体中文</strong> | <a href="CONTRIBUTING.zh_TW.md">繁體中文</a>
+    <a href="CONTRIBUTING.md">English</a> | <strong>简体中文</strong> | <a href="CONTRIBUTING.zh_TW.md">繁體中文</a> | <a href="CONTRIBUTING.ja.md">日本語</a> | <a href="CONTRIBUTING.es.md">Español</a> | <a href="CONTRIBUTING.ko.md">한국어</a>
   </p>
 </div>
 
@@ -28,16 +28,19 @@ FretLogic/
 │   ├── audio/      # 实时吉他音频合成引擎与离线 PCM/WAV 渲染导出
 │   └── score/      # 曲谱编解码（TAB/ChordPro/JSON）与可选用户自配 AI 客户端
 ├── scripts/        # 自动化校验脚本（verify_i18n.py、verify_audio.py、verify_device.sh）
-└── websize/        # 静态官网页面（zh-CN / zh-TW / en 三语、子集化 WOFF2 字体、latest.json）
+└── websize/        # 静态官网页面（zh-CN / zh-TW / en / ja / es / ko 六语、子集化 WOFF2 字体、latest.json）
 ```
 
 ### 核心红线
-1. **离线优先与零隐私采集**：应用无账号、无广告、无数据统计、无后台遥测；仅在用户于 `:core:score` 中主动触发 AI 转谱/修补时，向用户自己配置的接口发送请求。
+1. **离线优先与零隐私采集**：应用无账号、无广告、无数据统计、无后台遥测；外部网络请求仅允许在用户主动触发对应功能时发起（例如 `:core:score` 中的 AI 请求或用户手动触发的更新检测）。
 2. **保持 `:core:theory` 纯净**：`:core:theory` 使用 `org.jetbrains.kotlin.jvm` 插件构建，请勿引入 Android SDK 相关依赖。
-3. **三语资源严格同步**：新增或修改应用文案时，必须同步更新以下三个目录并在合并前通过校验：
+3. **六语资源严格同步**：新增或修改应用文案时，必须同步更新以下六个目录并在合并前通过校验：
    - `app/src/main/res/values/strings.xml`（English）
    - `app/src/main/res/values-b+zh+Hans/strings.xml`（简体中文）
    - `app/src/main/res/values-b+zh+Hant/strings.xml`（繁體中文）
+   - `app/src/main/res/values-ja/strings.xml`（日本語）
+   - `app/src/main/res/values-es/strings.xml`（Español）
+   - `app/src/main/res/values-ko/strings.xml`（한국어）
 4. **严禁提交敏感信息与本机配置**：切勿提交签名证书（`*.jks`、`*.keystore`）、`local.properties`、`keystore.properties`、`.env` 或任何 Token/密钥。
 
 ---
@@ -64,7 +67,7 @@ FretLogic/
 提交 Pull Request 前，请按改动范围运行以下校验：
 
 ```bash
-# 1. 校验三语 strings.xml 的键名与格式化占位符是否一致
+# 1. 校验六语 strings.xml 的键名与格式化占位符是否一致
 python3 -B scripts/verify_i18n.py
 
 # 2. 运行 JVM 单元测试（包含乐理引擎与音频合成测试）
@@ -86,7 +89,7 @@ FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
 
 若改动涉及静态官网 `websize/`：
 - 使用 `node --check websize/js/app.js` 检查脚本语法。
-- 确保 `websize/js/app.js` 与 `websize/index.html` 中 `zh-CN`、`zh-TW`、`en` 三语词条键一致。
+- 确保 `websize/js/app.js` 与 `websize/index.html` 中 `zh-CN`、`zh-TW`、`en`、`ja`、`es`、`ko` 六语词条键一致。
 - 若页面文案新增了中文字符，请同步更新 `websize/fonts/` 下的字体子集并保留 `websize/fonts/OFL.txt`。
 - 非必要请勿手动改动 `websize/latest.json` 中的发布哈希；正式发版时由 CI 自动生成并回写。
 

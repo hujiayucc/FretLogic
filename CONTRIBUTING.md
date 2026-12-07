@@ -2,7 +2,7 @@
   <h1>Contributing to FretLogic</h1>
   <p>Thank you for your interest in contributing to FretLogic.</p>
   <p>
-    <strong>English</strong> | <a href="CONTRIBUTING.zh_CN.md">简体中文</a> | <a href="CONTRIBUTING.zh_TW.md">繁體中文</a>
+    <strong>English</strong> | <a href="CONTRIBUTING.zh_CN.md">简体中文</a> | <a href="CONTRIBUTING.zh_TW.md">繁體中文</a> | <a href="CONTRIBUTING.ja.md">日本語</a> | <a href="CONTRIBUTING.es.md">Español</a> | <a href="CONTRIBUTING.ko.md">한국어</a>
   </p>
 </div>
 
@@ -28,16 +28,19 @@ FretLogic/
 │   ├── audio/      # Real-time guitar synthesis & offline PCM/WAV rendering
 │   └── score/      # Score codecs (TAB/ChordPro/JSON) & optional user-configured AI client
 ├── scripts/        # Automated checks (verify_i18n.py, verify_audio.py, verify_device.sh)
-└── websize/        # Static website (en / zh-CN / zh-TW, subsetted WOFF2 fonts, latest.json)
+└── websize/        # Static website (en / zh-CN / zh-TW / ja / es / ko, subsetted WOFF2 fonts, latest.json)
 ```
 
 ### Guardrails
-1. **Offline-first & Privacy-first**: FretLogic has no accounts, no ads, no analytics, and no background cloud telemetry. External network requests must only occur when explicitly triggered by the user in `:core:score` against their configured endpoint.
+1. **Offline-first & Privacy-first**: FretLogic has no accounts, no ads, no analytics, and no background cloud telemetry. External network requests must only occur when explicitly triggered by the user (e.g., AI score requests in `:core:score` or manual update checks against the chosen node).
 2. **Pure theory core**: `:core:theory` uses `org.jetbrains.kotlin.jvm`. Avoid introducing Android SDK dependencies into `:core:theory`.
-3. **Three-locale synchronization**: All user-facing Android string resources must stay synchronized across:
+3. **Six-locale synchronization**: All user-facing Android string resources must stay synchronized across:
    - `app/src/main/res/values/strings.xml` (English)
    - `app/src/main/res/values-b+zh+Hans/strings.xml` (Simplified Chinese)
    - `app/src/main/res/values-b+zh+Hant/strings.xml` (Traditional Chinese)
+   - `app/src/main/res/values-ja/strings.xml` (Japanese)
+   - `app/src/main/res/values-es/strings.xml` (Spanish)
+   - `app/src/main/res/values-ko/strings.xml` (Korean)
 4. **No secrets or local overrides in commits**: Never commit keystores (`*.jks`, `*.keystore`), `local.properties`, `keystore.properties`, `.env`, or API tokens.
 
 ---
@@ -64,7 +67,7 @@ FretLogic/
 Run the relevant checks before opening a Pull Request:
 
 ```bash
-# 1. Verify string key & format placeholder parity across en / zh-Hans / zh-Hant
+# 1. Verify string key & format placeholder parity across en / zh-Hans / zh-Hant / ja / es / ko
 python3 -B scripts/verify_i18n.py
 
 # 2. Run JVM unit tests (includes theory and audio synthesis tests)
@@ -86,7 +89,7 @@ FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
 
 If you modify `websize/`:
 - Validate JS syntax with `node --check websize/js/app.js`.
-- Keep all keys balanced across `en`, `zh-CN`, and `zh-TW` in `websize/js/app.js` and `websize/index.html`.
+- Keep all keys balanced across `en`, `zh-CN`, `zh-TW`, `ja`, `es`, and `ko` in `websize/js/app.js` and `websize/index.html`.
 - Keep subsetted fonts in `websize/fonts/` updated if new CJK characters are added to the website copy, and preserve `websize/fonts/OFL.txt`.
 - Do not manually edit `websize/latest.json` release hashes unless intentionally fixing manifest fallback data; release workflows update it automatically on tag builds.
 
