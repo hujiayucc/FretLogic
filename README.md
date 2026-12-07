@@ -153,7 +153,8 @@ Copyright (C) 2026 HUJIAYUCC
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
 
-- Website: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) (Mirror: [GitHub Pages](https://hujiayucc.github.io/FretLogic/), source: [websize/](websize/))
+- Website: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) ([websize/](websize/))
+- Website Mirror: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)
 - Repository: [https://github.com/hujiayucc/FretLogic](https://github.com/hujiayucc/FretLogic)
 - Releases: [https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases) (Direct OSS mirror available on the website)
 - Issues: [https://github.com/hujiayucc/FretLogic/issues](https://github.com/hujiayucc/FretLogic/issues)

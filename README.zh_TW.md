@@ -153,7 +153,8 @@ Copyright (C) 2026 胡佳宇 (HUJIAYUCC)
 
 本專案依 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 授權釋出。
 
-- 官方網站：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（備用鏡像：[GitHub Pages](https://hujiayucc.github.io/FretLogic/)，原始碼：[websize/](websize/)）
+- 官方網站：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（原始碼：[websize/](websize/)）
+- 備用鏡像：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)
 - 專案倉庫：[https://github.com/hujiayucc/FretLogic](https://github.com/hujiayucc/FretLogic)
 - 版本下載：[https://github.com/hujiayucc/FretLogic/releases](https://github.com/hujiayucc/FretLogic/releases)（國內高速下載請前往官網）
 - 問題回報：[https://github.com/hujiayucc/FretLogic/issues](https://github.com/hujiayucc/FretLogic/issues)
