@@ -10,11 +10,14 @@ import com.hujiayucc.fretlogic.core.theory.model.*
 import com.hujiayucc.fretlogic.data.AppLanguage
 import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
+import com.hujiayucc.fretlogic.data.UpdateSource
 import com.hujiayucc.fretlogic.data.decodeStoredWorkbench
 import com.hujiayucc.fretlogic.data.decodeWorkbenchPreferences
 import com.hujiayucc.fretlogic.data.ScoreImportMode
 import com.hujiayucc.fretlogic.data.WorkbenchPreferences
 import com.hujiayucc.fretlogic.data.mergeLibraries
+import com.hujiayucc.fretlogic.ui.settings.appLanguageForTag
+import com.hujiayucc.fretlogic.ui.settings.languageLabelRes
 import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
@@ -143,5 +146,31 @@ class BackupRoundTripTest {
         assertTrue(!healthy.corrupted)
         assertEquals(4, healthy.preferences.capo)
         assertEquals(payload, healthy.library)
+    }
+
+    @Test
+    fun appLanguageRoundTripsAndResolvesRegionalTags() {
+        val json = JsonProgressionCodec.json
+        for (language in AppLanguage.entries) {
+            val saved = json.encodeToString(WorkbenchPreferences(language = language))
+            assertEquals(language, decodeWorkbenchPreferences(saved).language)
+            assertTrue(languageLabelRes(language) != 0)
+        }
+        assertEquals(AppLanguage.JAPANESE, appLanguageForTag("ja"))
+        assertEquals(AppLanguage.JAPANESE, appLanguageForTag("ja-JP"))
+        assertEquals(AppLanguage.SPANISH, appLanguageForTag("es"))
+        assertEquals(AppLanguage.SPANISH, appLanguageForTag("es-419"))
+        assertEquals(AppLanguage.KOREAN, appLanguageForTag("ko"))
+        assertEquals(AppLanguage.KOREAN, appLanguageForTag("ko-KR"))
+        assertEquals(AppLanguage.SIMPLIFIED_CHINESE, appLanguageForTag("zh-Hans"))
+        assertEquals(AppLanguage.TRADITIONAL_CHINESE, appLanguageForTag("zh-Hant"))
+        assertEquals(AppLanguage.ENGLISH, appLanguageForTag("en-US"))
+        assertEquals(AppLanguage.SYSTEM, appLanguageForTag(""))
+        assertEquals(AppLanguage.SYSTEM, appLanguageForTag(null))
+
+        for (source in UpdateSource.entries) {
+            val saved = json.encodeToString(WorkbenchPreferences(updateSource = source))
+            assertEquals(source, decodeWorkbenchPreferences(saved).updateSource)
+        }
     }
 }

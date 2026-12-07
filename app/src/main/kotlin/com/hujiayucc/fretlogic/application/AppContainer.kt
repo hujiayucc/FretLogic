@@ -58,21 +58,27 @@ class AppContainer(val application: Application) {
 
     private fun loadStartupPreferences(): WorkbenchPreferences {
         val default = WorkbenchPreferences()
+        val languageName = startupThemePrefs.getString("language", null)
         val themeName = startupThemePrefs.getString("theme", null)
         val darkModeName = startupThemePrefs.getString("darkMode", null)
         val performanceName = startupThemePrefs.getString("performance", null)
+        val completedIntro = startupThemePrefs.getBoolean("completedIntroduction", default.completedIntroduction)
         return default.copy(
+            language = AppLanguage.entries.firstOrNull { it.name == languageName } ?: default.language,
             theme = AppThemeStyle.entries.firstOrNull { it.name == themeName } ?: default.theme,
             darkMode = DarkModePreference.entries.firstOrNull { it.name == darkModeName } ?: default.darkMode,
-            performance = PerformanceMode.entries.firstOrNull { it.name == performanceName } ?: default.performance
+            performance = PerformanceMode.entries.firstOrNull { it.name == performanceName } ?: default.performance,
+            completedIntroduction = completedIntro
         )
     }
 
     private fun saveStartupThemeSnapshot(prefs: WorkbenchPreferences) {
         startupThemePrefs.edit()
+            .putString("language", prefs.language.name)
             .putString("theme", prefs.theme.name)
             .putString("darkMode", prefs.darkMode.name)
             .putString("performance", prefs.performance.name)
+            .putBoolean("completedIntroduction", prefs.completedIntroduction)
             .apply()
     }
 

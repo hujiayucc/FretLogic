@@ -69,6 +69,9 @@
     <string name="language_en">English</string>
     <string name="language_hans">简体中文</string>
     <string name="language_hant">繁體中文</string>
+    <string name="language_ja">日本語</string>
+    <string name="language_es">Español</string>
+    <string name="language_ko">한국어</string>
     <string name="label_high_quality">High quality</string>
     <string name="label_glass_motion">Glass animation</string>
     <string name="label_instrument">Instrument</string>
@@ -419,7 +422,7 @@
     <string name="privacy_sharing">Third-Party Personal Information Sharing List</string>
     <string name="privacy_components">Third-Party SDK and Component List</string>
     <string name="collection_settings">Preferences and setup status</string>
-    <string name="collection_settings_body">The app saves language, theme, navigation style, tuning, audio settings, and first-run completion in app storage to restore your choices. Android supplies the current language and appearance when you follow the system settings.</string>
+    <string name="collection_settings_body">The app saves language, theme, navigation style, tuning, audio settings, update check source, and first-run completion in app storage to restore your choices. Android supplies the current language and appearance when you follow the system settings.</string>
     <string name="collection_library">Favorites and custom music data</string>
     <string name="collection_library_body">Saved favorites, custom tunings, chord types, scales, and progressions, including names you enter, are retained on the device until replaced or app storage is cleared. Backup exports contain the library and an export timestamp.</string>
     <string name="collection_import">Selected files and pasted input</string>
@@ -512,4 +515,25 @@
     <string name="ai_preset_ark">Doubao / Ark</string>
     <string name="ai_preset_siliconflow">SiliconFlow</string>
     <string name="label_github_repo">GitHub Repository</string>
+    <string name="label_update_source">Update node</string>
+    <string name="update_source_website">Website</string>
+    <string name="update_source_github">GitHub</string>
+    <string name="label_check_updates_version">Check for updates (v%1$s)</string>
+    <string name="update_dialog_title">App update</string>
+    <string name="update_current_version">Current version: v%1$s (%2$d)</string>
+    <string name="update_checking">Checking via %1$s…</string>
+    <string name="update_check_again">Check again</string>
+    <string name="update_up_to_date">You are already on the latest version (v%1$s).</string>
+    <string name="update_available_title">New version available: v%1$s</string>
+    <string name="update_latest_tag">Release %1$s</string>
+    <string name="update_recommended_apk">Recommended APK: %1$s (%2$s)</string>
+    <string name="update_published_at">Published: %1$s</string>
+    <string name="update_release_notes">Release notes</string>
+    <string name="update_download_oss">Download APK (Mirror)</string>
+    <string name="update_download_direct">Download APK</string>
+    <string name="update_open_website">Open Website</string>
+    <string name="update_open_github">Open GitHub Release</string>
+    <string name="update_failed">Update check failed. Try switching the check node or check your network connection.</string>
+    <string name="update_failed_detail">Error: %1$s</string>
+    <string name="update_privacy_hint">Connects to your selected node only when you check for updates.</string>
 </resources>

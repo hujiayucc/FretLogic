@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.ui.theme
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.os.Build
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.core.theory.model.ChordToneRole
@@ -119,6 +121,28 @@ private fun palette(style: AppThemeStyle, dark: Boolean): Palette = when (style)
         else Palette(0xFFECEAE4, 0xFFF8F7F4, 0xFF25272B, 0xFFAF2B06)
     else -> if (dark) Palette(0xFF0F1115, 0xFF181C23, 0xFF221B18, 0xFFEEC28A)
         else Palette(0xFFF6F5F0, 0xFFFFFFFF, 0xFFEFE4D4, 0xFF744511)
+}
+
+internal fun staticWindowBackgroundArgb(style: AppThemeStyle, dark: Boolean): Int =
+    Color(palette(style, dark).background).toArgb()
+
+internal fun initialWindowBackgroundArgb(
+    context: Context,
+    style: AppThemeStyle,
+    darkMode: DarkModePreference
+): Int {
+    val dark = when (darkMode) {
+        DarkModePreference.DARK -> true
+        DarkModePreference.LIGHT -> false
+        DarkModePreference.FOLLOW_SYSTEM ->
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+    return if (style == AppThemeStyle.DYNAMIC_MONET && Build.VERSION.SDK_INT >= 31) {
+        val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        scheme.background.toArgb()
+    } else {
+        staticWindowBackgroundArgb(style, dark)
+    }
 }
 
 @Composable

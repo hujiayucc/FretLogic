@@ -54,7 +54,7 @@ def main():
     res = Path(__file__).resolve().parents[1] / "app/src/main/res"
     base = load(res / "values/strings.xml")
     errors = []
-    for locale in ("values-b+zh+Hans", "values-b+zh+Hant"):
+    for locale in ("values-b+zh+Hans", "values-b+zh+Hant", "values-ja", "values-es", "values-ko"):
         translated = load(res / locale / "strings.xml")
         errors.extend(f"{locale}: missing {key}" for key in sorted(base.keys() - translated.keys()))
         errors.extend(f"{locale}: extra {key}" for key in sorted(translated.keys() - base.keys()))
@@ -64,7 +64,7 @@ def main():
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
-    print(f"All {len(base)} string keys and format signatures match across en, zh-Hans and zh-Hant.")
+    print(f"All {len(base)} string keys and format signatures match across en, zh-Hans, zh-Hant, ja, es and ko.")
     return 0
 
 

@@ -69,6 +69,9 @@
     <string name="language_en">English</string>
     <string name="language_hans">簡體中文</string>
     <string name="language_hant">繁體中文</string>
+    <string name="language_ja">日本語</string>
+    <string name="language_es">Español</string>
+    <string name="language_ko">한국어</string>
     <string name="label_high_quality">高畫質</string>
     <string name="label_glass_motion">玻璃動效</string>
     <string name="label_instrument">演奏樂器</string>
@@ -419,7 +422,7 @@
     <string name="privacy_sharing">第三方共享個人資料清單</string>
     <string name="privacy_components">第三方 SDK 與元件清單</string>
     <string name="collection_settings">應用程式偏好與引導狀態</string>
-    <string name="collection_settings_body">應用程式將語言、主題、導覽樣式、調弦、音訊設定及引導完成狀態寫入應用程式儲存空間，用於還原你的選擇。跟隨系統時，由 Android 提供目前語言及明暗模式。</string>
+    <string name="collection_settings_body">應用程式將語言、主題、導覽樣式、調弦、音訊設定、更新偵測節點及引導完成狀態寫入應用程式儲存空間，用於還原你的選擇。跟隨系統時，由 Android 提供目前語言及明暗模式。</string>
     <string name="collection_library">收藏與自訂樂理資料</string>
     <string name="collection_library_body">儲存的和弦收藏、自訂調弦、和弦類型、音階和進行，以及你填寫的名稱，會保留在裝置上，直到被取代或清除應用程式儲存空間。備份包含資料庫內容和匯出時間。</string>
     <string name="collection_import">所選檔案與貼上內容</string>
@@ -512,4 +515,25 @@
     <string name="ai_preset_ark">豆包 / 方舟</string>
     <string name="ai_preset_siliconflow">矽基流動</string>
     <string name="label_github_repo">GitHub 開源倉庫</string>
+    <string name="label_update_source">更新偵測節點</string>
+    <string name="update_source_website">官網</string>
+    <string name="update_source_github">GitHub</string>
+    <string name="label_check_updates_version">偵測更新（v%1$s）</string>
+    <string name="update_dialog_title">偵測應用程式更新</string>
+    <string name="update_current_version">目前版本：v%1$s (%2$d)</string>
+    <string name="update_checking">正在透過 %1$s 偵測…</string>
+    <string name="update_check_again">重新偵測</string>
+    <string name="update_up_to_date">目前已是最新版本（v%1$s）。</string>
+    <string name="update_available_title">發現新版本：v%1$s</string>
+    <string name="update_latest_tag">發佈標籤：%1$s</string>
+    <string name="update_recommended_apk">推薦安裝包：%1$s（%2$s）</string>
+    <string name="update_published_at">發佈時間：%1$s</string>
+    <string name="update_release_notes">更新說明</string>
+    <string name="update_download_oss">高速下載 APK</string>
+    <string name="update_download_direct">下載 APK</string>
+    <string name="update_open_website">前往官網</string>
+    <string name="update_open_github">檢視 GitHub Release</string>
+    <string name="update_failed">偵測更新失敗。可切換另一偵測節點，或檢查目前網路連線。</string>
+    <string name="update_failed_detail">詳情：%1$s</string>
+    <string name="update_privacy_hint">僅在你主動偵測更新時連線所選節點，不會在背景自動聯網。</string>
 </resources>

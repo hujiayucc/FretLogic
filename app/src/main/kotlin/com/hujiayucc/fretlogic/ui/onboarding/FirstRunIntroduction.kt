@@ -76,7 +76,11 @@ internal fun FirstRunIntroduction(
     var saveFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lastStep = introductionTitles.lastIndex
-    LaunchedEffect(language) { applyLanguage(language.tag) }
+    val selectLanguage: (AppLanguage) -> Unit = { chosen ->
+        language = chosen
+        applyLanguage(chosen.tag)
+    }
+    LaunchedEffect(Unit) { applyLanguage(language.tag) }
 
     fun goBack() {
         if (step == 2) container.audio.stop()
@@ -101,7 +105,7 @@ internal fun FirstRunIntroduction(
                         style = MaterialTheme.typography.labelMedium)
                     if (step > 0 && !saving) {
                         OptionMenu(stringResource(R.string.label_language), languageOptions()) { index ->
-                            language = AppLanguage.entries[index]
+                            selectLanguage(AppLanguage.entries[index])
                         }
                     }
                 }
@@ -118,7 +122,7 @@ internal fun FirstRunIntroduction(
                         Text(stringResource(introductionTitles[step]), style = MaterialTheme.typography.headlineMedium)
                         when (step) {
                             0 -> {
-                                LanguageSetting(language) { language = it }
+                                LanguageSetting(language, selectLanguage)
                                 Text(stringResource(R.string.intro_welcome), color = tokens.textSecondary)
                                 GuideSections()
                             }

@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.application.AppContainer
+import com.hujiayucc.fretlogic.BuildConfig
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
@@ -36,6 +37,7 @@ import com.hujiayucc.fretlogic.core.theory.util.PitchSpelling
 import com.hujiayucc.fretlogic.data.AppLanguage
 import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
+import com.hujiayucc.fretlogic.data.UpdateSource
 import com.hujiayucc.fretlogic.ui.theme.*
 import java.io.IOException
 import java.util.UUID
@@ -51,15 +53,17 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
     openReference: (IntroductionReference) -> Unit, dismiss: () -> Unit) {
     val prefs = container.preferences
     var aiSettings by rememberSaveable { mutableStateOf(false) }
+    var checkUpdates by rememberSaveable { mutableStateOf(false) }
     if (aiSettings) ScoreApiSettingsDialog(container) { aiSettings = false }
+    if (checkUpdates) AppUpdateDialog(container) { checkUpdates = false }
     val language = currentAppLanguage(prefs.language)
     ModalBottomSheet(onDismissRequest = dismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.label_settings), style = MaterialTheme.typography.titleLarge)
             LanguageSetting(language) { chosen ->
-                container.updatePreferences { p -> p.copy(language = chosen) }
                 applyLanguage(chosen.tag)
+                container.updatePreferences { p -> p.copy(language = chosen) }
             }
             AppearanceSettings(prefs.theme, prefs.darkMode, { theme -> container.updatePreferences { it.copy(theme = theme) } },
                 { mode -> container.updatePreferences { it.copy(darkMode = mode) } })
@@ -129,6 +133,13 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
                 }
             }
             HorizontalDivider()
+            SettingMenu(R.string.label_update_source, updateSourceOptions(), prefs.updateSource.ordinal) { index ->
+                container.updatePreferences { p -> p.copy(updateSource = UpdateSource.entries[index]) }
+            }
+            TextButton({ checkUpdates = true }) {
+                Text(stringResource(R.string.label_check_updates_version, BuildConfig.VERSION_NAME))
+            }
+            HorizontalDivider()
             val uriHandler = LocalUriHandler.current
             IntroductionReference.entries.forEach { reference ->
                 TextButton({ dismiss(); openReference(reference) }) { Text(stringResource(reference.title)) }
@@ -141,13 +152,33 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
     }
 }
 
+internal fun appLanguageForTag(tag: String?): AppLanguage {
+    val normalized = tag?.trim().orEmpty()
+    if (normalized.isEmpty()) return AppLanguage.SYSTEM
+    return AppLanguage.entries.firstOrNull { it.tag.isNotEmpty() && it.tag.equals(normalized, ignoreCase = true) }
+        ?: when {
+            normalized.startsWith("ja", ignoreCase = true) -> AppLanguage.JAPANESE
+            normalized.startsWith("es", ignoreCase = true) -> AppLanguage.SPANISH
+            normalized.startsWith("ko", ignoreCase = true) -> AppLanguage.KOREAN
+            normalized.startsWith("zh-Hans", ignoreCase = true) ||
+                normalized.startsWith("zh-CN", ignoreCase = true) ||
+                normalized.startsWith("zh-SG", ignoreCase = true) -> AppLanguage.SIMPLIFIED_CHINESE
+            normalized.startsWith("zh-Hant", ignoreCase = true) ||
+                normalized.startsWith("zh-TW", ignoreCase = true) ||
+                normalized.startsWith("zh-HK", ignoreCase = true) ||
+                normalized.startsWith("zh-MO", ignoreCase = true) -> AppLanguage.TRADITIONAL_CHINESE
+            normalized.startsWith("en", ignoreCase = true) -> AppLanguage.ENGLISH
+            else -> AppLanguage.SYSTEM
+        }
+}
+
 @Composable
 internal fun currentAppLanguage(fallback: AppLanguage): AppLanguage {
     val context = LocalContext.current
     val tag = if (android.os.Build.VERSION.SDK_INT >= 33) {
         context.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales?.get(0)?.toLanguageTag()
     } else fallback.tag
-    return AppLanguage.entries.firstOrNull { it.tag.equals(tag, true) } ?: AppLanguage.SYSTEM
+    return appLanguageForTag(tag)
 }
 
 @Composable
@@ -208,10 +239,19 @@ internal fun LanguageSetting(language: AppLanguage, languageChanged: (AppLanguag
     SettingMenu(R.string.label_language, languageOptions(), language.ordinal) { languageChanged(AppLanguage.entries[it]) }
 }
 
+internal fun languageLabelRes(language: AppLanguage): Int = when (language) {
+    AppLanguage.SYSTEM -> R.string.label_system
+    AppLanguage.ENGLISH -> R.string.language_en
+    AppLanguage.SIMPLIFIED_CHINESE -> R.string.language_hans
+    AppLanguage.TRADITIONAL_CHINESE -> R.string.language_hant
+    AppLanguage.JAPANESE -> R.string.language_ja
+    AppLanguage.SPANISH -> R.string.language_es
+    AppLanguage.KOREAN -> R.string.language_ko
+}
+
 @Composable
 internal fun languageOptions(): List<String> =
-    listOf(R.string.label_system, R.string.language_en, R.string.language_hans, R.string.language_hant)
-        .map { stringResource(it) }
+    AppLanguage.entries.map { stringResource(languageLabelRes(it)) }
 
 @Composable
 private fun SettingMenu(label: Int, values: List<String>, index: Int, change: (Int) -> Unit) {

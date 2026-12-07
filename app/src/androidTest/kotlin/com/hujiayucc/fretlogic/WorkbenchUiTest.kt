@@ -455,6 +455,15 @@ class WorkbenchUiTest {
             instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("zh-Hant") }
             view(By.text("譜面"))
             instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
+            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("ja") }
+            view(By.text("タブ譜"))
+            instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
+            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("es") }
+            view(By.text("Tablatura"))
+            instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
+            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("ko") }
+            view(By.text("타브"))
+            instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
         } finally {
             instrumentation.runOnMainSync {
                 container.audio.stop()
@@ -485,7 +494,7 @@ class WorkbenchUiTest {
                 }
             }
             assertTrue(shell(normalLaunch).contains("Status: ok"))
-            val systemLabel = By.text(Pattern.compile("System|跟随系统|跟隨系統"))
+            val systemLabel = By.text(Pattern.compile("System|跟随系统|跟隨系統|システムに従う|Sistema|시스템 설정 따름"))
             view(systemLabel)
             if (Build.VERSION.SDK_INT >= 33) {
                 assertTrue(context.getSystemService(LocaleManager::class.java).applicationLocales.isEmpty)

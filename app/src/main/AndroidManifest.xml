@@ -16,7 +16,7 @@
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.FretLogic">
 
-        <!-- Bundled recognition runs locally. INTERNET is for the user-selected score conversion service. -->
+        <!-- Bundled recognition runs locally. INTERNET is used only for the optional user-configured score service and manual update checks. -->
         <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery">
             <meta-data android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
                 tools:node="remove" />
@@ -30,7 +30,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:configChanges="locale|layoutDirection"
+            android:configChanges="locale|layoutDirection|screenLayout|fontScale|fontWeightAdjustment|grammaticalGender|assetsPaths"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

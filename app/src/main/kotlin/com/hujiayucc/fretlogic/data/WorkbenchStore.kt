@@ -27,7 +27,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 
 enum class AppLanguage(val tag: String) {
-    SYSTEM(""), ENGLISH("en"), SIMPLIFIED_CHINESE("zh-Hans"), TRADITIONAL_CHINESE("zh-Hant")
+    SYSTEM(""), ENGLISH("en"), SIMPLIFIED_CHINESE("zh-Hans"), TRADITIONAL_CHINESE("zh-Hant"), JAPANESE("ja"), SPANISH("es"), KOREAN("ko")
 }
 
 @Serializable
@@ -61,7 +61,8 @@ data class WorkbenchPreferences(
     val scoreImportMode: ScoreImportMode = ScoreImportMode.LOCAL,
     val acceptedPrivacyVersion: Int = 1,
     val bottomNavigationStyle: BottomNavigationStyle = BottomNavigationStyle.FIXED,
-    val bottomNavigationAppearance: BottomNavigationAppearance = BottomNavigationAppearance.DEFAULT
+    val bottomNavigationAppearance: BottomNavigationAppearance = BottomNavigationAppearance.DEFAULT,
+    val updateSource: UpdateSource = UpdateSource.WEBSITE
 )
 
 internal data class StoredWorkbench(

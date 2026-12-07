@@ -69,6 +69,9 @@
     <string name="language_en">English</string>
     <string name="language_hans">简体中文</string>
     <string name="language_hant">繁体中文</string>
+    <string name="language_ja">日本語</string>
+    <string name="language_es">Español</string>
+    <string name="language_ko">한국어</string>
     <string name="label_high_quality">高画质</string>
     <string name="label_glass_motion">玻璃动效</string>
     <string name="label_instrument">演奏乐器</string>
@@ -419,7 +422,7 @@
     <string name="privacy_sharing">第三方共享个人信息清单</string>
     <string name="privacy_components">第三方 SDK 与组件清单</string>
     <string name="collection_settings">应用偏好与引导状态</string>
-    <string name="collection_settings_body">应用将语言、主题、导航样式、调弦、音频设置及引导完成状态写入应用存储，用于恢复你的选择。跟随系统时，由 Android 提供当前语言及明暗模式。</string>
+    <string name="collection_settings_body">应用将语言、主题、导航样式、调弦、音频设置、更新检测节点及引导完成状态写入应用存储，用于恢复你的选择。跟随系统时，由 Android 提供当前语言及明暗模式。</string>
     <string name="collection_library">收藏与自定义乐理资料</string>
     <string name="collection_library_body">保存的和弦收藏、自定义调弦、和弦类型、音阶和进行，以及你填写的名称，会保存在设备上，直到被替换或清除应用存储。备份包含资料库内容和导出时间。</string>
     <string name="collection_import">所选文件与粘贴内容</string>
@@ -512,4 +515,25 @@
     <string name="ai_preset_ark">豆包 / 方舟</string>
     <string name="ai_preset_siliconflow">硅基流动</string>
     <string name="label_github_repo">GitHub 开源仓库</string>
+    <string name="label_update_source">更新检测节点</string>
+    <string name="update_source_website">官网</string>
+    <string name="update_source_github">GitHub</string>
+    <string name="label_check_updates_version">检测更新（v%1$s）</string>
+    <string name="update_dialog_title">检测应用更新</string>
+    <string name="update_current_version">当前版本：v%1$s (%2$d)</string>
+    <string name="update_checking">正在通过 %1$s 检测…</string>
+    <string name="update_check_again">重新检测</string>
+    <string name="update_up_to_date">当前已是最新版本（v%1$s）。</string>
+    <string name="update_available_title">发现新版本：v%1$s</string>
+    <string name="update_latest_tag">发布标签：%1$s</string>
+    <string name="update_recommended_apk">推荐安装包：%1$s（%2$s）</string>
+    <string name="update_published_at">发布时间：%1$s</string>
+    <string name="update_release_notes">更新说明</string>
+    <string name="update_download_oss">高速下载 APK</string>
+    <string name="update_download_direct">下载 APK</string>
+    <string name="update_open_website">访问官网</string>
+    <string name="update_open_github">查看 GitHub Release</string>
+    <string name="update_failed">检测更新失败。可切换另一检测节点，或检查当前网络连接。</string>
+    <string name="update_failed_detail">详情：%1$s</string>
+    <string name="update_privacy_hint">仅在你主动检测更新时连接所选节点，不会后台自动联网。</string>
 </resources>

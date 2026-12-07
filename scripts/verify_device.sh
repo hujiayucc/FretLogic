@@ -193,7 +193,7 @@ changed_network=false
 printf '%s\n' 'Capturing themes, appearances, locales and tabs'
 for theme in classic liquid_glass cyber_neon industrial_mono dynamic_monet; do
     for appearance in dark light; do
-        for language in en zh-Hans zh-Hant system; do
+        for language in en zh-Hans zh-Hant ja es ko system; do
             for tab in explorer harmony transpose lab; do
                 name="$theme-$appearance-$language-$tab"
                 args=(--es debug_theme "$theme" --es debug_dark_mode "$appearance" --es debug_lang "$language"
@@ -211,12 +211,15 @@ for theme in classic liquid_glass cyber_neon industrial_mono dynamic_monet; do
                         en:lab) check_text "$name" Play ;;
                         zh-Hans:*) check_text "$name" 谱面 ;;
                         zh-Hant:*) check_text "$name" 譜面 ;;
+                        ja:*) check_text "$name" タブ譜 ;;
+                        es:*) check_text "$name" Tablatura ;;
+                        ko:*) check_text "$name" 타브 ;;
                         system:*) [[ $(device_shell cmd locale get-app-locales "$package") == *'are []' ]] ;;
                     esac
                 fi
             done
         done
-        printf '%s %s: 16 screenshots\n' "$theme" "$appearance"
+        printf '%s %s: 28 screenshots\n' "$theme" "$appearance"
     done
 done
 
