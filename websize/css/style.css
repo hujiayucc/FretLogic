@@ -2,6 +2,14 @@
 @font-face{font-family:"Noto Serif SC";font-style:normal;font-weight:800;font-display:swap;src:url("../fonts/noto-serif-sc-800.woff2") format("woff2")}
 @font-face{font-family:"Noto Sans SC";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/noto-sans-sc-400.woff2") format("woff2")}
 @font-face{font-family:"Noto Sans SC";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/noto-sans-sc-500.woff2") format("woff2")}
+@font-face{font-family:"Noto Serif JP";font-style:normal;font-weight:600;font-display:swap;src:url("../fonts/noto-serif-jp-600.woff2") format("woff2")}
+@font-face{font-family:"Noto Serif JP";font-style:normal;font-weight:800;font-display:swap;src:url("../fonts/noto-serif-jp-800.woff2") format("woff2")}
+@font-face{font-family:"Noto Sans JP";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/noto-sans-jp-400.woff2") format("woff2")}
+@font-face{font-family:"Noto Sans JP";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/noto-sans-jp-500.woff2") format("woff2")}
+@font-face{font-family:"Noto Serif KR";font-style:normal;font-weight:600;font-display:swap;src:url("../fonts/noto-serif-kr-600.woff2") format("woff2")}
+@font-face{font-family:"Noto Serif KR";font-style:normal;font-weight:800;font-display:swap;src:url("../fonts/noto-serif-kr-800.woff2") format("woff2")}
+@font-face{font-family:"Noto Sans KR";font-style:normal;font-weight:400;font-display:swap;src:url("../fonts/noto-sans-kr-400.woff2") format("woff2")}
+@font-face{font-family:"Noto Sans KR";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/noto-sans-kr-500.woff2") format("woff2")}
 :root{
   /* 流萤 (Fireflies / LIQUID_GLASS) — Light tokens from FretLogicTheme.kt */
   --bg:#E4EEF6;
@@ -284,6 +292,7 @@ footer{padding:36px 0 48px;border-top:1px solid var(--line);color:var(--mute);fo
   cursor:pointer;
   transition:background .15s ease,color .15s ease;
 }
+.lang-menu button[data-lang="ko"]{font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 .lang-menu button i{font-style:normal;font-size:.82rem;opacity:0;color:var(--accent)}
 .lang-menu button:hover{background:var(--accent-soft)}
 .lang-menu button[aria-checked="true"]{background:var(--accent-soft);color:var(--accent);font-weight:500}
@@ -458,4 +467,8 @@ footer{padding:36px 0 48px;border-top:1px solid var(--line);color:var(--mute);fo
 }
 :root:lang(zh-TW){--serif:"Noto Serif TC","Noto Serif SC","PMingLiU",serif;--sans:"Noto Sans TC","Noto Sans SC","Microsoft JhengHei",sans-serif}
 :root:lang(en){--serif:"Source Serif 4",Georgia,serif;--sans:Inter,system-ui,sans-serif}
-:lang(en) body{line-height:1.7}:lang(en) h1{letter-spacing:-.015em;max-width:10em}:lang(en) h2{max-width:16em}
+:root:lang(ja){--serif:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;--sans:"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif}
+:root:lang(es){--serif:"Source Serif 4",Georgia,serif;--sans:Inter,system-ui,sans-serif}
+:root:lang(ko){--serif:"Noto Serif KR","Nanum Myeongjo","Batang",serif;--sans:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+:lang(en) body,:lang(es) body{line-height:1.7}:lang(en) h1,:lang(es) h1{letter-spacing:-.015em;max-width:10.5em}:lang(en) h2,:lang(es) h2{max-width:16em}
+:lang(ja) h1,:lang(ko) h1{max-width:12em}:lang(ja) h2,:lang(ko) h2{max-width:16em}
