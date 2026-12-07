@@ -147,6 +147,12 @@ FretLogic/
 
 ---
 
+## 參與貢獻
+
+歡迎參與問題回報、功能建議、多語系文案、文件改進或 Pull Request 提交。提交前請閱讀 [CONTRIBUTING.zh_TW.md](CONTRIBUTING.zh_TW.md)，了解模組邊界、本機驗證指令與提交規範。
+
+---
+
 ## 開源授權
 
 Copyright (C) 2026 胡佳宇 (HUJIAYUCC)

@@ -147,6 +147,12 @@ FretLogic/
 
 ---
 
+## 参与贡献
+
+欢迎参与问题反馈、功能建议、多语言文案、文档改进或 Pull Request 提交。提交前请阅读 [CONTRIBUTING.zh_CN.md](CONTRIBUTING.zh_CN.md)，了解模块边界、本地校验命令与提交规范。
+
+---
+
 ## 开源协议
 
 Copyright (C) 2026 胡佳宇 (HUJIAYUCC)

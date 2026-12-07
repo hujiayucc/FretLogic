@@ -147,6 +147,12 @@ FretLogic is designed to work completely offline with **no accounts, no ads, no 
 
 ---
 
+## Contributing
+
+Contributions are welcome, including bug reports, feature suggestions, translations, documentation, and pull requests. Please review [CONTRIBUTING.md](CONTRIBUTING.md) for module boundaries, local verification commands, and commit/PR guidelines before submitting.
+
+---
+
 ## License
 
 Copyright (C) 2026 HUJIAYUCC
