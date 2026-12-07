@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "versionCode": 1,
   "tag": "1-1.0.0",
-  "publishedAt": "2026-12-07T18:24:19Z",
+  "publishedAt": "2026-12-07T19:54:36Z",
   "certSha256": "303829fde3deec84679c1fbf8c91e7806c7a2986dbc43b33d5a132316087a91e",
   "githubBase": "https://github.com/hujiayucc/FretLogic/releases/download/1-1.0.0/",
   "ossBase": "https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/releases/1-1.0.0/",
@@ -10,36 +10,36 @@
     {
       "arch": "arm64-v8a",
       "file": "app-release-arm64-v8a.apk",
-      "size": 21743368,
-      "sha256": "8154d04a6502413528ae94c85f9bc1b0e6bfe51f14b893347afeb88b6d2c3676",
+      "size": 21877328,
+      "sha256": "783993834003f0f2fe395c408531aa940a86ddaa338579f5fc046ecc7fd0f222",
       "recommended": true
     },
     {
       "arch": "universal",
       "file": "app-release-universal.apk",
-      "size": 51829706,
-      "sha256": "7a5234c9e3225c5994184480c40b287616c815c821fbbab6d73313f3313bacf9",
+      "size": 51963666,
+      "sha256": "1fab7e63a89a27819152001578f9a6293ba8a3c9ef7336a36b2a7ee7d3f847ad",
       "recommended": false
     },
     {
       "arch": "armeabi-v7a",
       "file": "app-release-armeabi-v7a.apk",
-      "size": 17460770,
-      "sha256": "4ce45233e2017b4f78af0eee7817264bdd960142a7423bde8c213026a3fb70b5",
+      "size": 17594730,
+      "sha256": "d94064a6dfa4a3e7a6e01eca902b4e6c6554ade07ab2b4afc4e6599ba4e1543a",
       "recommended": false
     },
     {
       "arch": "x86_64",
       "file": "app-release-x86_64.apk",
-      "size": 22304943,
-      "sha256": "4532db4510c3604555e68a724e753ae1fa2ca0e18287ce0e12b25ff662be42eb",
+      "size": 22438903,
+      "sha256": "110b28bb707164930b428d6fd5f6be6b8b9fe4ac5a31acceddc5039ae74a662f",
       "recommended": false
     },
     {
       "arch": "x86",
       "file": "app-release-x86.apk",
-      "size": 22239854,
-      "sha256": "706fd8a5d077672b4f64e5fa612d4557873f6f41bc44cd690388a9a301422497",
+      "size": 22373814,
+      "sha256": "af89529d9a736d310dffd34073b8af058abe3e3d5570aace04901b1801218c3f",
       "recommended": false
     }
   ]
