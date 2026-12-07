@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -123,7 +124,7 @@ internal fun ScoreStreamPreview(output: ScoreStreamOutput, receiving: Boolean, i
     val stage = stringResource(frame.stage.label)
     Text(when {
         repairing && frame.count == 1 -> stringResource(R.string.ai_stream_repair, stage)
-        frame.page == 0 -> stringResource(R.string.ai_stream_batch, frame.count, stage)
+        frame.page == 0 -> pluralStringResource(R.plurals.ai_stream_batch, frame.count, frame.count, stage)
         else -> stringResource(R.string.ai_stream_page, frame.page, frame.count, stage)
     })
     if (frame.stage == ScoreStage.RETRY_WAIT) {

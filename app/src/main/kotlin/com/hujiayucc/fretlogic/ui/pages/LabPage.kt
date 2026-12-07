@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.application.AppContainer
@@ -208,7 +209,7 @@ internal fun LabPage(container: AppContainer, tuning: Tuning, onReady: () -> Uni
     if (report != null) {
         ChipRow {
             Text(stringResource(R.string.label_moves, report.fretDelta))
-            Text(stringResource(R.string.label_parallels, report.parallelFifthsOrOctaves))
+            Text(pluralStringResource(R.plurals.label_parallels, report.parallelFifthsOrOctaves, report.parallelFifthsOrOctaves))
             GlossaryPopover(R.string.label_parallel, R.string.gloss_parallel) { audition(container, tuning, progression.bars.take(2).map { it.chord }) }
         }
         if (report.leadingToneResolved) ChipRow {

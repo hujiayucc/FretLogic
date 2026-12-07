@@ -99,7 +99,9 @@
     <string name="score_import_no_text">图片中未识别出和弦，请检查清晰度或编辑文本草稿。</string>
     <string name="score_import_single_note_unsupported">TXT 中检测到六线谱，但文本没有可用的谱线坐标。请使用图片识谱，或导入和弦谱。</string>
     <string name="score_import_tab_summary">识别到 %1$d 小节、%2$d 个音符，速度 %3$d BPM；另有 %4$d 个数字未定位到小节。</string>
-    <string name="score_import_pages_merged">已根据识别页码自动排序并合并 %1$d 页乐谱。</string>
+    <plurals name="score_import_pages_merged">
+        <item quantity="other">已根据识别页码自动排序并合并 %1$d 页乐谱。</item>
+    </plurals>
     <string name="score_import_tab_review">拍位由图片估算。选择小节后，可逐音校对时值、弦号、品格和技法。</string>
     <string name="score_import_tab_conflict">同一弦在同一拍位上有两个音符，请调整拍位或弦号后再导入。</string>
     <string name="score_import_tab_unreadable">未能读取六线谱音符，请使用原图或更清晰的扫描件重试。</string>
@@ -139,7 +141,9 @@
     <string name="score_import_art_palm_mute">闷音制音</string>
     <string name="score_import_art_let_ring">延音留响</string>
     <string name="score_import_art_dead">哑音</string>
-    <string name="score_cell_apply_art_to_beat">同步应用到本拍全部 %1$d 根弦</string>
+    <plurals name="score_cell_apply_art_to_beat">
+        <item quantity="other">同步应用到本拍全部 %1$d 根弦</item>
+    </plurals>
     <string name="score_measure_range">第 %1$d 至 %2$d 小节</string>
     <string name="score_import_tab_measure">第 %1$d 小节</string>
     <string name="score_import_tab_beat">拍位</string>
@@ -152,11 +156,15 @@
     <string name="score_note_duration_dotted_eighth">附点八分音符</string>
     <string name="score_note_duration_eighth">八分音符</string>
     <string name="score_note_duration_sixteenth">十六分音符</string>
-    <string name="score_note_duration_ticks">%1$d 个细分时值</string>
+    <plurals name="score_note_duration_ticks">
+        <item quantity="other">%1$d 个细分时值</item>
+    </plurals>
     <string name="score_import_tab_string">弦</string>
     <string name="score_import_tab_fret">品</string>
     <string name="score_import_add_tab">导入六线谱</string>
-    <string name="score_import_tab_loaded">六线谱 · %1$d 小节 · %2$d BPM</string>
+    <plurals name="score_import_tab_loaded">
+        <item quantity="other">六线谱 · %1$d 小节 · %2$d BPM</item>
+    </plurals>
     <string name="score_time_signature">拍号</string>
     <string name="score_time_signature_failed">当前分辨率无法在新拍号下容纳现有音符。</string>
     <string name="score_chord_editor_measure_title">第 %1$d 小节和弦</string>
@@ -164,7 +172,9 @@
     <string name="score_chord_beat_occupied">第 %1$s 拍（已有 %2$s）</string>
     <string name="score_chord_beat_chip">第%1$s拍 %2$s</string>
     <string name="score_chord_new_beat">+ 新拍位</string>
-    <string name="score_chord_measure_count">%1$d 个和弦</string>
+    <plurals name="score_chord_measure_count">
+        <item quantity="other">%1$d 个和弦</item>
+    </plurals>
     <string name="score_chord_inherited_summary">沿用 %1$s（%2$s）</string>
     <string name="score_chord_replace_warning">第 %1$s 拍已有和弦 %2$s，保存后将替换为新和弦。</string>
     <string name="score_chord_name">和弦名称</string>
@@ -186,7 +196,9 @@
     <string name="score_notation_rhythm">节奏谱</string>
     <string name="score_add_measure">新增小节</string>
     <string name="score_multi_select">多选小节</string>
-    <string name="score_multi_selected_count">已选 %1$d 小节</string>
+    <plurals name="score_multi_selected_count">
+        <item quantity="other">已选 %1$d 小节</item>
+    </plurals>
     <string name="score_multi_select_all">全选</string>
     <string name="score_multi_select_range">连选 %1$d–%2$d</string>
     <string name="score_multi_copy">复制</string>
@@ -194,15 +206,27 @@
     <string name="score_multi_clear">清空内容</string>
     <string name="score_multi_delete">删除</string>
     <string name="score_multi_done">完成</string>
-    <string name="score_multi_delete_title">删除 %1$d 个小节</string>
-    <string name="score_multi_delete_confirm">将移除所选 %1$d 个小节内的所有音符与和弦标记。</string>
-    <string name="score_clipboard_summary">剪贴板：%1$d 小节</string>
+    <plurals name="score_multi_delete_title">
+        <item quantity="other">删除 %1$d 个小节</item>
+    </plurals>
+    <plurals name="score_multi_delete_confirm">
+        <item quantity="other">将移除所选 %1$d 个小节内的所有音符与和弦标记。</item>
+    </plurals>
+    <plurals name="score_clipboard_summary">
+        <item quantity="other">剪贴板：%1$d 小节</item>
+    </plurals>
     <string name="score_paste_after">插在第 %1$d 小节后</string>
-    <string name="score_paste_end">末尾粘贴 %1$d 小节</string>
+    <plurals name="score_paste_end">
+        <item quantity="other">末尾粘贴 %1$d 小节</item>
+    </plurals>
     <string name="score_paste_replace_from">覆盖第 %1$d 小节起</string>
     <string name="score_clipboard_clear">清空</string>
-    <string name="score_copied_toast">已复制 %1$d 个小节</string>
-    <string name="score_cut_toast">已剪切 %1$d 个小节</string>
+    <plurals name="score_copied_toast">
+        <item quantity="other">已复制 %1$d 个小节</item>
+    </plurals>
+    <plurals name="score_cut_toast">
+        <item quantity="other">已剪切 %1$d 个小节</item>
+    </plurals>
     <string name="score_paste_failed">当前拍号无法容纳剪贴板中的小节音符或和弦。</string>
     <string name="score_delete_measure">删除第 %1$d 小节</string>
     <string name="score_delete_measure_confirm">将移除第 %1$d 小节内的所有音符与和弦标记。</string>
@@ -313,7 +337,9 @@
     <string name="label_ergonomics">吉他把位优先</string>
     <string name="label_strict_harmony">严谨和声</string>
     <string name="label_moves">把位移动 %1$.1f 品</string>
-    <string name="label_parallels">%1$d 处平行五八度</string>
+    <plurals name="label_parallels">
+        <item quantity="other">%1$d 处平行五八度</item>
+    </plurals>
     <string name="label_resolved">导音已解决</string>
     <string name="label_unplayable_bar">第 %1$d 小节没有可演奏指法</string>
     <string name="label_saved_progressions">已保存进行</string>
@@ -473,7 +499,9 @@
     <string name="ai_repair_no_changes">AI 未提出改动，可导入当前草稿。</string>
     <string name="ai_endpoint_help">支持 OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini 及各类中转站。</string>
     <string name="ai_retry_wait">第 %1$d/%2$d 次重试，剩余 %3$d 秒</string>
-    <string name="ai_stream_batch">共 %1$d 页 · %2$s</string>
+    <plurals name="ai_stream_batch">
+        <item quantity="other">共 %1$d 页 · %2$s</item>
+    </plurals>
     <string name="ai_stream_thoughts">模型思考</string>
     <string name="ai_stream_result">曲谱内容</string>
     <string name="ai_base_url">Base URL 或端点</string>

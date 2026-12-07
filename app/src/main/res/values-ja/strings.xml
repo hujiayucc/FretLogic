@@ -99,7 +99,9 @@
     <string name="score_import_no_text">コード記号が認識されませんでした。画像の鮮明さを確認するか、ドラフトを直接編集してください。</string>
     <string name="score_import_single_note_unsupported">TXT にタブ譜が含まれていますが、テキストには弦の位置座標がありません。画像認識またはコード譜をご利用ください。</string>
     <string name="score_import_tab_summary">%1$d 小節・%2$d 音を認識（%3$d BPM）。%4$d 個の数字は小節に割り当てられませんでした。</string>
-    <string name="score_import_pages_merged">検出したページ番号順に %1$d ページの楽譜を結合しました。</string>
+    <plurals name="score_import_pages_merged">
+        <item quantity="other">検出したページ番号順に %1$d ページの楽譜を結合しました。</item>
+    </plurals>
     <string name="score_import_tab_review">拍位置は推定値です。小節を選択して、音価・弦・フレット・奏法を確認・修正してください。</string>
     <string name="score_import_tab_conflict">同じ弦・同じ拍位置に 2 つの音が重なっています。拍または弦を変更してから取り込んでください。</string>
     <string name="score_import_tab_unreadable">タブ譜の音符を読み取れませんでした。元画像またはより鮮明なスキャンでお試しください。</string>
@@ -139,7 +141,9 @@
     <string name="score_import_art_palm_mute">ブリッジミュート</string>
     <string name="score_import_art_let_ring">レットリング</string>
     <string name="score_import_art_dead">ブラッシング</string>
-    <string name="score_cell_apply_art_to_beat">この拍の全 %1$d 弦に奏法を適用</string>
+    <plurals name="score_cell_apply_art_to_beat">
+        <item quantity="other">この拍の全 %1$d 弦に奏法を適用</item>
+    </plurals>
     <string name="score_measure_range">%1$d–%2$d 小節</string>
     <string name="score_import_tab_measure">%1$d 小節目</string>
     <string name="score_import_tab_beat">拍位置</string>
@@ -152,11 +156,15 @@
     <string name="score_note_duration_dotted_eighth">付点 8 分音符</string>
     <string name="score_note_duration_eighth">8 分音符</string>
     <string name="score_note_duration_sixteenth">16 分音符</string>
-    <string name="score_note_duration_ticks">%1$d ティック</string>
+    <plurals name="score_note_duration_ticks">
+        <item quantity="other">%1$d ティック</item>
+    </plurals>
     <string name="score_import_tab_string">弦</string>
     <string name="score_import_tab_fret">フレット</string>
     <string name="score_import_add_tab">TAB 譜を取り込む</string>
-    <string name="score_import_tab_loaded">TAB 譜 · %1$d 小節 · %2$d BPM</string>
+    <plurals name="score_import_tab_loaded">
+        <item quantity="other">TAB 譜 · %1$d 小節 · %2$d BPM</item>
+    </plurals>
     <string name="score_time_signature">拍子</string>
     <string name="score_time_signature_failed">現在の拍分解能では既存の音符をこの拍子に収められません。</string>
     <string name="score_chord_editor_measure_title">%1$d 小節目のコード</string>
@@ -164,7 +172,9 @@
     <string name="score_chord_beat_occupied">%1$s 拍目（%2$s 設定済み）</string>
     <string name="score_chord_beat_chip">%1$s 拍 · %2$s</string>
     <string name="score_chord_new_beat">+ 新しい拍</string>
-    <string name="score_chord_measure_count">%1$d 個のコード</string>
+    <plurals name="score_chord_measure_count">
+        <item quantity="other">%1$d 個のコード</item>
+    </plurals>
     <string name="score_chord_inherited_summary">引き継ぎ %1$s（%2$s）</string>
     <string name="score_chord_replace_warning">%1$s 拍目にはすでに %2$s があります。保存すると上書きされます。</string>
     <string name="score_chord_name">コード名</string>
@@ -186,7 +196,9 @@
     <string name="score_notation_rhythm">リズム譜</string>
     <string name="score_add_measure">小節を追加</string>
     <string name="score_multi_select">複数小節を選択</string>
-    <string name="score_multi_selected_count">%1$d 小節を選択中</string>
+    <plurals name="score_multi_selected_count">
+        <item quantity="other">%1$d 小節を選択中</item>
+    </plurals>
     <string name="score_multi_select_all">すべて選択</string>
     <string name="score_multi_select_range">%1$d–%2$d を範囲選択</string>
     <string name="score_multi_copy">コピー</string>
@@ -194,15 +206,27 @@
     <string name="score_multi_clear">内容を消去</string>
     <string name="score_multi_delete">削除</string>
     <string name="score_multi_done">完了</string>
-    <string name="score_multi_delete_title">%1$d 小節を削除</string>
-    <string name="score_multi_delete_confirm">選択した %1$d 小節内の音符とコード記号をすべて削除します。</string>
-    <string name="score_clipboard_summary">クリップボード：%1$d 小節</string>
+    <plurals name="score_multi_delete_title">
+        <item quantity="other">%1$d 小節を削除</item>
+    </plurals>
+    <plurals name="score_multi_delete_confirm">
+        <item quantity="other">選択した %1$d 小節内の音符とコード記号をすべて削除します。</item>
+    </plurals>
+    <plurals name="score_clipboard_summary">
+        <item quantity="other">クリップボード：%1$d 小節</item>
+    </plurals>
     <string name="score_paste_after">%1$d 小節目の後に挿入</string>
-    <string name="score_paste_end">末尾に %1$d 小節を追加</string>
+    <plurals name="score_paste_end">
+        <item quantity="other">末尾に %1$d 小節を追加</item>
+    </plurals>
     <string name="score_paste_replace_from">%1$d 小節目から上書き</string>
     <string name="score_clipboard_clear">消去</string>
-    <string name="score_copied_toast">%1$d 小節をコピーしました。</string>
-    <string name="score_cut_toast">%1$d 小節を切り取りました。</string>
+    <plurals name="score_copied_toast">
+        <item quantity="other">%1$d 小節をコピーしました。</item>
+    </plurals>
+    <plurals name="score_cut_toast">
+        <item quantity="other">%1$d 小節を切り取りました。</item>
+    </plurals>
     <string name="score_paste_failed">コピーした小節を現在の拍子に収められません。</string>
     <string name="score_delete_measure">%1$d 小節目を削除</string>
     <string name="score_delete_measure_confirm">%1$d 小節目の音符とコード記号をすべて削除します。</string>
@@ -313,7 +337,9 @@
     <string name="label_ergonomics">ギター演奏性優先</string>
     <string name="label_strict_harmony">厳格な和声</string>
     <string name="label_moves">ポジション移動 %1$.1f フレット</string>
-    <string name="label_parallels">連続 5 度・8 度：%1$d 箇所</string>
+    <plurals name="label_parallels">
+        <item quantity="other">連続 5 度・8 度：%1$d 箇所</item>
+    </plurals>
     <string name="label_resolved">導音が解決</string>
     <string name="label_unplayable_bar">%1$d 小節目に演奏可能なフォームがありません</string>
     <string name="label_saved_progressions">保存済みの進行</string>
@@ -473,7 +499,9 @@
     <string name="ai_repair_no_changes">修正提案はありません。現在のドラフトを取り込めます。</string>
     <string name="ai_endpoint_help">OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、および互換中継エンドポイントに対応しています。</string>
     <string name="ai_retry_wait">再試行 %1$d / %2$d（あと %3$d 秒）</string>
-    <string name="ai_stream_batch">入力 %1$d ページ · %2$s</string>
+    <plurals name="ai_stream_batch">
+        <item quantity="other">入力 %1$d ページ · %2$s</item>
+    </plurals>
     <string name="ai_stream_thoughts">モデルの思考過程</string>
     <string name="ai_stream_result">スコア出力</string>
     <string name="ai_base_url">Base URL またはエンドポイント</string>

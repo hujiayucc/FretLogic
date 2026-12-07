@@ -82,16 +82,22 @@ private fun rememberStringVibration(activeStrings: Set<Int>): () -> Float {
     return remember(phase) { { (sin(phase.value * 6 * PI) * (1 - phase.value)).toFloat() } }
 }
 
-private fun DrawScope.drawVibratingString(color: Color, from: Offset, to: Offset, thickness: Float, bend: Offset) {
+private fun DrawScope.drawVibratingString(
+    color: Color,
+    from: Offset,
+    to: Offset,
+    thickness: Float,
+    bend: Offset,
+    scratchPath: Path
+) {
     if (bend == Offset.Zero) {
         drawLine(color, from, to, thickness)
     } else {
-        val path = Path().apply {
-            moveTo(from.x, from.y)
-            val control = (from + to) / 2f + bend
-            quadraticTo(control.x, control.y, to.x, to.y)
-        }
-        drawPath(path, color, style = Stroke(thickness))
+        scratchPath.reset()
+        scratchPath.moveTo(from.x, from.y)
+        val control = (from + to) / 2f + bend
+        scratchPath.quadraticTo(control.x, control.y, to.x, to.y)
+        drawPath(scratchPath, color, style = Stroke(thickness))
     }
 }
 
@@ -102,6 +108,7 @@ private fun DrawScope.noteMarker(
     radius: Float,
     role: ChordToneRole?,
     label: String,
+    scratchPath: Path,
     open: Boolean = false,
     fontSize: Int = 12
 ) {
@@ -113,14 +120,13 @@ private fun DrawScope.noteMarker(
             drawCircle(color, radius, center, style = Stroke(2.dp.toPx()))
         }
         role == ChordToneRole.TENSION || role == ChordToneRole.BASS_OVERRIDE -> {
-            val diamond = Path().apply {
-                moveTo(center.x, center.y - radius * 1.26f)
-                lineTo(center.x + radius * 1.26f, center.y)
-                lineTo(center.x, center.y + radius * 1.26f)
-                lineTo(center.x - radius * 1.26f, center.y)
-                close()
-            }
-            drawPath(diamond, color)
+            scratchPath.reset()
+            scratchPath.moveTo(center.x, center.y - radius * 1.26f)
+            scratchPath.lineTo(center.x + radius * 1.26f, center.y)
+            scratchPath.lineTo(center.x, center.y + radius * 1.26f)
+            scratchPath.lineTo(center.x - radius * 1.26f, center.y)
+            scratchPath.close()
+            drawPath(scratchPath, color)
         }
         else -> {
             drawCircle(color, radius, center)
@@ -161,6 +167,7 @@ fun ChordDiagramCanvas(
     val text = rememberTextMeasurer()
     val callback = rememberUpdatedState(onNote)
     val vibration = rememberStringVibration(activeStrings)
+    val scratchPath = remember { Path() }
     val count = voicing.tuning.stringCount
     val density = androidx.compose.ui.platform.LocalDensity.current
     val inset = with(density) { (if (voicing.baseDisplayFret > 1) 55.dp else 46.dp).toPx() }
@@ -198,7 +205,7 @@ fun ChordDiagramCanvas(
             val active = string in activeStrings
             drawVibratingString(if (active) tokens.tone(ChordToneRole.FIFTH) else tokens.stringColor,
                 Offset(sx, top), Offset(sx, bottom), thickness,
-                if (active) Offset(5.dp.toPx() * vibration(), 0f) else Offset.Zero)
+                if (active) Offset(5.dp.toPx() * vibration(), 0f) else Offset.Zero, scratchPath)
             val state = voicing.strings[string]
             centerText(text, PitchSpelling.canonicalMajorKeySpelling(PitchClass.of(voicing.tuning.openMidiNotes[string]))
                 .displayName(), Offset(sx, bottom + 19.dp.toPx()), tokens.boardText, 11)
@@ -206,7 +213,7 @@ fun ChordDiagramCanvas(
             if (relative == null) {
                 centerText(text, "X", Offset(sx, top - 24.dp.toPx()), tokens.tone(ChordToneRole.ROOT), 14)
             } else if (relative == 0) {
-                noteMarker(tokens, text, Offset(sx, top - 24.dp.toPx()), radius, state.role, voicing.label(state, labelMode), true)
+                noteMarker(tokens, text, Offset(sx, top - 24.dp.toPx()), radius, state.role, voicing.label(state, labelMode), scratchPath, true)
             }
         }
         voicing.barres.forEach { barre ->
@@ -224,7 +231,7 @@ fun ChordDiagramCanvas(
                     it.absoluteFret == fret && state.stringIndex in it.fromString..it.toString
                 }) return@forEach
             noteMarker(tokens, text, Offset(x(state.stringIndex, size.width), fretY(fret - voicing.capo)),
-                radius, state.role, voicing.label(state, labelMode))
+                radius, state.role, voicing.label(state, labelMode), scratchPath)
         }
     }
 }
@@ -255,6 +262,7 @@ fun FullFretboardCanvas(
     val scroll = rememberScrollState()
     val callback = rememberUpdatedState(onNote)
     val vibration = rememberStringVibration(activeStrings)
+    val scratchPath = remember { Path() }
     val fretScale = if (compact) 0.48f else 1f
     val boardWidth = fretEdges.last().dp * fretScale
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -323,7 +331,7 @@ fun FullFretboardCanvas(
                     val selectedFret = if (reverseSelection != null) reverseSelection[string] else state.absoluteFret
                     if (string in activeStrings) drawVibratingString(
                         tokens.tone(ChordToneRole.FIFTH), Offset(0f, y), Offset(size.width, y),
-                        2.dp.toPx(), Offset(0f, 5.dp.toPx() * vibration())
+                        2.dp.toPx(), Offset(0f, 5.dp.toPx() * vibration()), scratchPath
                     )
                     for (fret in capo..15) {
                         val pitch = PitchClass.of(tuning.openMidiNotes[string] + fret)
@@ -331,7 +339,7 @@ fun FullFretboardCanvas(
                         if (selectedFret == fret) {
                             noteMarker(tokens, text, at, (if (compact) 6.dp else 12.dp).toPx(), if (reverseSelection == null) state.role else null,
                                 if (reverseSelection == null) voicing.label(state, labelMode)
-                                else PitchSpelling.canonicalMajorKeySpelling(pitch).displayName(), fret == capo,
+                                else PitchSpelling.canonicalMajorKeySpelling(pitch).displayName(), scratchPath, fret == capo,
                                 fontSize = if (compact) 8 else 12)
                         } else if (pitch in scale) {
                             drawCircle(tokens.boardText.copy(alpha = 0.50f), 4.dp.toPx(), at, style = Stroke(1.dp.toPx()))

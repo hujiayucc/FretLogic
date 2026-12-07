@@ -99,7 +99,11 @@
     <string name="score_import_no_text">No se reconocieron cifrados de acordes. Revisa la nitidez o edita el borrador.</string>
     <string name="score_import_single_note_unsupported">El TXT contiene tablatura, pero el texto no tiene coordenadas de líneas. Usa reconocimiento por imagen o importa una hoja de acordes.</string>
     <string name="score_import_tab_summary">Se reconocieron %1$d compases y %2$d notas a %3$d BPM. %4$d números no pudieron asignarse a un compás.</string>
-    <string name="score_import_pages_merged">Se ordenaron y combinaron %1$d páginas según los números detectados.</string>
+    <plurals name="score_import_pages_merged">
+        <item quantity="one">Se ordenó y combinó %1$d página según los números detectados.</item>
+        <item quantity="many">Se ordenaron y combinaron %1$d páginas según los números detectados.</item>
+        <item quantity="other">Se ordenaron y combinaron %1$d páginas según los números detectados.</item>
+    </plurals>
     <string name="score_import_tab_review">Las posiciones de pulso son estimadas. Selecciona un compás para revisar duración, cuerda, traste y técnica.</string>
     <string name="score_import_tab_conflict">Dos notas comparten la misma cuerda y pulso. Cambia el pulso o la cuerda antes de importar.</string>
     <string name="score_import_tab_unreadable">No se pudieron leer las notas de la tablatura. Prueba con la imagen original o un escaneo más nítido.</string>
@@ -139,7 +143,11 @@
     <string name="score_import_art_palm_mute">Palm mute</string>
     <string name="score_import_art_let_ring">Dejar sonar</string>
     <string name="score_import_art_dead">Nota apagada</string>
-    <string name="score_cell_apply_art_to_beat">Aplicar técnica a las %1$d cuerdas de este pulso</string>
+    <plurals name="score_cell_apply_art_to_beat">
+        <item quantity="one">Aplicar técnica a %1$d cuerda de este pulso</item>
+        <item quantity="many">Aplicar técnica a las %1$d cuerdas de este pulso</item>
+        <item quantity="other">Aplicar técnica a las %1$d cuerdas de este pulso</item>
+    </plurals>
     <string name="score_measure_range">Compases %1$d–%2$d</string>
     <string name="score_import_tab_measure">Compás %1$d</string>
     <string name="score_import_tab_beat">Pulso</string>
@@ -152,11 +160,19 @@
     <string name="score_note_duration_dotted_eighth">Corchea con puntillo</string>
     <string name="score_note_duration_eighth">Corchea</string>
     <string name="score_note_duration_sixteenth">Semicorchea</string>
-    <string name="score_note_duration_ticks">%1$d subdivisiones</string>
+    <plurals name="score_note_duration_ticks">
+        <item quantity="one">%1$d subdivisión</item>
+        <item quantity="many">%1$d subdivisiones</item>
+        <item quantity="other">%1$d subdivisiones</item>
+    </plurals>
     <string name="score_import_tab_string">Cuerda</string>
     <string name="score_import_tab_fret">Traste</string>
     <string name="score_import_add_tab">Importar TAB</string>
-    <string name="score_import_tab_loaded">TAB · %1$d compases · %2$d BPM</string>
+    <plurals name="score_import_tab_loaded">
+        <item quantity="one">TAB · %1$d compás · %2$d BPM</item>
+        <item quantity="many">TAB · %1$d compases · %2$d BPM</item>
+        <item quantity="other">TAB · %1$d compases · %2$d BPM</item>
+    </plurals>
     <string name="score_time_signature">Compás</string>
     <string name="score_time_signature_failed">Este compás no puede alojar las notas existentes con la resolución actual.</string>
     <string name="score_chord_editor_measure_title">Acordes del compás %1$d</string>
@@ -164,7 +180,11 @@
     <string name="score_chord_beat_occupied">Pulso %1$s (tiene %2$s)</string>
     <string name="score_chord_beat_chip">Pulso %1$s · %2$s</string>
     <string name="score_chord_new_beat">+ Nuevo pulso</string>
-    <string name="score_chord_measure_count">%1$d acordes</string>
+    <plurals name="score_chord_measure_count">
+        <item quantity="one">%1$d acorde</item>
+        <item quantity="many">%1$d acordes</item>
+        <item quantity="other">%1$d acordes</item>
+    </plurals>
     <string name="score_chord_inherited_summary">Heredado %1$s (%2$s)</string>
     <string name="score_chord_replace_warning">El pulso %1$s ya tiene %2$s; al guardar se reemplazará.</string>
     <string name="score_chord_name">Nombre del acorde</string>
@@ -186,7 +206,11 @@
     <string name="score_notation_rhythm">Solo ritmo</string>
     <string name="score_add_measure">Añadir compás</string>
     <string name="score_multi_select">Seleccionar compases</string>
-    <string name="score_multi_selected_count">%1$d seleccionados</string>
+    <plurals name="score_multi_selected_count">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="many">%1$d seleccionados</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
     <string name="score_multi_select_all">Todos</string>
     <string name="score_multi_select_range">Rango %1$d–%2$d</string>
     <string name="score_multi_copy">Copiar</string>
@@ -194,15 +218,39 @@
     <string name="score_multi_clear">Vaciar notas</string>
     <string name="score_multi_delete">Eliminar</string>
     <string name="score_multi_done">Listo</string>
-    <string name="score_multi_delete_title">Eliminar %1$d compases</string>
-    <string name="score_multi_delete_confirm">Se eliminarán los %1$d compases seleccionados junto con sus notas y acordes.</string>
-    <string name="score_clipboard_summary">Portapapeles: %1$d compases</string>
+    <plurals name="score_multi_delete_title">
+        <item quantity="one">Eliminar %1$d compás</item>
+        <item quantity="many">Eliminar %1$d compases</item>
+        <item quantity="other">Eliminar %1$d compases</item>
+    </plurals>
+    <plurals name="score_multi_delete_confirm">
+        <item quantity="one">Se eliminará el %1$d compás seleccionado junto con sus notas y acordes.</item>
+        <item quantity="many">Se eliminarán los %1$d compases seleccionados junto con sus notas y acordes.</item>
+        <item quantity="other">Se eliminarán los %1$d compases seleccionados junto con sus notas y acordes.</item>
+    </plurals>
+    <plurals name="score_clipboard_summary">
+        <item quantity="one">Portapapeles: %1$d compás</item>
+        <item quantity="many">Portapapeles: %1$d compases</item>
+        <item quantity="other">Portapapeles: %1$d compases</item>
+    </plurals>
     <string name="score_paste_after">Insertar tras compás %1$d</string>
-    <string name="score_paste_end">Añadir %1$d compases al final</string>
+    <plurals name="score_paste_end">
+        <item quantity="one">Añadir %1$d compás al final</item>
+        <item quantity="many">Añadir %1$d compases al final</item>
+        <item quantity="other">Añadir %1$d compases al final</item>
+    </plurals>
     <string name="score_paste_replace_from">Sobrescribir desde compás %1$d</string>
     <string name="score_clipboard_clear">Vaciar</string>
-    <string name="score_copied_toast">Se copiaron %1$d compases.</string>
-    <string name="score_cut_toast">Se cortaron %1$d compases.</string>
+    <plurals name="score_copied_toast">
+        <item quantity="one">Se copió %1$d compás.</item>
+        <item quantity="many">Se copiaron %1$d compases.</item>
+        <item quantity="other">Se copiaron %1$d compases.</item>
+    </plurals>
+    <plurals name="score_cut_toast">
+        <item quantity="one">Se cortó %1$d compás.</item>
+        <item quantity="many">Se cortaron %1$d compases.</item>
+        <item quantity="other">Se cortaron %1$d compases.</item>
+    </plurals>
     <string name="score_paste_failed">Los compases copiados no caben en el compás actual.</string>
     <string name="score_delete_measure">Eliminar compás %1$d</string>
     <string name="score_delete_measure_confirm">Se eliminarán todas las notas y marcas de acorde del compás %1$d.</string>
@@ -313,7 +361,11 @@
     <string name="label_ergonomics">Ergonomía en guitarra</string>
     <string name="label_strict_harmony">Armonía estricta</string>
     <string name="label_moves">Desplazamiento %1$.1f trastes</string>
-    <string name="label_parallels">%1$d quintas u octavas paralelas</string>
+    <plurals name="label_parallels">
+        <item quantity="one">%1$d quinta u octava paralela</item>
+        <item quantity="many">%1$d quintas u octavas paralelas</item>
+        <item quantity="other">%1$d quintas u octavas paralelas</item>
+    </plurals>
     <string name="label_resolved">Sensible resuelta</string>
     <string name="label_unplayable_bar">Sin digitación tocable en el compás %1$d</string>
     <string name="label_saved_progressions">Progresiones guardadas</string>
@@ -473,7 +525,11 @@
     <string name="ai_repair_no_changes">No se sugirieron cambios. Puedes importar el borrador actual.</string>
     <string name="ai_endpoint_help">Compatible con OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini y proxies compatibles.</string>
     <string name="ai_retry_wait">Reintento %1$d de %2$d en %3$d s</string>
-    <string name="ai_stream_batch">%1$d páginas · %2$s</string>
+    <plurals name="ai_stream_batch">
+        <item quantity="one">%1$d página · %2$s</item>
+        <item quantity="many">%1$d páginas · %2$s</item>
+        <item quantity="other">%1$d páginas · %2$s</item>
+    </plurals>
     <string name="ai_stream_thoughts">Razonamiento del modelo</string>
     <string name="ai_stream_result">Salida de partitura</string>
     <string name="ai_base_url">URL base o endpoint</string>

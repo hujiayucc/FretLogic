@@ -99,7 +99,9 @@
     <string name="score_import_no_text">코드 기호를 인식하지 못했습니다. 이미지 선명도를 확인하거나 텍스트 초안을 수정하세요.</string>
     <string name="score_import_single_note_unsupported">TXT 파일에 타브 악보가 있지만 텍스트에는 줄 좌표 정보가 없습니다. 이미지 인식을 사용하거나 코드 악보를 가져오세요.</string>
     <string name="score_import_tab_summary">%3$d BPM 기준 %1$d마디, 음표 %2$d개를 인식했습니다. 숫자 %4$d개는 마디에 배정하지 못했습니다.</string>
-    <string name="score_import_pages_merged">감지된 페이지 번호순으로 악보 %1$d페이지를 정렬하여 병합했습니다.</string>
+    <plurals name="score_import_pages_merged">
+        <item quantity="other">감지된 페이지 번호순으로 악보 %1$d페이지를 정렬하여 병합했습니다.</item>
+    </plurals>
     <string name="score_import_tab_review">박자 위치는 추정치입니다. 마디를 선택해 음표 길이, 줄, 프렛, 주법을 검토하고 수정하세요.</string>
     <string name="score_import_tab_conflict">같은 줄과 같은 박자 위치에 두 개의 음표가 겹쳐 있습니다. 가져오기 전에 박자나 줄을 변경하세요.</string>
     <string name="score_import_tab_unreadable">타브 악보 음표를 읽을 수 없습니다. 원본 이미지나 더 선명한 스캔본으로 다시 시도하세요.</string>
@@ -139,7 +141,9 @@
     <string name="score_import_art_palm_mute">팜 뮤트</string>
     <string name="score_import_art_let_ring">렛 링</string>
     <string name="score_import_art_dead">데드 노트(뮤트)</string>
-    <string name="score_cell_apply_art_to_beat">이 박자의 모든 %1$d줄에 주법 적용</string>
+    <plurals name="score_cell_apply_art_to_beat">
+        <item quantity="other">이 박자의 모든 %1$d줄에 주법 적용</item>
+    </plurals>
     <string name="score_measure_range">%1$d–%2$d마디</string>
     <string name="score_import_tab_measure">%1$d마디</string>
     <string name="score_import_tab_beat">박자</string>
@@ -152,11 +156,15 @@
     <string name="score_note_duration_dotted_eighth">점8분음표</string>
     <string name="score_note_duration_eighth">8분음표</string>
     <string name="score_note_duration_sixteenth">16분음표</string>
-    <string name="score_note_duration_ticks">%1$d틱</string>
+    <plurals name="score_note_duration_ticks">
+        <item quantity="other">%1$d틱</item>
+    </plurals>
     <string name="score_import_tab_string">줄</string>
     <string name="score_import_tab_fret">프렛</string>
     <string name="score_import_add_tab">타브 가져오기</string>
-    <string name="score_import_tab_loaded">TAB · %1$d마디 · %2$d BPM</string>
+    <plurals name="score_import_tab_loaded">
+        <item quantity="other">TAB · %1$d마디 · %2$d BPM</item>
+    </plurals>
     <string name="score_time_signature">박자표</string>
     <string name="score_time_signature_failed">현재 박자 분해능에서는 기존 음표들을 이 박자표에 맞출 수 없습니다.</string>
     <string name="score_chord_editor_measure_title">%1$d마디 코드</string>
@@ -164,7 +172,9 @@
     <string name="score_chord_beat_occupied">%1$s박 (%2$s 있음)</string>
     <string name="score_chord_beat_chip">%1$s박 · %2$s</string>
     <string name="score_chord_new_beat">+ 새 박자</string>
-    <string name="score_chord_measure_count">코드 %1$d개</string>
+    <plurals name="score_chord_measure_count">
+        <item quantity="other">코드 %1$d개</item>
+    </plurals>
     <string name="score_chord_inherited_summary">이어받음 %1$s (%2$s)</string>
     <string name="score_chord_replace_warning">%1$s박에 이미 %2$s 코드가 있으며, 저장 시 교체됩니다.</string>
     <string name="score_chord_name">코드 이름</string>
@@ -186,7 +196,9 @@
     <string name="score_notation_rhythm">리듬 전용</string>
     <string name="score_add_measure">마디 추가</string>
     <string name="score_multi_select">마디 선택</string>
-    <string name="score_multi_selected_count">%1$d마디 선택됨</string>
+    <plurals name="score_multi_selected_count">
+        <item quantity="other">%1$d마디 선택됨</item>
+    </plurals>
     <string name="score_multi_select_all">전체 선택</string>
     <string name="score_multi_select_range">범위 %1$d–%2$d</string>
     <string name="score_multi_copy">복사</string>
@@ -194,15 +206,27 @@
     <string name="score_multi_clear">내용 비우기</string>
     <string name="score_multi_delete">삭제</string>
     <string name="score_multi_done">완료</string>
-    <string name="score_multi_delete_title">%1$d개 마디 삭제</string>
-    <string name="score_multi_delete_confirm">선택한 %1$d개 마디와 내부 음표, 코드 표기가 모두 제거됩니다.</string>
-    <string name="score_clipboard_summary">클립보드: %1$d마디</string>
+    <plurals name="score_multi_delete_title">
+        <item quantity="other">%1$d개 마디 삭제</item>
+    </plurals>
+    <plurals name="score_multi_delete_confirm">
+        <item quantity="other">선택한 %1$d개 마디와 내부 음표, 코드 표기가 모두 제거됩니다.</item>
+    </plurals>
+    <plurals name="score_clipboard_summary">
+        <item quantity="other">클립보드: %1$d마디</item>
+    </plurals>
     <string name="score_paste_after">%1$d마디 뒤에 삽입</string>
-    <string name="score_paste_end">끝에 %1$d마디 추가</string>
+    <plurals name="score_paste_end">
+        <item quantity="other">끝에 %1$d마디 추가</item>
+    </plurals>
     <string name="score_paste_replace_from">%1$d마디부터 덮어쓰기</string>
     <string name="score_clipboard_clear">비우기</string>
-    <string name="score_copied_toast">%1$d개 마디를 복사했습니다.</string>
-    <string name="score_cut_toast">%1$d개 마디를 잘라냈습니다.</string>
+    <plurals name="score_copied_toast">
+        <item quantity="other">%1$d개 마디를 복사했습니다.</item>
+    </plurals>
+    <plurals name="score_cut_toast">
+        <item quantity="other">%1$d개 마디를 잘라냈습니다.</item>
+    </plurals>
     <string name="score_paste_failed">복사한 마디를 현재 박자표에 맞출 수 없습니다.</string>
     <string name="score_delete_measure">%1$d마디 삭제</string>
     <string name="score_delete_measure_confirm">%1$d마디의 모든 음표와 코드 표기가 삭제됩니다.</string>
@@ -313,7 +337,9 @@
     <string name="label_ergonomics">기타 연주성 우선</string>
     <string name="label_strict_harmony">엄격한 화성</string>
     <string name="label_moves">포지션 이동 %1$.1f프렛</string>
-    <string name="label_parallels">병행 5도·8도 %1$d곳</string>
+    <plurals name="label_parallels">
+        <item quantity="other">병행 5도·8도 %1$d곳</item>
+    </plurals>
     <string name="label_resolved">이끔음 해결됨</string>
     <string name="label_unplayable_bar">%1$d마디에 연주 가능한 폼이 없습니다</string>
     <string name="label_saved_progressions">저장된 진행</string>
@@ -473,7 +499,9 @@
     <string name="ai_repair_no_changes">수정 제안이 없습니다. 현재 초안을 가져올 수 있습니다.</string>
     <string name="ai_endpoint_help">OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini 및 호환 중계 엔드포인트를 지원합니다.</string>
     <string name="ai_retry_wait">재시도 %1$d/%2$d (%3$d초 후)</string>
-    <string name="ai_stream_batch">%1$d페이지 · %2$s</string>
+    <plurals name="ai_stream_batch">
+        <item quantity="other">%1$d페이지 · %2$s</item>
+    </plurals>
     <string name="ai_stream_thoughts">모델 추론 과정</string>
     <string name="ai_stream_result">악보 출력</string>
     <string name="ai_base_url">Base URL 또는 엔드포인트</string>

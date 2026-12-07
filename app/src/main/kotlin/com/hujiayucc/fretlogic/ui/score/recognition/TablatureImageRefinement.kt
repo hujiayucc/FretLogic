@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import androidx.core.graphics.createBitmap
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureOcrToken
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureStaffSystem
 import java.text.Normalizer
@@ -39,7 +40,7 @@ internal class TablatureMeasureImage(
     private val centers = system.stringLineY.map(Float::roundToInt)
     private val scale = if (spacing < 22f) 2 else 1
 
-    val bitmap: Bitmap = Bitmap.createBitmap(width * scale, rowHeight * 6 * scale, Bitmap.Config.ARGB_8888)
+    val bitmap: Bitmap = createBitmap(width * scale, rowHeight * 6 * scale)
 
     init {
         bitmap.eraseColor(Color.WHITE)
@@ -102,10 +103,9 @@ internal class TablatureHeaderImage(
     private val bottom = (system.stringLineY.first() - 0.35f * spacing).roundToInt()
         .coerceIn((top + 1).coerceAtMost(source.height), source.height)
     private val scale = if (spacing < 22f) 3 else 2
-    val bitmap: Bitmap = Bitmap.createBitmap(
+    val bitmap: Bitmap = createBitmap(
         (right - left).coerceAtLeast(1) * scale,
-        (bottom - top).coerceAtLeast(1) * scale,
-        Bitmap.Config.ARGB_8888
+        (bottom - top).coerceAtLeast(1) * scale
     )
 
     init {
@@ -167,7 +167,7 @@ internal class GlyphPatchGrid(
         }
         val sheetHeight = maxOf(64, cursorY + maxCellH)
         cells = built
-        bitmap = Bitmap.createBitmap(sheetWidth, sheetHeight, Bitmap.Config.ARGB_8888)
+        bitmap = createBitmap(sheetWidth, sheetHeight)
         bitmap.eraseColor(Color.WHITE)
 
         val rowBuf = IntArray(sheetWidth)
@@ -239,7 +239,7 @@ internal class SegmentedDigitsSheet(private val slots: List<AnalyzedNoteSlot>) {
 
     companion object {
         private fun createSlotMaskBitmap(slot: AnalyzedNoteSlot): Bitmap {
-            val tiny = Bitmap.createBitmap(slot.width, slot.height, Bitmap.Config.ARGB_8888)
+            val tiny = createBitmap(slot.width, slot.height)
             val pixels = IntArray(slot.width * slot.height) { i ->
                 if (slot.pixels[i]) Color.BLACK else Color.WHITE
             }
@@ -256,7 +256,7 @@ internal class SegmentedDigitsSheet(private val slots: List<AnalyzedNoteSlot>) {
             val tiny = createSlotMaskBitmap(slot)
             val w = slot.width * scale + 2 * padding
             val h = slot.height * scale + 2 * padding
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(w, h)
             val paint = if (smooth) Paint(Paint.FILTER_BITMAP_FLAG) else null
             try {
                 Canvas(bmp).apply {
@@ -291,7 +291,7 @@ internal class SegmentedDigitsSheet(private val slots: List<AnalyzedNoteSlot>) {
             val totalH = padY * 2 + glyphH
             val slotLeft = padX + flankW + gap
             val tiny = createSlotMaskBitmap(slot)
-            val bmp = Bitmap.createBitmap(totalW, totalH, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(totalW, totalH)
             try {
                 Canvas(bmp).apply {
                     drawColor(Color.WHITE)
@@ -400,7 +400,7 @@ internal class SegmentedChordLabelsSheet(
         val rows = ((diagrams.size + cols - 1) / cols).coerceAtLeast(1)
         val outW = (minOf(cols, diagrams.size).coerceAtLeast(1)) * cw
         val outH = rows * ch
-        bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        bitmap = createBitmap(outW, outH)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -467,9 +467,8 @@ internal fun vibratoDigitImage(bitmap: Bitmap, x: Float, y: Float, spacing: Floa
     )
     val zoom = 5
     val padding = 24
-    val result = Bitmap.createBitmap(
-        crop.width() * zoom + 2 * padding, crop.height() * zoom + 2 * padding,
-        Bitmap.Config.ARGB_8888
+    val result = createBitmap(
+        crop.width() * zoom + 2 * padding, crop.height() * zoom + 2 * padding
     )
     Canvas(result).apply {
         drawColor(Color.WHITE)

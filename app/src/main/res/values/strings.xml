@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- App -->
     <string name="app_name">FretLogic</string>
 
@@ -90,7 +90,7 @@
     <string name="score_import_draft">Recognition draft (editable)</string>
     <string name="score_import_placeholder">For example: Verse: [C]hello [G]world\nC | G | Am | F\nI - V - vi - IV</string>
     <string name="score_import_review">Image recognition can be inaccurate. Check the draft and chord preview before importing.</string>
-    <string name="score_import_preview">Recognized %1$d chords; ignored %2$d lines of unrecognized text.</string>
+    <string name="score_import_preview" tools:ignore="PluralsCandidate">Recognized %1$d chords; ignored %2$d lines of unrecognized text.</string>
     <string name="score_import_repeat_review">Repeat or jump markers were found. They are not expanded automatically. Arrange the performance order before importing.</string>
     <string name="score_import_timing_note">Each imported chord occupies one bar and uses the selected tempo and rhythm.</string>
     <string name="score_import_add">Add to score</string>
@@ -98,8 +98,11 @@
     <string name="score_import_ocr_failed">The image could not be read or recognized on this device. Try a clearer score image.</string>
     <string name="score_import_no_text">No chord symbols were recognized. Check image clarity or edit the text draft.</string>
     <string name="score_import_single_note_unsupported">The TXT contains TAB, but text has no staff-line coordinates. Use image recognition or import a chord sheet.</string>
-    <string name="score_import_tab_summary">Recognized %1$d measures and %2$d notes at %3$d BPM. %4$d numbers could not be assigned to a measure.</string>
-    <string name="score_import_pages_merged">Sorted and combined %1$d score pages by detected page numbers.</string>
+    <string name="score_import_tab_summary" tools:ignore="PluralsCandidate">Recognized %1$d measures and %2$d notes at %3$d BPM. %4$d numbers could not be assigned to a measure.</string>
+    <plurals name="score_import_pages_merged">
+        <item quantity="one">Sorted and combined %1$d score page by detected page numbers.</item>
+        <item quantity="other">Sorted and combined %1$d score pages by detected page numbers.</item>
+    </plurals>
     <string name="score_import_tab_review">Beat positions are estimated. Select a measure to review and edit each note value, string, fret, and technique.</string>
     <string name="score_import_tab_conflict">Two notes share the same string and beat. Change the beat or string before importing.</string>
     <string name="score_import_tab_unreadable">The TAB notes could not be read. Try the original image or a sharper scan.</string>
@@ -139,7 +142,10 @@
     <string name="score_import_art_palm_mute">Palm mute</string>
     <string name="score_import_art_let_ring">Let ring</string>
     <string name="score_import_art_dead">Dead note</string>
-    <string name="score_cell_apply_art_to_beat">Apply technique to all %1$d strings on this beat</string>
+    <plurals name="score_cell_apply_art_to_beat">
+        <item quantity="one">Apply technique to %1$d string on this beat</item>
+        <item quantity="other">Apply technique to all %1$d strings on this beat</item>
+    </plurals>
     <string name="score_measure_range">Measures %1$d–%2$d</string>
     <string name="score_import_tab_measure">Measure %1$d</string>
     <string name="score_import_tab_beat">Beat</string>
@@ -152,19 +158,28 @@
     <string name="score_note_duration_dotted_eighth">Dotted eighth note</string>
     <string name="score_note_duration_eighth">Eighth note</string>
     <string name="score_note_duration_sixteenth">Sixteenth note</string>
-    <string name="score_note_duration_ticks">%1$d ticks</string>
+    <plurals name="score_note_duration_ticks">
+        <item quantity="one">%1$d tick</item>
+        <item quantity="other">%1$d ticks</item>
+    </plurals>
     <string name="score_import_tab_string">String</string>
     <string name="score_import_tab_fret">Fret</string>
     <string name="score_import_add_tab">Import TAB</string>
-    <string name="score_import_tab_loaded">TAB · %1$d measures · %2$d BPM</string>
+    <plurals name="score_import_tab_loaded">
+        <item quantity="one">TAB · %1$d measure · %2$d BPM</item>
+        <item quantity="other">TAB · %1$d measures · %2$d BPM</item>
+    </plurals>
     <string name="score_time_signature">Time signature</string>
     <string name="score_time_signature_failed">This time signature cannot fit the existing notes at the current beat resolution.</string>
-    <string name="score_chord_editor_measure_title">Measure %1$d chords</string>
+    <string name="score_chord_editor_measure_title" tools:ignore="PluralsCandidate">Measure %1$d chords</string>
     <string name="score_chord_beat_label">Beat %1$s</string>
     <string name="score_chord_beat_occupied">Beat %1$s (has %2$s)</string>
     <string name="score_chord_beat_chip">Beat %1$s · %2$s</string>
     <string name="score_chord_new_beat">+ New beat</string>
-    <string name="score_chord_measure_count">%1$d chords</string>
+    <plurals name="score_chord_measure_count">
+        <item quantity="one">%1$d chord</item>
+        <item quantity="other">%1$d chords</item>
+    </plurals>
     <string name="score_chord_inherited_summary">Inherited %1$s (%2$s)</string>
     <string name="score_chord_replace_warning">Beat %1$s already has %2$s; saving will replace it.</string>
     <string name="score_chord_name">Chord name</string>
@@ -186,7 +201,10 @@
     <string name="score_notation_rhythm">Rhythm only</string>
     <string name="score_add_measure">Add measure</string>
     <string name="score_multi_select">Select bars</string>
-    <string name="score_multi_selected_count">%1$d selected</string>
+    <plurals name="score_multi_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="score_multi_select_all">All</string>
     <string name="score_multi_select_range">Fill %1$d–%2$d</string>
     <string name="score_multi_copy">Copy</string>
@@ -194,18 +212,36 @@
     <string name="score_multi_clear">Clear notes</string>
     <string name="score_multi_delete">Delete</string>
     <string name="score_multi_done">Done</string>
-    <string name="score_multi_delete_title">Delete %1$d measures</string>
-    <string name="score_multi_delete_confirm">The selected %1$d measures and their notes and chord marks will be removed.</string>
-    <string name="score_clipboard_summary">Clipboard: %1$d bars</string>
+    <plurals name="score_multi_delete_title">
+        <item quantity="one">Delete %1$d measure</item>
+        <item quantity="other">Delete %1$d measures</item>
+    </plurals>
+    <plurals name="score_multi_delete_confirm">
+        <item quantity="one">The selected %1$d measure and its notes and chord marks will be removed.</item>
+        <item quantity="other">The selected %1$d measures and their notes and chord marks will be removed.</item>
+    </plurals>
+    <plurals name="score_clipboard_summary">
+        <item quantity="one">Clipboard: %1$d bar</item>
+        <item quantity="other">Clipboard: %1$d bars</item>
+    </plurals>
     <string name="score_paste_after">Insert after bar %1$d</string>
-    <string name="score_paste_end">Append %1$d bars</string>
+    <plurals name="score_paste_end">
+        <item quantity="one">Append %1$d bar</item>
+        <item quantity="other">Append %1$d bars</item>
+    </plurals>
     <string name="score_paste_replace_from">Overwrite from bar %1$d</string>
     <string name="score_clipboard_clear">Clear</string>
-    <string name="score_copied_toast">Copied %1$d measures.</string>
-    <string name="score_cut_toast">Cut %1$d measures.</string>
+    <plurals name="score_copied_toast">
+        <item quantity="one">Copied %1$d measure.</item>
+        <item quantity="other">Copied %1$d measures.</item>
+    </plurals>
+    <plurals name="score_cut_toast">
+        <item quantity="one">Cut %1$d measure.</item>
+        <item quantity="other">Cut %1$d measures.</item>
+    </plurals>
     <string name="score_paste_failed">Cannot fit the copied measures into the current time signature.</string>
     <string name="score_delete_measure">Delete measure %1$d</string>
-    <string name="score_delete_measure_confirm">All notes and chord marks in measure %1$d will be removed.</string>
+    <string name="score_delete_measure_confirm" tools:ignore="PluralsCandidate">All notes and chord marks in measure %1$d will be removed.</string>
     <string name="score_delete_confirm">Delete</string>
     <string name="score_undo">Undo</string>
     <string name="score_bpm_decrease">Decrease BPM</string>
@@ -216,7 +252,7 @@
     <string name="score_help_gestures">Tap a string to enter a fret, long-press a cell for timing or techniques, tap above the staff for chords, or tap a measure number to select.</string>
     <string name="score_play_from_measure">Play from measure %1$d</string>
     <string name="score_chord_add">Add chord</string>
-    <string name="score_chord_edit_bar">Measure %1$d chord</string>
+    <string name="score_chord_edit_bar" tools:ignore="PluralsCandidate">Measure %1$d chord</string>
     <string name="score_import_json_read_failed">Could not validate the imported score JSON file.</string>
     <string name="score_exporting">Exporting…</string>
     <string name="score_exported">Score exported.</string>
@@ -248,7 +284,7 @@
     <string name="label_paste">Paste</string>
     <string name="label_merge">Merge</string>
     <string name="label_overwrite">Replace library</string>
-    <string name="label_import_confirm">%1$d favorites, %2$d tunings, %3$d chord types, %4$d scales, %5$d progressions</string>
+    <string name="label_import_confirm" tools:ignore="PluralsCandidate">%1$d favorites, %2$d tunings, %3$d chord types, %4$d scales, %5$d progressions</string>
     <string name="label_invalid_backup">Invalid or unsupported backup</string>
     <string name="label_done">Done</string>
     <string name="label_legend">Tone legend</string>
@@ -299,7 +335,7 @@
     <string name="label_base_key">Base key</string>
     <string name="label_target_key">Target key</string>
     <string name="label_capo_options">Capo suggestions</string>
-    <string name="label_capo_stats">%1$d open · %2$d barre</string>
+    <string name="label_capo_stats" tools:ignore="PluralsCandidate">%1$d open · %2$d barre</string>
     <string name="label_open">Open</string>
     <string name="label_barre">Barre</string>
     <string name="label_fretted">Fretted</string>
@@ -313,7 +349,10 @@
     <string name="label_ergonomics">Guitar ergonomics</string>
     <string name="label_strict_harmony">Strict harmony</string>
     <string name="label_moves">Position shift %1$.1f frets</string>
-    <string name="label_parallels">%1$d parallel fifths or octaves</string>
+    <plurals name="label_parallels">
+        <item quantity="one">%1$d parallel fifth or octave</item>
+        <item quantity="other">%1$d parallel fifths or octaves</item>
+    </plurals>
     <string name="label_resolved">Leading tone resolved</string>
     <string name="label_unplayable_bar">No playable voicing in bar %1$d</string>
     <string name="label_saved_progressions">Saved progressions</string>
@@ -473,7 +512,10 @@
     <string name="ai_repair_no_changes">No changes suggested. You can import the current draft.</string>
     <string name="ai_endpoint_help">Supports OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, and compatible relay hubs.</string>
     <string name="ai_retry_wait">Retry %1$d of %2$d in %3$d s</string>
-    <string name="ai_stream_batch">%1$d input pages · %2$s</string>
+    <plurals name="ai_stream_batch">
+        <item quantity="one">%1$d input page · %2$s</item>
+        <item quantity="other">%1$d input pages · %2$s</item>
+    </plurals>
     <string name="ai_stream_thoughts">Model reasoning</string>
     <string name="ai_stream_result">Score output</string>
     <string name="ai_base_url">Base URL or endpoint</string>
