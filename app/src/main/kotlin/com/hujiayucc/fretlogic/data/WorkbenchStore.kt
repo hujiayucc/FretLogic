@@ -118,11 +118,14 @@ internal class WorkbenchStore(context: Context) {
         } else throw error
     }
 
-    suspend fun updatePreferences(change: (WorkbenchPreferences) -> WorkbenchPreferences) {
+    suspend fun updatePreferences(change: (WorkbenchPreferences) -> WorkbenchPreferences): WorkbenchPreferences {
+        lateinit var updated: WorkbenchPreferences
         store.edit { values ->
             val current = decodeStoredWorkbench(values[settingsKey], null).preferences
-            values[settingsKey] = json.encodeToString(change(current))
+            updated = change(current)
+            values[settingsKey] = json.encodeToString(updated)
         }
+        return updated
     }
 
     suspend fun updateLibrary(change: (FretLogicBackupPayload) -> FretLogicBackupPayload): FretLogicBackupPayload {

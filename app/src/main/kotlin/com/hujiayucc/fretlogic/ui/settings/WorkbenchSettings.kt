@@ -616,7 +616,7 @@ private fun CustomLibraryRow(
 @Composable
 internal fun CustomTuningDialog(container: AppContainer, source: Tuning, dismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var notes by rememberSaveable { mutableStateOf(ArrayList(source.openMidiNotes)) }
+    var notes by rememberSaveable { mutableStateOf(source.openMidiNotes.toList()) }
     var failed by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -627,8 +627,8 @@ internal fun CustomTuningDialog(container: AppContainer, source: Tuning, dismiss
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val note = PitchSpelling.canonicalMajorKeySpelling(PitchClass.of(midi)).displayName()
                     Text("${notes.size - index}   $note${midi / 12 - 1}", Modifier.weight(1f))
-                    TextButton({ notes = ArrayList(notes).apply { this[index] = midi - 1 } }, enabled = midi > 12) { Text("−") }
-                    TextButton({ notes = ArrayList(notes).apply { this[index] = midi + 1 } }, enabled = midi < 108) { Text("+") }
+                    TextButton({ notes = notes.mapIndexed { i, value -> if (i == index) midi - 1 else value } }, enabled = midi > 12) { Text("−") }
+                    TextButton({ notes = notes.mapIndexed { i, value -> if (i == index) midi + 1 else value } }, enabled = midi < 108) { Text("+") }
                 }
             }
             if (failed) Text(stringResource(R.string.label_storage_failed))

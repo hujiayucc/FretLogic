@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.application
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.edit
 import com.hujiayucc.fretlogic.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ class AppContainer(val application: Application) {
     private val store = WorkbenchStore(application)
     private val startupThemePrefs = application.getSharedPreferences("workbench_startup_theme", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val preferencesWrites = Mutex()
     private val libraryWrites = Mutex()
     var preferences by mutableStateOf(loadStartupPreferences())
         private set
@@ -73,13 +75,13 @@ class AppContainer(val application: Application) {
     }
 
     private fun saveStartupThemeSnapshot(prefs: WorkbenchPreferences) {
-        startupThemePrefs.edit()
-            .putString("language", prefs.language.name)
-            .putString("theme", prefs.theme.name)
-            .putString("darkMode", prefs.darkMode.name)
-            .putString("performance", prefs.performance.name)
-            .putBoolean("completedIntroduction", prefs.completedIntroduction)
-            .apply()
+        startupThemePrefs.edit {
+            putString("language", prefs.language.name)
+            putString("theme", prefs.theme.name)
+            putString("darkMode", prefs.darkMode.name)
+            putString("performance", prefs.performance.name)
+            putBoolean("completedIntroduction", prefs.completedIntroduction)
+        }
     }
 
     init {
@@ -105,15 +107,17 @@ class AppContainer(val application: Application) {
         val after = change(before)
         preferences = after
         scope.launch {
-            try {
-                store.updatePreferences(change)
-                saveStartupThemeSnapshot(after)
-            } catch (_: IOException) {
-                if (preferences == after) preferences = before
-                storageError = true
-            } catch (_: IllegalArgumentException) {
-                if (preferences == after) preferences = before
-                storageError = true
+            preferencesWrites.withLock {
+                try {
+                    val persisted = store.updatePreferences(change)
+                    saveStartupThemeSnapshot(persisted)
+                } catch (_: IOException) {
+                    if (preferences == after) preferences = before
+                    storageError = true
+                } catch (_: IllegalArgumentException) {
+                    if (preferences == after) preferences = before
+                    storageError = true
+                }
             }
         }
     }
@@ -140,10 +144,11 @@ class AppContainer(val application: Application) {
                 completedIntroduction = true
             )
         }
-        store.updatePreferences(change)
-        val updated = change(preferences)
-        preferences = updated
-        saveStartupThemeSnapshot(updated)
+        preferencesWrites.withLock {
+            val persisted = store.updatePreferences(change)
+            preferences = persisted
+            saveStartupThemeSnapshot(persisted)
+        }
     }
 
     suspend fun updateLibrary(change: (FretLogicBackupPayload) -> FretLogicBackupPayload) {

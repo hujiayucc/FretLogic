@@ -20,7 +20,6 @@
     <string name="label_settings">設定</string>
     <string name="view_diagram">和弦圖</string>
     <string name="view_fretboard">全指板</string>
-    <string name="view_circle">五度圈</string>
     <string name="view_tab">六線譜</string>
     <string name="label_fingers">手指</string>
     <string name="label_notes">音名</string>
@@ -118,7 +117,6 @@
     <string name="score_cell_delete_note">刪除此弦音符</string>
     <string name="score_import_tab_empty">請至少保留一個音符再匯入。</string>
     <string name="score_import_tab_empty_measures">第 %1$s 小節未辨識出音符，請對照原圖補錄。</string>
-    <string name="score_import_tab_art">技法</string>
     <string name="score_art_roll_up">琶音（低音到高音）</string>
     <string name="score_art_roll_down">琶音（高音到低音）</string>
     <string name="score_import_art_pick">撥弦</string>
@@ -161,7 +159,6 @@
     <string name="score_import_tab_loaded">六線譜 · %1$d 小節 · %2$d BPM</string>
     <string name="score_time_signature">拍號</string>
     <string name="score_time_signature_failed">目前解析度無法在新拍號下容納現有音符。</string>
-    <string name="score_chord_editor_title">小節和弦</string>
     <string name="score_chord_editor_measure_title">第 %1$d 小節和弦</string>
     <string name="score_chord_beat_label">第 %1$s 拍</string>
     <string name="score_chord_beat_occupied">第 %1$s 拍（已有 %2$s）</string>
@@ -221,7 +218,6 @@
     <string name="score_chord_add">新增和弦</string>
     <string name="score_chord_edit_bar">編輯第 %1$d 小節和弦</string>
     <string name="score_import_json_read_failed">匯入的曲譜 JSON 檔案格式或內容無效。</string>
-    <string name="score_export">匯出 WAV</string>
     <string name="score_exporting">正在匯出…</string>
     <string name="score_exported">曲譜已匯出。</string>
     <string name="score_export_failed">曲譜匯出失敗。</string>
@@ -234,7 +230,6 @@
     <string name="ai_create_disclosure">你的描述和調性會傳送到已設定的 AI 服務，用於創作吉他六線譜。</string>
     <string name="score_import_tab_requires_six_strings">播放此六線譜需要選擇六弦調弦。</string>
     <string name="score_import_clear_tab">關閉</string>
-    <string name="score_import_input_collection_body">本機辨識在裝置上處理圖片和文字。使用 AI 轉寫時提交原始譜圖或文字，使用 AI 修補時提交結構化草稿。結果經預覽確認後匯入。</string>
     <string name="score_import_component">Google ML Kit 本機文字辨識</string>
     <string name="score_import_component_body">本機圖片辨識使用隨應用程式提供的 Google ML Kit Text Recognition 16.0.1 拉丁文字模型。</string>
     <string name="techniques_title">演奏技法</string>
@@ -309,14 +304,11 @@
     <string name="label_barre">橫按</string>
     <string name="label_fretted">按弦</string>
     <string name="label_custom_formula">自訂級數</string>
-    <string name="label_invalid_progression">無法辨識進行</string>
     <string name="label_invalid_formula">請輸入羅馬數字級數和弦</string>
     <string name="label_edit_bar">編輯小節</string>
     <string name="label_add_bar">新增小節</string>
     <string name="label_remove">刪除</string>
-    <string name="label_bar_at">第 %1$d 小節</string>
     <string name="label_bpm">%1$d BPM</string>
-    <string name="label_rhythm">節奏型</string>
     <string name="label_voice_leading">聲部連接</string>
     <string name="label_ergonomics">吉他把位優先</string>
     <string name="label_strict_harmony">嚴謹和聲</string>
@@ -443,8 +435,6 @@
     <string name="components_kotlin_body">提供者為 JetBrains。Kotlin 標準程式庫 2.0.21、Coroutines 1.9.0 和 Serialization JSON 1.7.3 用於應用程式執行、非同步處理及本機 JSON 編解碼。</string>
     <string name="components_android">Android 系統服務</string>
     <string name="components_android_body">裝置上的 Android 系統提供檔案選擇器、剪貼簿、分享面板、應用程式備份及音訊播放。你選中的提供者或應用程式可處理交給它們的副本。AudioTrack 和 AudioManager 用於播放合成音訊並管理音訊焦點。</string>
-    <string name="components_score_recognition">Google ML Kit 本機文字辨識</string>
-    <string name="components_score_recognition_body">本機辨識使用 Google ML Kit 拉丁文字內建模型（16.0.1）擷取文字與數字位置。AI 轉譜使用你設定的服務。</string>
     <string name="tab_scores">曲譜</string>
     <string name="scores_help">匯入譜圖或和弦文字，核對、編輯並播放曲譜。</string>
     <string name="scores_edit_in_lab">在譜面中編輯和弦</string>

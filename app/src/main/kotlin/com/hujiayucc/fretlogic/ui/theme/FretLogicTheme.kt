@@ -238,12 +238,6 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
         return
     }
     val motionEnabled = !reduced && LocalGlassMotion.current
-    val intensity = if (motionEnabled) {
-        val transition = rememberInfiniteTransition(label = "Glass lighting")
-        transition.animateFloat(
-            0.68f, 0.94f, infiniteRepeatable(tween(6500), RepeatMode.Reverse), label = "Light intensity"
-        )
-    } else null
     val colorFlow = if (motionEnabled) {
         val transition = rememberInfiniteTransition(label = "Macaron background flow")
         transition.animateFloat(

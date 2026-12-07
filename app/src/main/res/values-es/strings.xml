@@ -20,7 +20,6 @@
     <string name="label_settings">Ajustes</string>
     <string name="view_diagram">Diagrama</string>
     <string name="view_fretboard">Mástil</string>
-    <string name="view_circle">Quintas</string>
     <string name="view_tab">TAB</string>
     <string name="label_fingers">Dedos</string>
     <string name="label_notes">Notas</string>
@@ -118,7 +117,6 @@
     <string name="score_cell_delete_note">Eliminar nota</string>
     <string name="score_import_tab_empty">Añade al menos una nota antes de importar.</string>
     <string name="score_import_tab_empty_measures">No se leyeron notas en los compases %1$s. Revisa la imagen y añade las que falten.</string>
-    <string name="score_import_tab_art">Técnica</string>
     <string name="score_art_roll_up">Arpegio rasgueado (grave a agudo)</string>
     <string name="score_art_roll_down">Arpegio rasgueado (agudo a grave)</string>
     <string name="score_import_art_pick">Pulsación</string>
@@ -161,7 +159,6 @@
     <string name="score_import_tab_loaded">TAB · %1$d compases · %2$d BPM</string>
     <string name="score_time_signature">Compás</string>
     <string name="score_time_signature_failed">Este compás no puede alojar las notas existentes con la resolución actual.</string>
-    <string name="score_chord_editor_title">Acorde del compás</string>
     <string name="score_chord_editor_measure_title">Acordes del compás %1$d</string>
     <string name="score_chord_beat_label">Pulso %1$s</string>
     <string name="score_chord_beat_occupied">Pulso %1$s (tiene %2$s)</string>
@@ -221,7 +218,6 @@
     <string name="score_chord_add">Añadir acorde</string>
     <string name="score_chord_edit_bar">Acorde del compás %1$d</string>
     <string name="score_import_json_read_failed">No se pudo validar el archivo JSON de partitura importado.</string>
-    <string name="score_export">Exportar WAV</string>
     <string name="score_exporting">Exportando…</string>
     <string name="score_exported">Partitura exportada.</string>
     <string name="score_export_failed">No se pudo exportar la partitura.</string>
@@ -234,7 +230,6 @@
     <string name="ai_create_disclosure">Tu descripción y tonalidad se envían al servicio de IA configurado para generar una tablatura original.</string>
     <string name="score_import_tab_requires_six_strings">Elige una afinación de seis cuerdas para reproducir esta TAB.</string>
     <string name="score_import_clear_tab">Cerrar</string>
-    <string name="score_import_input_collection_body">El reconocimiento local procesa imágenes y texto en este dispositivo. La transcripción con IA envía las imágenes seleccionadas o el texto completo; la reparación con IA envía el borrador estructurado. Los resultados se revisan antes de importar.</string>
     <string name="score_import_component">Google ML Kit de reconocimiento de texto en dispositivo</string>
     <string name="score_import_component_body">El reconocimiento local de imágenes usa el modelo latino integrado Google ML Kit Text Recognition 16.0.1.</string>
     <string name="techniques_title">Técnicas de interpretación</string>
@@ -309,14 +304,11 @@
     <string name="label_barre">Cejilla</string>
     <string name="label_fretted">Pisada</string>
     <string name="label_custom_formula">Fórmula personalizada</string>
-    <string name="label_invalid_progression">Progresión no válida</string>
     <string name="label_invalid_formula">Introduce grados en números romanos</string>
     <string name="label_edit_bar">Editar compás</string>
     <string name="label_add_bar">Añadir compás</string>
     <string name="label_remove">Quitar</string>
-    <string name="label_bar_at">Compás %1$d</string>
     <string name="label_bpm">%1$d BPM</string>
-    <string name="label_rhythm">Ritmo</string>
     <string name="label_voice_leading">Conducción de voces</string>
     <string name="label_ergonomics">Ergonomía en guitarra</string>
     <string name="label_strict_harmony">Armonía estricta</string>
@@ -443,8 +435,6 @@
     <string name="components_kotlin_body">JetBrains. Kotlin stdlib 2.0.21, Coroutines 1.9.0 y Serialization JSON 1.7.3 impulsan la lógica, tareas asíncronas y lectura/escritura JSON local.</string>
     <string name="components_android">Servicios del sistema Android</string>
     <string name="components_android_body">El sistema Android provee selector de archivos, portapapeles, hoja para compartir, copia de seguridad y reproducción de audio. AudioTrack y AudioManager reproducen la síntesis y gestionan el foco de audio.</string>
-    <string name="components_score_recognition">Google ML Kit de reconocimiento en dispositivo</string>
-    <string name="components_score_recognition_body">El modelo latino integrado Google ML Kit (16.0.1) extrae texto y dígitos en el reconocimiento local. La conversión con IA utiliza únicamente el servicio que tú configures.</string>
     <string name="tab_scores">Partituras</string>
     <string name="scores_help">Importa una foto o texto de acordes para revisar, editar y reproducir la partitura.</string>
     <string name="scores_edit_in_lab">Editar acordes en Tablatura</string>

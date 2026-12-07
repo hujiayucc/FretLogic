@@ -20,7 +20,6 @@
     <string name="label_settings">Settings</string>
     <string name="view_diagram">Diagram</string>
     <string name="view_fretboard">Fretboard</string>
-    <string name="view_circle">Fifths</string>
     <string name="view_tab">TAB</string>
     <string name="label_fingers">Fingers</string>
     <string name="label_notes">Notes</string>
@@ -118,7 +117,6 @@
     <string name="score_cell_delete_note">Delete note</string>
     <string name="score_import_tab_empty">Add at least one note before importing.</string>
     <string name="score_import_tab_empty_measures">No notes read in measures %1$s. Check the image and add any missing notes.</string>
-    <string name="score_import_tab_art">Technique</string>
     <string name="score_art_roll_up">Rolled chord (low to high)</string>
     <string name="score_art_roll_down">Rolled chord (high to low)</string>
     <string name="score_import_art_pick">Pick</string>
@@ -161,7 +159,6 @@
     <string name="score_import_tab_loaded">TAB · %1$d measures · %2$d BPM</string>
     <string name="score_time_signature">Time signature</string>
     <string name="score_time_signature_failed">This time signature cannot fit the existing notes at the current beat resolution.</string>
-    <string name="score_chord_editor_title">Measure chord</string>
     <string name="score_chord_editor_measure_title">Measure %1$d chords</string>
     <string name="score_chord_beat_label">Beat %1$s</string>
     <string name="score_chord_beat_occupied">Beat %1$s (has %2$s)</string>
@@ -221,7 +218,6 @@
     <string name="score_chord_add">Add chord</string>
     <string name="score_chord_edit_bar">Measure %1$d chord</string>
     <string name="score_import_json_read_failed">Could not validate the imported score JSON file.</string>
-    <string name="score_export">Export WAV</string>
     <string name="score_exporting">Exporting…</string>
     <string name="score_exported">Score exported.</string>
     <string name="score_export_failed">Could not export the score.</string>
@@ -234,7 +230,6 @@
     <string name="ai_create_disclosure">Your description and key are sent to the configured AI service to create an original guitar TAB.</string>
     <string name="score_import_tab_requires_six_strings">Choose a six-string tuning to play this TAB.</string>
     <string name="score_import_clear_tab">Close</string>
-    <string name="score_import_input_collection_body">Local recognition processes images and text on this device. For AI transcription, submit the selected images or full text. For AI repair, submit a structured draft. Results open for review before import.</string>
     <string name="score_import_component">Google ML Kit on-device text recognition</string>
     <string name="score_import_component_body">On-device image recognition uses the bundled Google ML Kit Text Recognition 16.0.1 Latin model.</string>
     <string name="techniques_title">Playing techniques</string>
@@ -309,14 +304,11 @@
     <string name="label_barre">Barre</string>
     <string name="label_fretted">Fretted</string>
     <string name="label_custom_formula">Custom formula</string>
-    <string name="label_invalid_progression">Invalid progression</string>
     <string name="label_invalid_formula">Enter Roman numeral chords</string>
     <string name="label_edit_bar">Edit bar</string>
     <string name="label_add_bar">Add bar</string>
     <string name="label_remove">Remove</string>
-    <string name="label_bar_at">Bar %1$d</string>
     <string name="label_bpm">%1$d BPM</string>
-    <string name="label_rhythm">Rhythm</string>
     <string name="label_voice_leading">Voice leading</string>
     <string name="label_ergonomics">Guitar ergonomics</string>
     <string name="label_strict_harmony">Strict harmony</string>
@@ -443,8 +435,6 @@
     <string name="components_kotlin_body">JetBrains. Kotlin standard library 2.0.21, Coroutines 1.9.0, and Serialization JSON 1.7.3 support app code, asynchronous processing, and on-device JSON encoding and decoding.</string>
     <string name="components_android">Android system services</string>
     <string name="components_android_body">The installed Android system provides the file picker, clipboard, share sheet, app backup, and audio playback. User-selected providers and apps can handle the copies you send to them. AudioTrack and AudioManager play synthesized sound and manage audio focus.</string>
-    <string name="components_score_recognition">Google ML Kit on-device text recognition</string>
-    <string name="components_score_recognition_body">The bundled Google ML Kit Latin model (16.0.1) extracts text and digit positions for on-device score recognition. AI conversion uses the service you configure.</string>
     <string name="tab_scores">Scores</string>
     <string name="scores_help">Import a photo or chord text to review, edit and play the score.</string>
     <string name="scores_edit_in_lab">Edit chords in Tab Lab</string>

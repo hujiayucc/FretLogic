@@ -20,7 +20,6 @@
     <string name="label_settings">設定</string>
     <string name="view_diagram">ダイアグラム</string>
     <string name="view_fretboard">指板全体</string>
-    <string name="view_circle">五度圏</string>
     <string name="view_tab">TAB譜</string>
     <string name="label_fingers">指番号</string>
     <string name="label_notes">音名</string>
@@ -118,7 +117,6 @@
     <string name="score_cell_delete_note">音符を削除</string>
     <string name="score_import_tab_empty">取り込む前に少なくとも 1 つの音符を追加してください。</string>
     <string name="score_import_tab_empty_measures">%1$s 小節目に音符が読み取れませんでした。元画像を確認して不足分を入力してください。</string>
-    <string name="score_import_tab_art">奏法</string>
     <string name="score_art_roll_up">アルペジオ（低音→高音）</string>
     <string name="score_art_roll_down">アルペジオ（高音→低音）</string>
     <string name="score_import_art_pick">ピッキング</string>
@@ -161,7 +159,6 @@
     <string name="score_import_tab_loaded">TAB 譜 · %1$d 小節 · %2$d BPM</string>
     <string name="score_time_signature">拍子</string>
     <string name="score_time_signature_failed">現在の拍分解能では既存の音符をこの拍子に収められません。</string>
-    <string name="score_chord_editor_title">小節コード</string>
     <string name="score_chord_editor_measure_title">%1$d 小節目のコード</string>
     <string name="score_chord_beat_label">%1$s 拍目</string>
     <string name="score_chord_beat_occupied">%1$s 拍目（%2$s 設定済み）</string>
@@ -221,7 +218,6 @@
     <string name="score_chord_add">コードを追加</string>
     <string name="score_chord_edit_bar">%1$d 小節目のコード</string>
     <string name="score_import_json_read_failed">読み込んだスコア JSON ファイルの形式または内容を検証できませんでした。</string>
-    <string name="score_export">WAV を書き出す</string>
     <string name="score_exporting">書き出し中…</string>
     <string name="score_exported">スコアを書き出しました。</string>
     <string name="score_export_failed">スコアを書き出せませんでした。</string>
@@ -234,7 +230,6 @@
     <string name="ai_create_disclosure">入力した説明とキーが設定済みの AI サービスへ送信され、ギター TAB 譜が作成されます。</string>
     <string name="score_import_tab_requires_six_strings">この TAB 譜を再生するには 6 弦チューニングを選択してください。</string>
     <string name="score_import_clear_tab">閉じる</string>
-    <string name="score_import_input_collection_body">端末内認識は画像やテキストをこの端末上のみで処理します。AI 文字起こしは選択画像または全文を、AI 修復は構造化ドラフトを送信します。結果を確認・編集してから取り込めます。</string>
     <string name="score_import_component">Google ML Kit オンデバイス文字認識</string>
     <string name="score_import_component_body">端末内の画像認識には同梱された Google ML Kit Text Recognition 16.0.1 ラテン文字モデルを使用します。</string>
     <string name="techniques_title">演奏テクニック</string>
@@ -309,14 +304,11 @@
     <string name="label_barre">セーハ</string>
     <string name="label_fretted">押弦</string>
     <string name="label_custom_formula">カスタム度数進行</string>
-    <string name="label_invalid_progression">無効な進行です</string>
     <string name="label_invalid_formula">ローマ数字のディグリーを入力してください</string>
     <string name="label_edit_bar">小節を編集</string>
     <string name="label_add_bar">小節を追加</string>
     <string name="label_remove">削除</string>
-    <string name="label_bar_at">%1$d 小節目</string>
     <string name="label_bpm">%1$d BPM</string>
-    <string name="label_rhythm">リズム</string>
     <string name="label_voice_leading">ボイスリーディング</string>
     <string name="label_ergonomics">ギター演奏性優先</string>
     <string name="label_strict_harmony">厳格な和声</string>
@@ -443,8 +435,6 @@
     <string name="components_kotlin_body">JetBrains。Kotlin 標準ライブラリ 2.0.21、Coroutines 1.9.0、Serialization JSON 1.7.3 がアプリ動作、非同期処理、端末内 JSON 変換を行います。</string>
     <string name="components_android">Android システムサービス</string>
     <string name="components_android_body">端末の Android システムがファイルピッカー、クリップボード、共有シート、アプリバックアップ、音声再生を提供します。選択した提供先のみがデータを処理でき、AudioTrack と AudioManager が合成音声の再生とフォーカス制御を行います。</string>
-    <string name="components_score_recognition">Google ML Kit オンデバイス文字認識</string>
-    <string name="components_score_recognition_body">同梱された Google ML Kit ラテン文字モデル（16.0.1）が端末内認識で文字と数字座標を抽出します。AI 変換はユーザー自身が設定したサービスのみを使用します。</string>
     <string name="tab_scores">スコア</string>
     <string name="scores_help">楽譜の写真またはコードテキストを読み込んで確認・編集・再生します。</string>
     <string name="scores_edit_in_lab">タブ譜でコードを編集</string>

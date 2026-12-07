@@ -1,6 +1,7 @@
 package com.hujiayucc.fretlogic.workbench
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
@@ -25,9 +26,9 @@ internal class WorkbenchSession {
     var progression by mutableStateOf(ChordParser.buildPresetProgression(ProgressionPresetId.POP_AXIS, keyRoot))
     var selectedVoicingFrets by mutableStateOf<List<Int?>?>(null)
     var explorerView by mutableStateOf("diagram")
-    var selectedBar by mutableStateOf(0)
+    var selectedBar by mutableIntStateOf(0)
     var debugFret by mutableStateOf<Int?>(null)
-    var debugGeneration by mutableStateOf(0)
+    var debugGeneration by mutableIntStateOf(0)
     var launchPreloadDone by mutableStateOf(false)
     var playingVoicings by mutableStateOf<List<ChordVoicing>>(emptyList())
     var playbackPage by mutableStateOf<WorkbenchPage?>(null)
@@ -37,7 +38,7 @@ internal class WorkbenchSession {
     var tablatureScore by mutableStateOf<TablatureScore?>(null)
     var scoreProgression by mutableStateOf<Progression?>(null)
     var scoreStartBar by mutableStateOf<Int?>(null)
-    var scoreBpm by mutableStateOf(96)
+    var scoreBpm by mutableIntStateOf(96)
     var scoreMultiSelectMode by mutableStateOf(false)
     var scoreMultiSelectedMeasures by mutableStateOf<Set<Int>>(emptySet())
     var scoreMeasureClipboard by mutableStateOf<TablatureMeasureClipboard?>(null)
