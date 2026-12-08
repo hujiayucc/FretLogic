@@ -1,46 +1,55 @@
 {
-  "version": "1.0.0",
-  "versionCode": 1,
-  "tag": "1-1.0.0",
-  "publishedAt": "2026-12-07T20:53:06Z",
+  "version": "1.0.1",
+  "versionCode": 2,
+  "tag": "2-1.0.1",
+  "publishedAt": "2026-12-08T20:14:11Z",
   "certSha256": "303829fde3deec84679c1fbf8c91e7806c7a2986dbc43b33d5a132316087a91e",
-  "githubBase": "https://github.com/hujiayucc/FretLogic/releases/download/1-1.0.0/",
-  "ossBase": "https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/releases/1-1.0.0/",
+  "githubBase": "https://github.com/hujiayucc/FretLogic/releases/download/2-1.0.1/",
+  "ossBase": "https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/releases/2-1.0.1/",
   "files": [
     {
       "arch": "arm64-v8a",
       "file": "app-release-arm64-v8a.apk",
-      "size": 21859951,
-      "sha256": "5ada6f6a9d6b85b021a0d731f53ef28aa9423adb590144a95f2f48b0b1311001",
+      "size": 60082342,
+      "sha256": "bd55249a97e6226bf7c6c88db7becea6738fb6cb4d3c067670e8690b2bfb3acf",
       "recommended": true
     },
     {
       "arch": "universal",
       "file": "app-release-universal.apk",
-      "size": 51946289,
-      "sha256": "1ae8b3f8b5b9116123624b206e7998720f602596b69f280a053785da44d90294",
+      "size": 205954218,
+      "sha256": "dcd695b416d5b93d0d403278e1e1165f55627ca319f1c88d192f415330fab091",
       "recommended": false
     },
     {
       "arch": "armeabi-v7a",
       "file": "app-release-armeabi-v7a.apk",
-      "size": 17577353,
-      "sha256": "1ce8cde3a8c2024ee9cd33fa56d08a7c0f6c9c3bff1898520018f10bc1675f50",
+      "size": 45091158,
+      "sha256": "0a4fa812c4855488c30fb5a94bb8ece3f33afc29a1d38862fb87e48330c025a1",
       "recommended": false
     },
     {
       "arch": "x86_64",
       "file": "app-release-x86_64.apk",
-      "size": 22421526,
-      "sha256": "a37fa9f16afddcdfa4d8d61313e1951cb3394db5d5a06d587d29fac0e5a8d7c3",
+      "size": 69228220,
+      "sha256": "af1fd9c91eb5954de348341df6f15e653bbba959582f2b921bfec6f8e16793c0",
       "recommended": false
     },
     {
       "arch": "x86",
       "file": "app-release-x86.apk",
-      "size": 22356437,
-      "sha256": "246d5004e350c6bfd2b4fedab09e5d95ec0c680f61ee0c1f5378bb3fa8ca38f7",
+      "size": 67484750,
+      "sha256": "7aa7e25bfc5bc618af0013b915eafb4ff7a2328f478e3df9628978dcd9b3195d",
       "recommended": false
     }
-  ]
+  ],
+  "releaseNotes": "### Features\n- **transcribe** Offline Audio-to-TAB transcription pipeline with Basic Pitch ONNX inference, native C++ DSP, guitar fingering optimization, microphone recording / audio file import, and dual-track synced review\n- **transcribe** Official prebuilt HTDemucs 6-stem separation model presets (GitHub Releases / Aliyun OSS) with SHA-256 verification and one-tap download\n- **update** Multilingual release notes display for both Official Website and GitHub update sources, automatically matching the current app language\n\n### Bug Fixes\n- **i18n** Fix Japanese, Spanish, and Korean localization omissions across the app, score module, showcase website, and documentation\n- **transcribe** Support safe HTTPS redirects when downloading stem models and improve audio decoder/recorder reliability\n\n### Improvements\n- **build** Upgrade toolchain and dependencies to latest stable (Gradle 9.9.3, AGP 9.5.3, Kotlin 2.5.0, Android SDK 37.2, Compose BOM 2026.12.00 / Material 3 1.5.0, ONNX Runtime 1.32.0) and centralize versions in `gradle/libs.versions.toml`\n- **ui** Migrate sliders, text inputs, and resource lookups to Compose 1.13 / Material 3 1.5 APIs and clear all compiler and Lint warnings",
+  "releaseNotesI18n": {
+    "en": "### Features\n- **transcribe** Offline Audio-to-TAB transcription pipeline with Basic Pitch ONNX inference, native C++ DSP, guitar fingering optimization, microphone recording / audio file import, and dual-track synced review\n- **transcribe** Official prebuilt HTDemucs 6-stem separation model presets (GitHub Releases / Aliyun OSS) with SHA-256 verification and one-tap download\n- **update** Multilingual release notes display for both Official Website and GitHub update sources, automatically matching the current app language\n\n### Bug Fixes\n- **i18n** Fix Japanese, Spanish, and Korean localization omissions across the app, score module, showcase website, and documentation\n- **transcribe** Support safe HTTPS redirects when downloading stem models and improve audio decoder/recorder reliability\n\n### Improvements\n- **build** Upgrade toolchain and dependencies to latest stable (Gradle 9.9.3, AGP 9.5.3, Kotlin 2.5.0, Android SDK 37.2, Compose BOM 2026.12.00 / Material 3 1.5.0, ONNX Runtime 1.32.0) and centralize versions in `gradle/libs.versions.toml`\n- **ui** Migrate sliders, text inputs, and resource lookups to Compose 1.13 / Material 3 1.5 APIs and clear all compiler and Lint warnings",
+    "zh-Hans": "### 新功能\n- **transcribe** 新增离线音频转六线谱管线，集成 Basic Pitch ONNX 推理、C++ 原生 DSP、吉他指法优化、麦克风录音 / 本地音频导入及双轨同步校对\n- **transcribe** 内置官方预置 HTDemucs 六分轨模型源（GitHub Releases / 阿里云 OSS），支持 SHA-256 校验与一键下载\n- **update** 官网与 GitHub 更新源均支持多语言更新日志展示，并自动匹配当前应用语言\n\n### 问题修复\n- **i18n** 修复应用、乐谱模块、官网及文档中日语、西班牙语与韩语本地化遗漏\n- **transcribe** 支持分轨模型下载时的安全 HTTPS 重定向，并提升音频解码与录音稳定性\n\n### 体验改进\n- **build** 将构建工具链与核心依赖升级至最新稳定版（Gradle 9.9.3、AGP 9.5.3、Kotlin 2.5.0、Android SDK 37.2、Compose BOM 2026.12.00 / Material 3 1.5.0、ONNX Runtime 1.32.0），并统一收口至 `gradle/libs.versions.toml`\n- **ui** 将滑块、文本输入与资源读取迁移至 Compose 1.13 / Material 3 1.5 API，清零全部编译警告与 Lint 警告",
+    "zh-Hant": "### 新功能\n- **transcribe** 新增離線音訊轉六線譜管線，整合 Basic Pitch ONNX 推論、C++ 原生 DSP、吉他指法最佳化、麥克風錄音 / 本機音訊匯入及雙軌同步校對\n- **transcribe** 內建官方預設 HTDemucs 六分軌模型來源（GitHub Releases / 阿里雲 OSS），支援 SHA-256 校驗與一鍵下載\n- **update** 官網與 GitHub 更新來源均支援多語言更新日誌顯示，並自動符合目前應用程式語言\n\n### 問題修復\n- **i18n** 修復應用程式、樂譜模組、官網及文件中日語、西班牙語與韓語在地化遺漏\n- **transcribe** 支援分軌模型下載時的安全 HTTPS 重新導向，並提升音訊解碼與錄音穩定性\n\n### 體驗改進\n- **build** 將建置工具鏈與核心相依性升級至最新穩定版（Gradle 9.9.3、AGP 9.5.3、Kotlin 2.5.0、Android SDK 37.2、Compose BOM 2026.12.00 / Material 3 1.5.0、ONNX Runtime 1.32.0），並統一收口至 `gradle/libs.versions.toml`\n- **ui** 將滑桿、文字輸入與資源讀取遷移至 Compose 1.13 / Material 3 1.5 API，清除所有編譯與 Lint 警告",
+    "ja": "### 新機能\n- **transcribe** Basic Pitch ONNX推論、ネイティブC++ DSP、ギター運指最適化、マイク録音・ローカル音声インポート、デュアルトラック同期レビューを備えたオフライン音声→TAB譜変換パイプラインを追加\n- **transcribe** SHA-256検証とワンタップダウンロードに対応した公式プリビルドHTDemucs 6ステム分離モデルプリセット（GitHub Releases / Aliyun OSS）を追加\n- **update** 公式サイトおよびGitHub更新ソースの両方で多言語リリースノート表示に対応し、アプリの現在言語に自動一致\n\n### 不具合修正\n- **i18n** アプリ、スコアモジュール、公式サイト、ドキュメントにおける日本語・スペイン語・韓国語の翻訳漏れを修正\n- **transcribe** ステムモデルダウンロード時の安全なHTTPSリダイレクトに対応し、音声デコーダーと録音の安定性を向上\n\n### 改善\n- **build** ツールチェーンと依存関係を最新安定版へアップグレード（Gradle 9.9.3、AGP 9.5.3、Kotlin 2.5.0、Android SDK 37.2、Compose BOM 2026.12.00 / Material 3 1.5.0、ONNX Runtime 1.32.0）し、`gradle/libs.versions.toml` に一元化\n- **ui** スライダー、テキスト入力、リソース参照を Compose 1.13 / Material 3 1.5 API へ移行し、すべてのコンパイラ警告とLint警告を解消",
+    "es": "### Novedades\n- **transcribe** Nueva canalización sin conexión de audio a tablatura con inferencia ONNX de Basic Pitch, DSP nativo en C++, optimización de digitación de guitarra, grabación por micrófono / importación de archivos de audio y revisión sincronizada de doble pista\n- **transcribe** Preajustes oficiales del modelo de separación de 6 pistas HTDemucs (GitHub Releases / Aliyun OSS) con verificación SHA-256 y descarga con un toque\n- **update** Notas de versión multilingües para las fuentes del sitio oficial y GitHub, adaptadas automáticamente al idioma actual de la aplicación\n\n### Correcciones\n- **i18n** Corrige omisiones de traducción al japonés, español y coreano en la aplicación, el módulo de partituras, el sitio web y la documentación\n- **transcribe** Añade soporte para redirecciones HTTPS seguras al descargar modelos de separación y mejora la estabilidad del decodificador y grabador de audio\n\n### Mejoras\n- **build** Actualiza la cadena de herramientas y dependencias a las últimas versiones estables (Gradle 9.9.3, AGP 9.5.3, Kotlin 2.5.0, Android SDK 37.2, Compose BOM 2026.12.00 / Material 3 1.5.0, ONNX Runtime 1.32.0) y centraliza versiones en `gradle/libs.versions.toml`\n- **ui** Migra deslizadores, entradas de texto y lecturas de recursos a las API de Compose 1.13 / Material 3 1.5 y elimina todas las advertencias del compilador y de Lint",
+    "ko": "### 새로운 기능\n- **transcribe** Basic Pitch ONNX 추론, 네이티브 C++ DSP, 기타 운지 최적화, 마이크 녹음 / 로컬 오디오 가져오기 및 듀얼 트랙 동기화 검토를 지원하는 오프라인 오디오→타브 악보 변환 파이프라인 추가\n- **transcribe** SHA-256 검증 및 원탭 다운로드를 지원하는 공식 프리빌드 HTDemucs 6-스템 분리 모델 프리셋(GitHub Releases / Aliyun OSS) 추가\n- **update** 공식 웹사이트 및 GitHub 업데이트 소스 모두에서 현재 앱 언어에 맞는 다국어 릴리스 노트 표시 지원\n\n### 버그 수정\n- **i18n** 앱, 악보 모듈, 공식 웹사이트 및 문서의 일본어·스페인어·한국어 번역 누락 수정\n- **transcribe** 스템 모델 다운로드 시 안전한 HTTPS 리디렉션을 지원하고 오디오 디코더 및 녹음 안정성 개선\n\n### 개선 사항\n- **build** 툴체인 및 의존성을 최신 안정 버전으로 업그레이드(Gradle 9.9.3, AGP 9.5.3, Kotlin 2.5.0, Android SDK 37.2, Compose BOM 2026.12.00 / Material 3 1.5.0, ONNX Runtime 1.32.0)하고 `gradle/libs.versions.toml`로 버전 통합 관리\n- **ui** 슬라이더, 텍스트 입력 및 리소스 조회를 Compose 1.13 / Material 3 1.5 API로 마이그레이션하고 모든 컴파일러 및 Lint 경고 해소"
+  }
 }
