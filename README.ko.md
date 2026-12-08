@@ -78,7 +78,9 @@
 - **성부 진행 최적화**: 기타 연주성 우선 또는 엄격한 화성 프로필로 프렛 이동과 병행 5·8도를 줄이고 단계별 리포트를 제공합니다.
 - **연습 재생**: BPM 조절, 다양한 리듬 패턴, 반복, 메트로놈, 카운트 인, 연주 주법 미리 듣기 라이브러리를 제공합니다.
 
-### 5. 대화형 악보 및 타브 편집기
+### 5. 대화형 악보, 오프라인 오디오 채보 및 타브 편집기
+- **오프라인 오디오 채보(Audio-to-TAB)**: 로컬 오디오 파일(`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`, 구간 자르기 및 10분 보호 상한 지원) 또는 실시간 마이크 녹음에서 100% 기기 내에서 편집 가능한 타브 초안을 생성합니다. 온디바이스 Basic Pitch(ONNX) + SpeexDSP 안티앨리어싱 리샘플링을 탑재하며, 필요 시 HTDemucs 6-스템 기타 분리(로컬 `.onnx` 가져오기, 앱 내 원탭 공식 프리셋 또는 사용자 지정 HTTPS 다운로드 + SHA-256 검증)도 지원합니다.
+- **듀얼 트랙 동기화 검토 및 재추론 없는 실시간 재계산**: Media3 ExoPlayer로 원곡과 합성 타브를 동기 재생하며 음정 유지 배속(`0.50x` / `0.75x` / `1.00x`), A-B 구간 반복, 원곡/타브 믹스 조절을 제공합니다. AI 추론을 다시 실행하지 않고 BPM(자동 / `0.5x` / `2x` / Tap Tempo), 1박 오프셋(파형 드래그 + ±10 ms 미세 조정), 그리드(`1/16`, `1/8`, `1/8T`), 박자, 튜닝/카포, 어택 감도, 마디 코드 감지, 원탭 동음 이현 전환을 즉시 반영할 수 있습니다.
 - **6선 타브 & 코드 악보 모드**: 빈 악보 작성은 물론 이미지(온디바이스 ML Kit OCR), 텍스트/ChordPro, JSON 불러오기와 선택형 AI 전사/보정(OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, 주요 프리셋 및 호환 중계 서버 지원)을 이용할 수 있습니다.
 - **카포 연동 코드 참조(`X`)**: 한 마디에 여러 코드를 배치하고 줄에 `X`를 입력하면 현재 카포 기준 코드 폼대로 자동 연주됩니다.
 - **빠른 편집 및 다중 선택**: 줄을 탭해 프렛/`X`를 입력하고, 연결된 스트럼/아르페지오 화살표와 다중 마디 선택(복사·잘라내기·붙여넣기·비우기·삭제), 실행 취소를 지원합니다.
@@ -99,8 +101,9 @@ FretLogic/
 ├── core/
 │   ├── theory/     # 순수 Kotlin 화성학 엔진 (코드 파서, 보이싱, 화성 분석, 성부 진행, TAB 코덱)
 │   ├── audio/      # 실시간 물리/합성 기타 오디오 엔진, PCM 렌더러, WAV 내보내기
-│   └── score/      # 선택형 멀티 프로토콜 AI 클라이언트 (OpenAI Chat/Responses, Claude, Gemini, 중계 서버) 및 암호화 설정 저장소
-├── scripts/        # 자동 검증 스크립트 (다국어 일치 확인, 오디오 검사, 실기기 검증)
+│   ├── score/      # 선택형 멀티 프로토콜 AI 클라이언트 (OpenAI Chat/Responses, Claude, Gemini, 중계 서버) 및 암호화 설정 저장소
+│   └── transcribe/ # 오프라인 Audio-to-TAB 파이프라인 (MediaCodec/마이크 디코딩, SpeexDSP JNI 리샘플러, Basic Pitch ONNX, 선택형 HTDemucs, 리듬 양자화 및 Viterbi TAB 매핑)
+├── scripts/        # 자동 검증 및 모델 스크립트 (다국어 일치 확인, 오디오 검사, Basic Pitch / HTDemucs ONNX 내보내기 및 Golden 대조)
 └── websize/        # 정적 공식 웹사이트 (en / zh-CN / zh-TW / ja / es / ko, 다크/라이트 연동, Web Audio 데모, 스크린샷)
 ```
 
@@ -113,6 +116,8 @@ FretLogic/
 - **UI**: Jetpack Compose (BOM `2024.10.01`), Material 3
 - **저장소**: AndroidX Preferences DataStore `1.1.1`, `kotlinx-serialization-json` `1.7.3`
 - **온디바이스 OCR**: Google ML Kit Latin Text Recognition `16.0.1`
+- **온디바이스 오디오 채보**: ONNX Runtime Mobile `1.22.0`(16 KB 페이지 정렬), Spotify Basic Pitch(`Apache-2.0`), SpeexDSP(`BSD-3-Clause`), AndroidX WorkManager `2.10.0`, Media3 ExoPlayer `1.5.1`(선택형 온디맨드 HTDemucs `MIT` 스템 분리)
+- **네이티브 빌드**: Android NDK `27.0.12077973`, CMake `3.22.1`(`:core:transcribe` JNI 리샘플러용)
 - **빌드 시스템**: Gradle `8.13` / Android Gradle Plugin `8.13.2`
 
 ---
@@ -139,11 +144,21 @@ FretLogic/
 ./gradlew assembleRelease
 ```
 
+### 선택형 기타 트랙 분리 모델 (`htdemucs_6s`)
+
+오디오 채보 전 기타 트랙을 먼저 분리하려면 앱 내 공식 INT8 ONNX 프리셋(`GitHub 릴리스` / `OSS 미러`)을 한 번의 탭으로 채우거나, 로컬 `.onnx` 가져오기 또는 호환 HTTPS URL을 직접 입력할 수 있습니다:
+
+- **공식 사전 빌드 모델**: `htdemucs_6s_qint8.onnx` (`190.8 MB`, MIT 라이선스, Meta `facebookresearch/demucs` `htdemucs_6s`를 Android ONNX Runtime Mobile용 실수 STFT/iSTFT로 내보냄)
+- **GitHub 릴리스**: `https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
+- **Aliyun OSS 미러**: `https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
+- **SHA-256**: `7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
+- **직접 내보내기 / 사용자 `.onnx` 규격**: `python3 scripts/export_htdemucs_onnx.py`로 생성할 수 있습니다. 사용자 모델은 단일 `float32` 입력 `[1, 2, 343980]`(44.1 kHz 스테레오, `complex64` 연산 미포함)과 단일 출력 `[1, 2, 343980]`(기타 단독) 또는 `[1, 6, 2, 343980]`(6-스템, 기타 인덱스 `4`)을 지원해야 합니다.
+
 ---
 
 ## 개인정보 보호 및 오프라인 설계
 
-FretLogic은 **계정, 광고, 사용 통계, 클라우드 동기화 없이** 완전히 오프라인으로 동작하도록 설계되었습니다. 모든 환경설정, 즐겨찾기, 사용자 음악 데이터는 기기에만 보관됩니다. 선택형 AI 악보 전사/보정이나 수동 업데이트 확인(`공식 사이트` 또는 `GitHub`) 기능도 사용자가 직접 실행할 때만 네트워크 요청을 보냅니다.
+FretLogic은 **계정, 광고, 사용 통계, 클라우드 동기화 없이** 완전히 오프라인으로 동작하도록 설계되었습니다. 모든 환경설정, 즐겨찾기, 오디오 채보 결과, 마이크 녹음, 사용자 음악 데이터는 기기에만 보관됩니다. 선택형 클라우드 AI 악보 전사/보정, 수동 업데이트 확인(`공식 사이트` 또는 `GitHub`), 또는 선택형 스템 분리 모델 다운로드(공식 프리셋 또는 사용자 지정 HTTPS URL)를 실행할 때만 네트워크 요청을 보냅니다.
 
 ---
 
@@ -158,6 +173,8 @@ FretLogic은 **계정, 광고, 사용 통계, 클라우드 동기화 없이** �
 Copyright (C) 2026 HUJIAYUCC
 
 본 프로젝트는 [GNU General Public License v3.0 (GPL-3.0)](LICENSE)에 따라 배포됩니다.
+
+내장된 오프라인 오디오 채보 구성 요소(Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager 및 Media3 `Apache-2.0`)는 모두 GPL-3.0과 호환되며, 전체 라이선스 전문은 APK 내에 포함되어 앱의 **제3자 SDK 및 구성 요소 목록** → **오픈소스 라이선스 보기**에서 확인할 수 있습니다.
 
 - 공식 사이트: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) ([websize/](websize/))
 - 웹사이트 미러: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

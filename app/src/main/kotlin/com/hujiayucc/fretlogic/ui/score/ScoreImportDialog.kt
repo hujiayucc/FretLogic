@@ -52,6 +52,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetTextImporter
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
@@ -107,7 +108,8 @@ internal fun ScoreImportDialog(
     dismiss: () -> Unit,
     import: (Progression) -> Unit,
     importTab: (TablatureScore) -> Unit,
-    converter: ScoreConverter = container.scoreConverter
+    converter: ScoreConverter = container.scoreConverter,
+    onImportTabDraftMeta: ((TablatureDraftMetadata?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val session = container.session
@@ -135,6 +137,7 @@ internal fun ScoreImportDialog(
     var error by rememberSaveable { mutableIntStateOf(0) }
     var tablaturePreview by retained.tablaturePreview
     var tablatureEvents by retained.tablatureEvents
+    var importedDraftMeta by remember { mutableStateOf<TablatureDraftMetadata?>(null) }
     fun closeDialog() {
         retainedHolder.release()
         dismiss()
@@ -176,6 +179,7 @@ internal fun ScoreImportDialog(
         draft = sourceText
         tablaturePreview = null
         tablatureEvents = emptyList()
+        importedDraftMeta = null
         importedPageCount = 1
         error = 0
         issue = null
@@ -203,8 +207,11 @@ internal fun ScoreImportDialog(
 
     val canImport = if (tablaturePreview != null) reviewedTab != null && tablatureEvents.isNotEmpty() else preview != null
     fun commitDraft() {
-        if (tablaturePreview != null) importTab(reviewedTab ?: return)
-        else import(preview?.progression ?: return)
+        if (tablaturePreview != null) {
+            val score = reviewedTab ?: return
+            importTab(score)
+            onImportTabDraftMeta?.invoke(importedDraftMeta)
+        } else import(preview?.progression ?: return)
         closeDialog()
     }
 
@@ -299,7 +306,10 @@ internal fun ScoreImportDialog(
                 if (ScoreDocumentCodec.looksLikeScoreJson(text)) {
                     val decoded = ScoreDocumentCodec.decode(text, customQualities).getOrNull()
                     when (decoded) {
-                        is ImportedScoreDocument.Tablature -> showTab(decoded.preview)
+                        is ImportedScoreDocument.Tablature -> {
+                            importedDraftMeta = decoded.draftMetadata
+                            showTab(decoded.preview)
+                        }
                         is ImportedScoreDocument.ChordSheet -> Unit
                         null -> error = R.string.score_import_json_read_failed
                     }

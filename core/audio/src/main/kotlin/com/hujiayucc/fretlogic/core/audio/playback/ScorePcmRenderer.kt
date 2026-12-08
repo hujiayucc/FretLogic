@@ -11,6 +11,7 @@ import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPattern
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
+import kotlin.math.ceil
 import kotlin.math.roundToLong
 
 /** Sample clock and stereo PCM source shared by device playback and reference-WAV tests. */
@@ -24,7 +25,9 @@ class ScorePcmRenderer private constructor(
     startTickInBar: Int,
     private val ticksPerBar: Int,
     private val ticksPerBeat: Double,
-    bpm: Int,
+    private val baseBpm: Int,
+    playbackSpeed: Float,
+    startAtSec: Double?,
     private val loop: Boolean,
     countIn: Boolean,
     private val metronome: Boolean,
@@ -34,7 +37,8 @@ class ScorePcmRenderer private constructor(
 ) {
     private data class Pluck(val string: Int, val fret: Int, val art: ScoreSynth.Art, val velocity: Double,
         val duration: Double, val delay: Double = 0.0, val pickPosition: Double? = null)
-    private val framesPerTick = sampleRate * 60.0 / bpm / ticksPerBeat
+    private val clampedSpeed = playbackSpeed.coerceIn(0.25f, 2.0f)
+    private val framesPerTick = sampleRate * 60.0 / (baseBpm * clampedSpeed.toDouble()) / ticksPerBeat
     private val totalTicks = bars.toLong() * ticksPerBar
     private var bank = initialBank
     private var brightness = initialBrightness
@@ -52,14 +56,44 @@ class ScorePcmRenderer private constructor(
         brightness = selected.brightness
     }
 
-    private var firstScoreTick = startBarIndex.toLong() * ticksPerBar + startTickInBar
-    private var introTicks = if (countIn) ticksPerBar else 0
+    private var firstScoreTick: Long
+    private var startLeadFrames: Long
+    private var introTicks = if (countIn && startAtSec == null) ticksPerBar else 0
     private var tick = 0L
     private var cursor = 0L
-    private var nextBoundary = 0L
+    private var nextBoundary: Long
     private var lastClick = -sampleRate.toLong()
     private var accent = false
-    private var tailStart = ((introTicks + totalTicks - firstScoreTick) * framesPerTick).roundToLong()
+    private var tailStart: Long
+
+    init {
+        val secPerTickOriginal = 60.0 / (baseBpm.toDouble() * ticksPerBeat)
+        val totalScoreSecOriginal = totalTicks * secPerTickOriginal
+        if (startAtSec != null) {
+            val clampedSec = startAtSec.coerceIn(0.0, totalScoreSecOriginal)
+            val exactTick = clampedSec / secPerTickOriginal
+            val targetTick = ceil(exactTick - 1e-6).toLong().coerceIn(0L, totalTicks)
+            firstScoreTick = targetTick
+            val leadOriginalSec = (targetTick * secPerTickOriginal - clampedSec).coerceAtLeast(0.0)
+            startLeadFrames = ((leadOriginalSec / clampedSpeed) * sampleRate).roundToLong().coerceAtLeast(0L)
+            nextBoundary = startLeadFrames
+            val remainingOriginalSec = (totalScoreSecOriginal - clampedSec).coerceAtLeast(0.0)
+            tailStart = ((remainingOriginalSec / clampedSpeed) * sampleRate).roundToLong().coerceAtLeast(0L)
+        } else {
+            firstScoreTick = startBarIndex.toLong() * ticksPerBar + startTickInBar
+            startLeadFrames = 0L
+            nextBoundary = 0L
+            tailStart = ((introTicks + totalTicks - firstScoreTick) * framesPerTick).roundToLong()
+        }
+    }
+
+    fun scoreTimeSecAtPlayedFrames(playedFrames: Long): Double {
+        val introFrames = (introTicks * framesPerTick)
+        val musicalPlayedSec = (playedFrames.toDouble() - introFrames) / sampleRate.toDouble()
+        val secPerTickOriginal = 60.0 / (baseBpm.toDouble() * ticksPerBeat)
+        val anchorSec = firstScoreTick * secPerTickOriginal - (startLeadFrames / sampleRate.toDouble()) * clampedSpeed
+        return (anchorSec + musicalPlayedSec * clampedSpeed).coerceAtLeast(0.0)
+    }
 
     /** Start a fresh audio clock with the existing note plan and no voices from before the jump. */
     internal fun seekToBar(index: Int) {
@@ -69,6 +103,7 @@ class ScorePcmRenderer private constructor(
         previousSynth = null
         transitionRemaining = 0
         firstScoreTick = index.toLong() * ticksPerBar
+        startLeadFrames = 0L
         introTicks = 0
         tick = 0
         cursor = 0
@@ -115,7 +150,7 @@ class ScorePcmRenderer private constructor(
                 onTick(cursor, PlaybackTick(if (countIn) -1 else index / ticksPerBar, step,
                     plucks.mapTo(mutableSetOf()) { 6 - it.string }, countIn))
                 tick++
-                nextBoundary = (tick * framesPerTick).roundToLong()
+                nextBoundary = startLeadFrames + (tick * framesPerTick).roundToLong()
             }
             val end = if (tail) tailStart + sampleRate else nextBoundary
             val n = minOf((capacity - written).toLong(), end - cursor).toInt()
@@ -160,10 +195,12 @@ class ScorePcmRenderer private constructor(
         @JvmOverloads
         fun tablature(score: TablatureScore, tuning: Tuning, capo: Int, bpm: Int, bank: SoundBankPreset,
             brightness: Float, loop: Boolean, countIn: Boolean, metronome: Boolean, startBarIndex: Int = 0,
-            sampleRate: Int = SAMPLE_RATE, startTickInBar: Int = 0): ScorePcmRenderer {
+            sampleRate: Int = SAMPLE_RATE, startTickInBar: Int = 0,
+            playbackSpeed: Float = 1.0f, startAtSec: Double? = null): ScorePcmRenderer {
             require(startBarIndex in 0 until score.measureCount)
             require(startTickInBar in 0 until score.measureTicks)
             val tempo = bpm.coerceIn(40, 240)
+            val clampedSpeed = playbackSpeed.coerceIn(0.25f, 2.0f)
             val voicingCache = HashMap<String, ChordVoicing?>()
             fun resolveVoicing(symbol: String): ChordVoicing? = voicingCache.getOrPut(symbol) {
                 val chord = ChordParser.parse(symbol) ?: return@getOrPut null
@@ -189,19 +226,19 @@ class ScorePcmRenderer private constructor(
             val noteMap = noteEvents.groupBy {
                 (it.measure - 1) * score.measureTicks + it.startTick
             }.mapValues { (tick, events) ->
-                events.flatMap { tabPlucks(it, tuning, capo, tempo, score.ticksPerBeat, tick) }
+                events.flatMap { tabPlucks(it, tuning, capo, tempo, score.ticksPerBeat, tick, clampedSpeed) }
             }
             return ScorePcmRenderer({ next, tone -> instrument(tuning, capo, next, tone, sampleRate) }, sampleRate, bank, brightness,
                 score.measureCount, startBarIndex, startTickInBar, score.measureTicks,
-                score.ticksPerBeat.toDouble(), tempo, loop, countIn, metronome, noteMap, emptyMap(), emptyList())
+                score.ticksPerBeat.toDouble(), tempo, clampedSpeed, startAtSec, loop, countIn, metronome, noteMap, emptyMap(), emptyList())
         }
 
         private val strokes = setOf("STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN")
 
         private fun tabPlucks(event: TablatureScoreEvent, tuning: Tuning, capo: Int, bpm: Int,
-            ticksPerBeat: Int, tick: Int): List<Pluck> {
+            ticksPerBeat: Int, tick: Int, playbackSpeed: Float = 1.0f): List<Pluck> {
             fun duration(note: TablatureNoteEvent) =
-                (note.durationTicks ?: event.durationTicks) * 60.0 / bpm / ticksPerBeat
+                (note.durationTicks ?: event.durationTicks) * 60.0 / (bpm * playbackSpeed) / ticksPerBeat
             return event.notes.groupBy { if (it.art == "PICK" && event.art in strokes) event.art else it.art }
                 .flatMap { (art, notes) ->
                     if (art in strokes) {
@@ -262,7 +299,7 @@ class ScorePcmRenderer private constructor(
             val first = voicings.first()
             return ScorePcmRenderer({ next, tone -> instrument(first.tuning, first.capo, next, tone, sampleRate) }, sampleRate, bank, brightness,
                 voicings.size, startBarIndex, startTickInBar,
-                pattern.stepsPerBar, ticksPerBeat, tempo, loop, countIn, metronome, noteMap, chucks, chordShapes)
+                pattern.stepsPerBar, ticksPerBeat, tempo, 1.0f, null, loop, countIn, metronome, noteMap, chucks, chordShapes)
         }
     }
 }

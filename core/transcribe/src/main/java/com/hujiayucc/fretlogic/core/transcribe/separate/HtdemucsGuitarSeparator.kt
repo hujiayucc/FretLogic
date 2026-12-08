@@ -5,6 +5,10 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.app.ActivityManager
 import android.content.Context
+import com.hujiayucc.fretlogic.core.transcribe.api.StemSeparator
+import com.hujiayucc.fretlogic.core.transcribe.api.StereoPcm
+import com.hujiayucc.fretlogic.core.transcribe.decode.SpeexResampler
+import com.hujiayucc.fretlogic.core.transcribe.inference.BasicPitchConstants
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.Closeable
@@ -19,9 +23,9 @@ enum class SeparationMemoryRisk {
 }
 
 class HtdemucsGuitarSeparator(
-    private val context: Context,
+    private val context: Context?,
     private val modelFile: File
-) : Closeable {
+) : StemSeparator, Closeable {
 
     companion object {
         const val SAMPLE_RATE = 44100
@@ -35,10 +39,11 @@ class HtdemucsGuitarSeparator(
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
     private var session: OrtSession? = null
 
-    fun isModelAvailable(): Boolean = modelFile.isFile && modelFile.length() > 0L
+    override fun isModelAvailable(): Boolean = modelFile.isFile && modelFile.length() > 0L
 
     fun checkMemoryRisk(): SeparationMemoryRisk {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val ctx = context ?: return SeparationMemoryRisk.OK
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return SeparationMemoryRisk.OK
         val info = ActivityManager.MemoryInfo()
         am.getMemoryInfo(info)
         return if (info.lowMemory || info.availMem < MIN_SAFE_AVAIL_BYTES) {
@@ -58,6 +63,48 @@ class HtdemucsGuitarSeparator(
             setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         }
         return env.createSession(modelFile.absolutePath, options).also { session = it }
+    }
+
+    override suspend fun extractGuitarStem22050(
+        stereo44100: StereoPcm,
+        onProgress: (Float) -> Unit
+    ): FloatArray {
+        val mono44100 = extractGuitarMono44100(stereo44100.left, stereo44100.right) { p ->
+            onProgress((p * 0.92f).coerceIn(0f, 0.92f))
+        }
+        if (mono44100.isEmpty()) {
+            onProgress(1f)
+            return FloatArray(0)
+        }
+        val resampled = SpeexResampler(
+            inSampleRate = stereo44100.sampleRate,
+            outSampleRate = BasicPitchConstants.AUDIO_SAMPLE_RATE,
+            quality = 5
+        ).use { resampler ->
+            val block = 16_384
+            val chunks = ArrayList<FloatArray>((mono44100.size / block) + 1)
+            var total = 0
+            var pos = 0
+            while (pos < mono44100.size) {
+                currentCoroutineContext().ensureActive()
+                val len = min(block, mono44100.size - pos)
+                val out = resampler.process(mono44100.copyOfRange(pos, pos + len), len)
+                if (out.isNotEmpty()) {
+                    chunks += out
+                    total += out.size
+                }
+                pos += len
+            }
+            FloatArray(total).also { merged ->
+                var dst = 0
+                for (c in chunks) {
+                    System.arraycopy(c, 0, merged, dst, c.size)
+                    dst += c.size
+                }
+            }
+        }
+        onProgress(1f)
+        return resampled
     }
 
     suspend fun extractGuitarMono44100(
@@ -104,12 +151,11 @@ class HtdemucsGuitarSeparator(
 
             OnnxTensor.createTensor(env, FloatBuffer.wrap(chunkInput), inputShape).use { tensor ->
                 ortSession.run(mapOf(inputName to tensor)).use { outputs ->
-                    @Suppress("UNCHECKED_CAST")
-                    val stems = outputs.get(outputName).get().value as Array<Array<Array<FloatArray>>>
-                    val guitarL = stems[0][GUITAR_STEM_INDEX][0]
-                    val guitarR = stems[0][GUITAR_STEM_INDEX][1]
+                    val rawVal = outputs.get(outputName).get().value
+                    val (guitarL, guitarR) = extractGuitarChannels(rawVal)
+                    val safeLen = min(copyLen, min(guitarL.size, guitarR.size))
 
-                    for (i in 0 until copyLen) {
+                    for (i in 0 until safeLen) {
                         val w = if (totalChunks == 1) 1f else fadeWindow[i]
                         outMono[start + i] += ((guitarL[i] + guitarR[i]) * 0.5f) * w
                         weightSum[start + i] += w
@@ -124,6 +170,32 @@ class HtdemucsGuitarSeparator(
             if (w > 1e-6f) outMono[i] /= w
         }
         return outMono
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun extractGuitarChannels(rawValue: Any?): Pair<FloatArray, FloatArray> {
+        val batch = rawValue as? Array<*>
+            ?: error("Unexpected HTDemucs output type: ${rawValue?.javaClass?.name}")
+        val firstBatch = batch.firstOrNull() as? Array<*>
+            ?: error("Unexpected HTDemucs batch output")
+        // Support [1, 6, 2, samples] or [1, 2, samples] (single guitar-stem export)
+        return when (val stemOrChannel = firstBatch.firstOrNull()) {
+            is Array<*> -> {
+                val stems = firstBatch as Array<Array<FloatArray>>
+                val stemIdx = if (GUITAR_STEM_INDEX < stems.size) GUITAR_STEM_INDEX else 0
+                val stereo = stems[stemIdx]
+                val l = stereo[0]
+                val r = if (stereo.size > 1) stereo[1] else l
+                l to r
+            }
+            is FloatArray -> {
+                val stereo = firstBatch as Array<FloatArray>
+                val l = stereo[0]
+                val r = if (stereo.size > 1) stereo[1] else l
+                l to r
+            }
+            else -> error("Unsupported HTDemucs tensor layout")
+        }
     }
 
     @Synchronized

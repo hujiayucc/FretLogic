@@ -14,6 +14,9 @@ Java_com_hujiayucc_fretlogic_core_transcribe_decode_SpeexResampler_nativeCreate(
     jint outRate,
     jint quality
 ) {
+    if (inRate <= 0 || outRate <= 0) {
+        return 0L;
+    }
     int err = RESAMPLER_ERR_SUCCESS;
     SpeexResamplerState* state = speex_resampler_init(
         1, // Mono
@@ -39,7 +42,11 @@ Java_com_hujiayucc_fretlogic_core_transcribe_decode_SpeexResampler_nativeProcess
     jint outRate
 ) {
     auto* state = reinterpret_cast<SpeexResamplerState*>(handle);
-    if (state == nullptr || input == nullptr || inputLen <= 0) {
+    if (state == nullptr || input == nullptr || inputLen <= 0 || inRate <= 0 || outRate <= 0) {
+        return env->NewFloatArray(0);
+    }
+    jsize arrayLen = env->GetArrayLength(input);
+    if (inputLen > arrayLen) {
         return env->NewFloatArray(0);
     }
 

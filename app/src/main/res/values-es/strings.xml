@@ -173,8 +173,8 @@
         <item quantity="many">TAB · %1$d compases · %2$d BPM</item>
         <item quantity="other">TAB · %1$d compases · %2$d BPM</item>
     </plurals>
-    <string name="score_time_signature">Compás</string>
-    <string name="score_time_signature_failed">Este compás no puede alojar las notas existentes con la resolución actual.</string>
+    <string name="score_time_signature">Indicación de compás</string>
+    <string name="score_time_signature_failed">Esta indicación de compás no puede alojar las notas existentes con la resolución actual.</string>
     <string name="score_chord_editor_measure_title">Acordes del compás %1$d</string>
     <string name="score_chord_beat_label">Pulso %1$s</string>
     <string name="score_chord_beat_occupied">Pulso %1$s (tiene %2$s)</string>
@@ -224,7 +224,7 @@
         <item quantity="other">Eliminar %1$d compases</item>
     </plurals>
     <plurals name="score_multi_delete_confirm">
-        <item quantity="one">Se eliminará el %1$d compás seleccionado junto con sus notas y acordes.</item>
+        <item quantity="one">Se eliminará %1$d compás seleccionado junto con sus notas y acordes.</item>
         <item quantity="many">Se eliminarán los %1$d compases seleccionados junto con sus notas y acordes.</item>
         <item quantity="other">Se eliminarán los %1$d compases seleccionados junto con sus notas y acordes.</item>
     </plurals>
@@ -251,7 +251,7 @@
         <item quantity="many">Se cortaron %1$d compases.</item>
         <item quantity="other">Se cortaron %1$d compases.</item>
     </plurals>
-    <string name="score_paste_failed">Los compases copiados no caben en el compás actual.</string>
+    <string name="score_paste_failed">Los compases copiados no encajan en la indicación de compás actual.</string>
     <string name="score_delete_measure">Eliminar compás %1$d</string>
     <string name="score_delete_measure_confirm">Se eliminarán todas las notas y marcas de acorde del compás %1$d.</string>
     <string name="score_delete_confirm">Eliminar</string>
@@ -261,7 +261,7 @@
     <string name="score_apply_fret">Confirmar traste</string>
     <string name="score_fret_limit_hint">Trastes disponibles para esta afinación y capo: 0–%1$d o X.</string>
     <string name="score_audition_note">Escuchar nota</string>
-    <string name="score_help_gestures">Toca una cuerda para escribir un traste, mantén pulsada una celda para duración o técnicas, toca sobre el pentagrama para acordes o toca un número de compás para seleccionar.</string>
+    <string name="score_help_gestures">Toca una cuerda para escribir un traste, mantén pulsada una celda para duración o técnicas, toca sobre la tablatura para acordes o toca un número de compás para seleccionar.</string>
     <string name="score_play_from_measure">Reproducir desde compás %1$d</string>
     <string name="score_chord_add">Añadir acorde</string>
     <string name="score_chord_edit_bar">Acorde del compás %1$d</string>
@@ -437,7 +437,7 @@
     <string name="intro_terms_files">4. Archivos y servicios externos</string>
     <string name="intro_terms_files_body">Reemplazar la biblioteca al importar sobrescribirá la actual; puedes exportar antes una copia de seguridad. Los archivos o textos enviados a otras apps o proveedores quedan sujetos a sus propias políticas.</string>
     <string name="intro_privacy_local">1. Alcance y procesamiento local</string>
-    <string name="intro_privacy_local_body">FretLogic (paquete Android com.hujiayucc.fretlogic) ofrece herramientas de guitarra y armonía sin conexión. No tiene cuentas, anuncios, analíticas, sincronización en la nube ni acceso al micrófono. Las preferencias y datos musicales se procesan localmente.</string>
+    <string name="intro_privacy_local_body">FretLogic (paquete Android com.hujiayucc.fretlogic) ofrece herramientas de guitarra, armonía y transcripción de audio a TAB sin conexión. No tiene cuentas, anuncios, analíticas ni sincronización en la nube. El permiso de micrófono solo se solicita al grabar audio y todo el procesamiento ocurre en el dispositivo.</string>
     <string name="intro_privacy_export">3. Archivos, compartición y portapapeles</string>
     <string name="intro_privacy_export_body">La app solo lee o escribe archivos que tú eliges en el selector de Android. Lee el portapapeles al pulsar Pegar y escribe en él al pulsar Copiar. Si guardas o compartes en otro servicio, este gestiona la copia bajo su política.</string>
     <string name="intro_privacy_control">4. Retención, copias y eliminación</string>
@@ -454,7 +454,7 @@
     <string name="navigation_appearance_outline">Contorno</string>
     <string name="navigation_appearance_gaussian_blur">Desenfoque gaussiano</string>
     <string name="terms_metadata">Condiciones de uso de FretLogic\nVersión 1.0\nActualizado: 1 de diciembre de 2026\nVigente: 1 de diciembre de 2026\nOperador: 胡佳宇\nCorreo: hujiayucc@qq.com</string>
-    <string name="privacy_metadata">Política de privacidad de FretLogic\nVersión 1.6\nActualizado: 3 de diciembre de 2026\nVigente: 3 de diciembre de 2026\nResponsable: 胡佳宇\nCorreo: hujiayucc@qq.com</string>
+    <string name="privacy_metadata">Política de privacidad de FretLogic\nVersión 1.7\nActualizado: 8 de diciembre de 2026\nVigente: 8 de diciembre de 2026\nResponsable: 胡佳宇\nCorreo: hujiayucc@qq.com</string>
     <string name="terms_opening">Lee estas Condiciones y la Política de privacidad antes de usar FretLogic. Al marcar la casilla en la guía inicial y continuar, aceptas ambas. Si no estás de acuerdo, deja de usar la aplicación.</string>
     <string name="terms_requirements">2. Requisitos de uso</string>
     <string name="terms_requirements_body">Cumple la legislación aplicable y respeta los derechos de terceros. Importa o comparte solo contenido que estés autorizado a usar y verifica archivo, ruta y destinatario antes de confirmar.</string>
@@ -575,11 +575,67 @@
     <string name="update_recommended_apk">APK recomendado: %1$s (%2$s)</string>
     <string name="update_published_at">Publicado: %1$s</string>
     <string name="update_release_notes">Notas de la versión</string>
-    <string name="update_download_oss">Descargar APK (Mirror)</string>
+    <string name="update_download_oss">Descargar APK (Espejo)</string>
     <string name="update_download_direct">Descargar APK</string>
     <string name="update_open_website">Abrir sitio oficial</string>
     <string name="update_open_github">Abrir en GitHub</string>
     <string name="update_failed">No se pudieron buscar actualizaciones. Prueba cambiando de nodo o revisa tu conexión.</string>
     <string name="update_failed_detail">Detalle: %1$s</string>
     <string name="update_privacy_hint">Solo se conecta al nodo seleccionado cuando pulsas para comprobar actualizaciones.</string>
+    <string name="transcribe_dialog_title">Audio a TAB sin conexión</string>
+    <string name="transcribe_pick_audio">Seleccionar archivo de audio</string>
+    <string name="transcribe_bpm_hint">BPM (vacío para automático)</string>
+    <string name="transcribe_start">Transcribir</string>
+    <string name="transcribe_cancel">Detener</string>
+    <string name="transcribe_running_percent">Transcribiendo… %1$d%%</string>
+    <string name="transcribe_error_generic">No se pudo transcribir el audio</string>
+    <string name="transcribe_notification_channel">Transcripción de audio</string>
+    <string name="transcribe_notification_title">Generando borrador TAB…</string>
+    <string name="transcribe_entry_button">Audio a TAB</string>
+    <string name="transcribe_source_file">Archivo local</string>
+    <string name="transcribe_source_mic">Micrófono</string>
+    <string name="transcribe_mic_record">Grabar</string>
+    <string name="transcribe_mic_stop">Detener grabación</string>
+    <string name="transcribe_mic_ready">Grabado %1$s (%2$.1fs)</string>
+    <string name="transcribe_mic_permission_denied">Se requiere permiso de micrófono para grabar audio.</string>
+    <string name="transcribe_clip_range">Recortar tramo (opcional, s)</string>
+    <string name="transcribe_clip_start_hint">Inicio (s)</string>
+    <string name="transcribe_clip_end_hint">Fin (s)</string>
+    <string name="transcribe_stem_separation">Aislar guitarra (htdemucs_6s)</string>
+    <string name="transcribe_stem_installed">Modelo listo (%1$.1f MB)</string>
+    <string name="transcribe_stem_missing">Modelo de separación no instalado</string>
+    <string name="transcribe_stem_import">Importar .onnx</string>
+    <string name="transcribe_stem_download">Descargar modelo</string>
+    <string name="transcribe_stem_presets">Preajuste oficial (htdemucs_6s · 191 MB)</string>
+    <string name="transcribe_stem_preset_github">GitHub Release</string>
+    <string name="transcribe_stem_preset_oss">Espejo OSS</string>
+    <string name="transcribe_stem_download_url_hint">URL del modelo (.onnx)</string>
+    <string name="transcribe_stem_sha256_hint">SHA-256 esperado (opcional)</string>
+    <string name="transcribe_stem_clear">Eliminar modelo</string>
+    <string name="transcribe_stem_low_memory_warn">Memoria disponible baja. Recorta un fragmento de 30–60s antes de separar pistas.</string>
+    <string name="transcribe_stem_downloading">Descargando y verificando… %1$d%%</string>
+    <string name="transcribe_detect_chords">Detectar acordes por compás</string>
+    <string name="transcribe_draft_badge">Borrador de audio IA · Recálculo en vivo</string>
+    <string name="transcribe_sync_play">Reproducir doble pista</string>
+    <string name="transcribe_sync_pause">Pausar</string>
+    <string name="transcribe_sync_mix">Mezcla: Original ↔ TAB</string>
+    <string name="transcribe_sync_speed">Velocidad %1$.2fx</string>
+    <string name="transcribe_sync_loop_a">Marcar A</string>
+    <string name="transcribe_sync_loop_b">Marcar B</string>
+    <string name="transcribe_sync_loop_clear">Limpiar A-B</string>
+    <string name="transcribe_sync_loop_range">A-B: %1$.1fs–%2$.1fs</string>
+    <string name="transcribe_grid_offset">Desfase inicial %1$+d ms</string>
+    <string name="transcribe_recompute_bpm">Tempo %1$d BPM</string>
+    <string name="transcribe_half_bpm">0.5×</string>
+    <string name="transcribe_double_bpm">2×</string>
+    <string name="transcribe_sensitivity">Sensibilidad de ataque</string>
+    <string name="transcribe_same_pitch_switch">Cambiar cuerda (misma nota)</string>
+    <string name="transcribe_same_pitch_none">No hay otra cuerda disponible para esta nota.</string>
+    <string name="components_transcribe">Componentes de transcripción de audio sin conexión</string>
+    <string name="components_transcribe_body">Ejecuta localmente Spotify Basic Pitch (Apache-2.0), ONNX Runtime Mobile 1.22.0 (MIT), SpeexDSP (BSD-3-Clause) y AndroidX WorkManager / Media3 ExoPlayer (Apache-2.0). La separación opcional con HTDemucs (MIT) solo funciona localmente si instalas el modelo.</string>
+    <string name="transcribe_tap_tempo">Marcar tempo</string>
+    <string name="transcribe_waveform_drag_hint">Arrastra la cuadrícula de onda para alinear el pulso 1</string>
+    <string name="components_transcribe_licenses">Ver licencias de código abierto</string>
+    <string name="components_transcribe_licenses_title">Licencias de transcripción</string>
+    <string name="transcribe_error_audio_too_long">El audio supera el límite de %1$d minutos. Define un rango de inicio y fin para transcribir un fragmento.</string>
 </resources>

@@ -16,14 +16,16 @@ import kotlin.math.min
 data class BasicPitchTensorNames(
     val inputName: String? = null,
     val noteOutputName: String = "StatefulPartitionedCall:1",
-    val onsetOutputName: String = "StatefulPartitionedCall:2"
+    val onsetOutputName: String = "StatefulPartitionedCall:2",
+    val contourOutputName: String = "StatefulPartitionedCall:0"
 )
 
 class BasicPitchOnnxTranscriber(
-    private val context: Context,
+    private val context: Context? = null,
     private val assetModelPath: String = "models/basic_pitch_nmp.onnx",
+    private val modelFile: java.io.File? = null,
     private val tensorNames: BasicPitchTensorNames = BasicPitchTensorNames(),
-    private val energyToleranceFrames: Int = 2
+    private val energyToleranceFrames: Int = 11
 ) : NoteTranscriber, Closeable {
 
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
@@ -32,13 +34,21 @@ class BasicPitchOnnxTranscriber(
     @Synchronized
     private fun getOrCreateSession(): OrtSession {
         session?.let { return it }
-        val modelBytes = context.assets.open(assetModelPath).use { it.readBytes() }
         val options = OrtSession.SessionOptions().apply {
             val threads = min(4, max(1, Runtime.getRuntime().availableProcessors() / 2))
             setIntraOpNumThreads(threads)
             setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         }
-        return env.createSession(modelBytes, options).also { session = it }
+        val created = if (modelFile != null && modelFile.isFile) {
+            env.createSession(modelFile.absolutePath, options)
+        } else {
+            val ctx = requireNotNull(context) {
+                "Either context or modelFile must be provided to BasicPitchOnnxTranscriber"
+            }
+            val modelBytes = ctx.assets.open(assetModelPath).use { it.readBytes() }
+            env.createSession(modelBytes, options)
+        }
+        return created.also { session = it }
     }
 
     override suspend fun transcribe(
@@ -53,6 +63,7 @@ class BasicPitchOnnxTranscriber(
         val ortSession = getOrCreateSession()
         val inputName = tensorNames.inputName ?: ortSession.inputNames.first()
         val (noteOutName, onsetOutName) = resolveOutputNames(ortSession)
+        val contourOutName = resolveContourOutputName(ortSession)
 
         val padded = BasicPitchPostProcessor.buildPaddedAudio(pcm22050)
         val totalWindows = BasicPitchPostProcessor.windowCountForPadded(padded.size)
@@ -61,6 +72,7 @@ class BasicPitchOnnxTranscriber(
 
         val noteWindows = ArrayList<Array<FloatArray>>(totalWindows)
         val onsetWindows = ArrayList<Array<FloatArray>>(totalWindows)
+        val contourWindows = if (contourOutName != null) ArrayList<Array<FloatArray>>(totalWindows) else null
 
         for (w in 0 until totalWindows) {
             currentCoroutineContext().ensureActive()
@@ -75,6 +87,15 @@ class BasicPitchOnnxTranscriber(
                     val onsetRaw = outputs.get(onsetOutName).get().value as Array<Array<FloatArray>>
                     noteWindows += noteRaw[0]
                     onsetWindows += onsetRaw[0]
+                    if (contourOutName != null && contourWindows != null) {
+                        outputs.get(contourOutName).orElse(null)?.value?.let { rawContour ->
+                            @Suppress("UNCHECKED_CAST")
+                            val contourArr = rawContour as? Array<Array<FloatArray>>
+                            if (contourArr != null && contourArr.isNotEmpty()) {
+                                contourWindows += contourArr[0]
+                            }
+                        }
+                    }
                 }
             }
             onProgress((w + 1).toFloat() / totalWindows.toFloat())
@@ -82,8 +103,7 @@ class BasicPitchOnnxTranscriber(
 
         val fullNotes = BasicPitchPostProcessor.unwrapOutput(noteWindows, pcm22050.size)
         val fullOnsets = BasicPitchPostProcessor.unwrapOutput(onsetWindows, pcm22050.size)
-
-        return BasicPitchPostProcessor.decodeNotes(
+        val decoded = BasicPitchPostProcessor.decodeNotes(
             frames = fullNotes,
             onsets = fullOnsets,
             onsetThreshold = onsetThreshold,
@@ -92,6 +112,16 @@ class BasicPitchOnnxTranscriber(
             energyToleranceFrames = energyToleranceFrames,
             melodiaTrick = true
         )
+        return if (!contourWindows.isNullOrEmpty()) {
+            val fullContours = BasicPitchPostProcessor.unwrapOutput(
+                windows = contourWindows,
+                originalSampleCount = pcm22050.size,
+                nBins = BasicPitchConstants.N_FREQ_BINS_CONTOURS
+            )
+            BasicPitchPostProcessor.attachPitchBends(decoded, fullContours)
+        } else {
+            decoded
+        }
     }
 
     private fun resolveOutputNames(ortSession: OrtSession): Pair<String, String> {
@@ -105,6 +135,12 @@ class BasicPitchOnnxTranscriber(
             "Cannot resolve Basic Pitch note/onset outputs from: $names"
         }
         return noteByKeyword to onsetByKeyword
+    }
+
+    private fun resolveContourOutputName(ortSession: OrtSession): String? {
+        val names = ortSession.outputNames
+        if (tensorNames.contourOutputName in names) return tensorNames.contourOutputName
+        return names.firstOrNull { it.contains("contour", ignoreCase = true) }
     }
 
     @Synchronized

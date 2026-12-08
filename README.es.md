@@ -78,7 +78,9 @@
 - **Optimización de conducción de voces**: Optimiza el desplazamiento entre trastes y la suavidad armónica con perfiles ergonómicos o estrictos e informes paso a paso.
 - **Reproducción de práctica**: BPM ajustable, patrones rítmicos, bucle, metrónomo, cuenta previa y biblioteca de técnicas de interpretación.
 
-### 5. Partituras interactivas y editor TAB
+### 5. Partituras interactivas, Audio-to-TAB sin conexión y editor TAB
+- **Transcripción Audio-to-TAB sin conexión**: Genera borradores TAB editables 100 % en el dispositivo desde archivos de audio locales (`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`, con recorte de rango y límite de seguridad de 10 minutos) o grabación en vivo por micrófono mediante Basic Pitch (ONNX) + remuestreo antialiasing SpeexDSP, además de separación opcional bajo demanda de guitarra en 6 pistas con HTDemucs (importación local `.onnx`, preajuste oficial de un toque o descarga desde una URL HTTPS personalizada con verificación SHA-256).
+- **Revisión sincronizada en doble pista y recálculo en vivo**: Reproduce el audio original junto con la tablatura sintetizada vía Media3 ExoPlayer con cambio de velocidad sin alterar el tono (`0.50x` / `0.75x` / `1.00x`), bucle A-B y balance de mezcla audio/TAB; ajusta BPM (automático / `0.5x` / `2x` / Tap Tempo), desplazamiento del pulso 1 (arrastre en forma de onda + ±10 ms), rejilla (`1/16`, `1/8`, `1/8T`), compás, afinación/capo, sensibilidad de ataque, detección de acordes por compás y cambio de cuerda a la misma altura con un toque sin volver a ejecutar la inferencia de IA.
 - **Modos de tablatura de 6 líneas y hoja de acordes**: Crea o importa partituras desde imágenes (OCR local ML Kit), texto/ChordPro, JSON o mediante transcripción/reparación opcional con IA configurada por el usuario (OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, presets integrados y proxies compatibles).
 - **Referencias de acorde adaptadas al capo (`X`)**: Coloca una o varias marcas de acorde por compás e introduce notas `X` que suenan según la digitación relativa al capo.
 - **Edición ágil y multiselección**: Toca las cuerdas para introducir trastes/`X`, edita técnicas con flechas sincronizadas de rasgueo/arpegio, selecciona varios compases para copiar/cortar/pegar/vaciar/eliminar y deshaz cambios.
@@ -99,8 +101,9 @@ FretLogic/
 ├── core/
 │   ├── theory/     # Motor de teoría musical en Kotlin puro (acordes, digitaciones, armonía, conducción de voces, códec TAB)
 │   ├── audio/      # Motor de síntesis física/digital de guitarra, renderizador PCM y exportador WAV
-│   └── score/      # Cliente IA multiprotocolo opcional (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) y almacén cifrado
-├── scripts/        # Scripts de verificación (paridad i18n, pruebas de audio, verificación en dispositivo)
+│   ├── score/      # Cliente IA multiprotocolo opcional (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) y almacén cifrado
+│   └── transcribe/ # Pipeline Audio-to-TAB sin conexión (decodificación MediaCodec/Mic, remuestreador JNI SpeexDSP, Basic Pitch ONNX, HTDemucs opcional, cuantización rítmica y mapeo TAB Viterbi)
+├── scripts/        # Scripts de verificación y modelos (paridad i18n, pruebas de audio, exportación ONNX Basic Pitch / HTDemucs y alineación Golden)
 └── websize/        # Sitio web estático (en / zh-CN / zh-TW / ja / es / ko, modo claro/oscuro, demo Web Audio, capturas)
 ```
 
@@ -113,6 +116,8 @@ FretLogic/
 - **UI**: Jetpack Compose (BOM `2024.10.01`), Material 3
 - **Persistencia**: AndroidX Preferences DataStore `1.1.1`, `kotlinx-serialization-json` `1.7.3`
 - **OCR en dispositivo**: Google ML Kit Latin Text Recognition `16.0.1`
+- **Audio-to-TAB en dispositivo**: ONNX Runtime Mobile `1.22.0` (alineado a páginas de 16 KB), Spotify Basic Pitch (`Apache-2.0`), SpeexDSP (`BSD-3-Clause`), AndroidX WorkManager `2.10.0`, Media3 ExoPlayer `1.5.1` (separación opcional bajo demanda HTDemucs `MIT`)
+- **Compilación nativa**: Android NDK `27.0.12077973`, CMake `3.22.1` (para el remuestreador JNI de `:core:transcribe`)
 - **Sistema de compilación**: Gradle `8.13` / Android Gradle Plugin `8.13.2`
 
 ---
@@ -139,11 +144,21 @@ Para compilaciones Release firmadas, configura `KEYSTORE_BASE64`, `KEYSTORE_PASS
 ./gradlew assembleRelease
 ```
 
+### Modelo opcional de separación de guitarra (`htdemucs_6s`)
+
+Para aislar la guitarra antes de la transcripción Audio-to-TAB, puedes elegir el preajuste oficial INT8 ONNX directamente en la app (`GitHub Release` / `Espejo OSS`), importar un `.onnx` local o pegar cualquier URL HTTPS compatible:
+
+- **Modelo precompilado**: `htdemucs_6s_qint8.onnx` (`190.8 MB`, licencia MIT, exportado de Meta `facebookresearch/demucs` `htdemucs_6s` con STFT/iSTFT real para Android ONNX Runtime Mobile)
+- **GitHub Release**: `https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
+- **Espejo Aliyun OSS**: `https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
+- **SHA-256**: `7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
+- **Exportación propia / contrato `.onnx`**: Ejecuta `python3 scripts/export_htdemucs_onnx.py`. Los modelos personalizados deben aceptar una única entrada `float32` `[1, 2, 343980]` (44.1 kHz estéreo, sin operadores `complex64`) y devolver `[1, 2, 343980]` (solo guitarra) o `[1, 6, 2, 343980]` (6 pistas, guitarra en el índice `4`).
+
 ---
 
 ## Privacidad y diseño sin conexión
 
-FretLogic está diseñado para funcionar completamente sin conexión, **sin cuentas, sin anuncios, sin analíticas y sin sincronización en la nube**. Todas las preferencias, favoritos y datos musicales permanecen en tu dispositivo. La transcripción o reparación con IA y las comprobaciones manuales de actualización de la app (`Sitio oficial` o `GitHub`) solo realizan peticiones de red cuando tú las activas expresamente.
+FretLogic está diseñado para funcionar completamente sin conexión, **sin cuentas, sin anuncios, sin analíticas y sin sincronización en la nube**. Todas las preferencias, favoritos, transcripciones de audio, grabaciones de micrófono y datos musicales permanecen en tu dispositivo. Solo se realizan peticiones de red cuando activas expresamente la transcripción/reparación opcional con IA en la nube, las comprobaciones manuales de actualización (`Sitio oficial` o `GitHub`) o la descarga opcional del modelo de separación de pistas (preajuste oficial o URL HTTPS proporcionada por ti).
 
 ---
 
@@ -158,6 +173,8 @@ Se agradecen todo tipo de aportaciones: reportes de errores, sugerencias de mejo
 Copyright (C) 2026 HUJIAYUCC
 
 Publicado bajo la licencia [GNU General Public License v3.0 (GPL-3.0)](LICENSE).
+
+Los componentes integrados de transcripción sin conexión (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager y Media3 `Apache-2.0`) son compatibles con GPL-3.0; los textos completos de las licencias están empaquetados en el APK y pueden consultarse dentro de la app en **Lista de SDK y componentes de terceros** → **Ver licencias de código abierto**.
 
 - Sitio oficial: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) ([websize/](websize/))
 - Espejo de sitio web: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

@@ -84,30 +84,49 @@ def load(file, required_quantities):
     return strings, plurals
 
 
-def main():
-    res = Path(__file__).resolve().parents[1] / "app/src/main/res"
+def check_module(res: Path, label: str):
     base_strings, base_plurals = load(res / "values/strings.xml", LOCALE_QUANTITIES["values"])
     errors = []
     for locale in ("values-b+zh+Hans", "values-b+zh+Hant", "values-ja", "values-es", "values-ko"):
-        tr_strings, tr_plurals = load(res / locale / "strings.xml", LOCALE_QUANTITIES[locale])
-        errors.extend(f"{locale}: missing string {key}" for key in sorted(base_strings.keys() - tr_strings.keys()))
-        errors.extend(f"{locale}: extra string {key}" for key in sorted(tr_strings.keys() - base_strings.keys()))
+        locale_file = res / locale / "strings.xml"
+        if not locale_file.exists():
+            errors.append(f"{label}/{locale}: missing strings.xml")
+            continue
+        tr_strings, tr_plurals = load(locale_file, LOCALE_QUANTITIES[locale])
+        errors.extend(f"{label}/{locale}: missing string {key}" for key in sorted(base_strings.keys() - tr_strings.keys()))
+        errors.extend(f"{label}/{locale}: extra string {key}" for key in sorted(tr_strings.keys() - base_strings.keys()))
         for key in sorted(base_strings.keys() & tr_strings.keys()):
             if base_strings[key] != tr_strings[key]:
-                errors.append(f"{locale}: mismatched string placeholder signature for {key}")
+                errors.append(f"{label}/{locale}: mismatched string placeholder signature for {key}")
 
-        errors.extend(f"{locale}: missing plurals {key}" for key in sorted(base_plurals.keys() - tr_plurals.keys()))
-        errors.extend(f"{locale}: extra plurals {key}" for key in sorted(tr_plurals.keys() - base_plurals.keys()))
+        errors.extend(f"{label}/{locale}: missing plurals {key}" for key in sorted(base_plurals.keys() - tr_plurals.keys()))
+        errors.extend(f"{label}/{locale}: extra plurals {key}" for key in sorted(tr_plurals.keys() - base_plurals.keys()))
         for key in sorted(base_plurals.keys() & tr_plurals.keys()):
             if base_plurals[key] != tr_plurals[key]:
-                errors.append(f"{locale}: mismatched plurals placeholder signature for {key}")
+                errors.append(f"{label}/{locale}: mismatched plurals placeholder signature for {key}")
+    return len(base_strings), len(base_plurals), errors
 
-    if errors:
-        print("\n".join(errors), file=sys.stderr)
+
+def main():
+    repo = Path(__file__).resolve().parents[1]
+    modules = (
+        ("app/src/main/res", "app"),
+        ("core/score/src/main/res", "core:score"),
+    )
+    all_errors = []
+    summaries = []
+    for rel_path, label in modules:
+        n_strings, n_plurals, errors = check_module(repo / rel_path, label)
+        all_errors.extend(errors)
+        summaries.append(f"{label} ({n_strings} strings, {n_plurals} plurals)")
+
+    if all_errors:
+        print("\n".join(all_errors), file=sys.stderr)
         return 1
     print(
-        f"All {len(base_strings)} string keys and {len(base_plurals)} plurals keys "
-        f"match across en, zh-Hans, zh-Hant, ja, es and ko."
+        f"All keys match across en, zh-Hans, zh-Hant, ja, es and ko: "
+        + ", ".join(summaries)
+        + "."
     )
     return 0
 

@@ -1,3 +1,3 @@
 package com.hujiayucc.fretlogic.data
 
-internal const val currentPrivacyNoticeVersion = 7
+internal const val currentPrivacyNoticeVersion = 8

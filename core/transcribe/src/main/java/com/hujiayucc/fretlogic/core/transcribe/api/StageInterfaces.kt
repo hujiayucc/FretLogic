@@ -6,14 +6,28 @@ interface AudioDecoder {
     suspend fun decodeToMono22050(
         uri: String,
         maxDurationSec: Double = 600.0,
+        clipStartSec: Double? = null,
+        clipEndSec: Double? = null,
         onProgress: (Float) -> Unit = {}
     ): FloatArray
+
+    suspend fun decodeToStereo44100(
+        uri: String,
+        maxDurationSec: Double = 600.0,
+        clipStartSec: Double? = null,
+        clipEndSec: Double? = null,
+        onProgress: (Float) -> Unit = {}
+    ): StereoPcm {
+        val mono22050 = decodeToMono22050(uri, maxDurationSec, clipStartSec, clipEndSec, onProgress)
+        val upsampled = FloatArray(mono22050.size * 2) { i -> mono22050[i / 2] }
+        return StereoPcm(upsampled, upsampled.copyOf(), 44100)
+    }
 }
 
 interface StemSeparator {
     fun isModelAvailable(): Boolean
-    suspend fun extractGuitarStem(
-        pcm22050: FloatArray,
+    suspend fun extractGuitarStem22050(
+        stereo44100: StereoPcm,
         onProgress: (Float) -> Unit = {}
     ): FloatArray
 }

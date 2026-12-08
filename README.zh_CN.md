@@ -78,7 +78,9 @@
 - **声部进行优化**：提供吉他手感优先与严格和声两种优化策略，展示把位移动距离与平行五八度检查报告。
 - **跟随练习**：支持调速（BPM）、多种扫弦/分解节奏型、循环、节拍器、预备拍及演奏技法试听库。
 
-### 5. 交互式曲谱与六线谱编辑
+### 5. 交互式曲谱、离线听曲扒谱与六线谱编辑
+- **离线听曲扒谱**：100% 本地从音频文件（`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`，支持选段裁剪与 10 分钟保护上限）或实时麦克风录音生成可编辑六线谱草稿；内置端侧 Basic Pitch（ONNX）+ SpeexDSP 抗混叠重采样，并支持按需开启 HTDemucs 六轨吉他分离（本地 `.onnx` 导入、应用内一键官方预选模型或自定义 HTTPS 地址下载 + SHA-256 校验）。
+- **双轨同步复核与免重跑实时重算**：通过 Media3 ExoPlayer 同步播放原曲与合成六线谱，支持保调变速（`0.50x` / `0.75x` / `1.00x`）、A-B 循环与原声/谱面混音平衡；可无需重新运行 AI 推理直接调整 BPM（自动 / `0.5x` / `2x` / Tap Tempo）、第一拍偏移（波形拖动 + ±10 ms 微调）、网格粒度（`1/16`、`1/8`、`1/8T`）、拍号、调弦/变调夹、起音灵敏度、小节和弦检测与一键同音换弦。
 - **六线谱与纯和弦谱双模式**：支持从空白谱新建，或从谱图（本机 ML Kit OCR 识谱）、文本/ChordPro、JSON 导入，也可按需配置 AI 转写与草稿修补（支持 OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、内置常见厂商预设与各类中转站）。
 - **变调夹指型和弦引用（`X`）**：支持单小节设置多个和弦标记，在六线谱上输入 `X` 即可按当前变调夹指型自动发声。
 - **高效编辑与多选操作**：点按琴弦行内快速输入品位/`X`，支持多弦同拍连贯扫弦/琶音箭头、长按或按钮进入多选小节（复制、剪切、插入/覆盖粘贴、清空、删除）以及多步撤销。
@@ -99,8 +101,9 @@ FretLogic/
 ├── core/
 │   ├── theory/     # 纯 Kotlin 乐理引擎（和弦解析、指法生成、和声分析、声部进行、六线谱编解码）
 │   ├── audio/      # 实时吉他音频合成引擎、PCM 离线渲染与 WAV 导出
-│   └── score/      # 可选多协议 AI 转谱/修补客户端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、中转站）与加密配置存储
-├── scripts/        # 自动化校验脚本（多语言一致性、音频校验、真机验证）
+│   ├── score/      # 可选多协议 AI 转谱/修补客户端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、中转站）与加密配置存储
+│   └── transcribe/ # 离线听曲扒谱管线（MediaCodec/麦克风解码、SpeexDSP JNI 重采样、Basic Pitch ONNX、可选 HTDemucs、节奏量化与 Viterbi 吉他指法映射）
+├── scripts/        # 自动化校验与模型脚本（多语言一致性、音频校验、Basic Pitch / HTDemucs ONNX 导出与 Golden 对齐）
 └── websize/        # 静态官网页面（六语切换、明暗联动、Web Audio 交互指板演示与实机截图）
 ```
 
@@ -113,6 +116,8 @@ FretLogic/
 - **UI 框架**：Jetpack Compose（BOM `2024.10.01`）、Material 3
 - **数据存储**：AndroidX Preferences DataStore `1.1.1`、`kotlinx-serialization-json` `1.7.3`
 - **本机识谱**：Google ML Kit Latin Text Recognition `16.0.1`
+- **端侧听曲扒谱**：ONNX Runtime Mobile `1.22.0`（16 KB 页对齐）、Spotify Basic Pitch（`Apache-2.0`）、SpeexDSP（`BSD-3-Clause`）、AndroidX WorkManager `2.10.0`、Media3 ExoPlayer `1.5.1`（可选按需 HTDemucs `MIT` 分轨模型）
+- **原生构建**：Android NDK `27.0.12077973`、CMake `3.22.1`（用于 `:core:transcribe` JNI 重采样器）
 - **构建工具**：Gradle `8.13` / Android Gradle Plugin `8.13.2`
 
 ---
@@ -139,11 +144,21 @@ FretLogic/
 ./gradlew assembleRelease
 ```
 
+### 可选吉他分轨模型（`htdemucs_6s`）
+
+如需在听曲扒谱前先分离吉他音轨，可在应用内一键选择官方预构建 INT8 ONNX 预设（`GitHub 发布源` / `阿里云 OSS 镜像`），或导入本地 `.onnx` / 填写兼容的自定义 HTTPS 地址：
+
+- **官方预选模型**：`htdemucs_6s_qint8.onnx`（`190.8 MB`，MIT 协议，基于 Meta `facebookresearch/demucs` `htdemucs_6s` 导出，采用纯实数 STFT/iSTFT 适配 Android ONNX Runtime Mobile）
+- **GitHub 发布源**：`https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
+- **阿里云 OSS 镜像**：`https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
+- **SHA-256**：`7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
+- **本地自导出与自定义 `.onnx` 规范**：运行 `python3 scripts/export_htdemucs_onnx.py` 即可生成。自定义模型须满足单 `float32` 输入 `[1, 2, 343980]`（44.1 kHz 立体声，不含 `complex64` 算子）及单输出 `[1, 2, 343980]`（仅吉他轨）或 `[1, 6, 2, 343980]`（六轨，索引 `4` 为吉他）。
+
 ---
 
 ## 隐私与离线说明
 
-弦理默认完全离线运行，**无账号、无广告、无数据统计、无云同步**，所有偏好设置、收藏与自定义资料库均保存在本地设备。仅当你主动触发 AI 转写/修补，或手动通过「官网 / GitHub」检测应用更新时，才会发起网络请求。
+弦理默认完全离线运行，**无账号、无广告、无数据统计、无云同步**，所有偏好设置、收藏、音频扒谱、麦克风录音与自定义资料库均保存在本地设备。仅当你主动触发可选云端 AI 转写/修补、手动通过「官网 / GitHub」检测应用更新，或主动点击下载可选分轨模型（官方预设或自备 HTTPS 地址）时，才会发起网络请求。
 
 ---
 
@@ -158,6 +173,8 @@ FretLogic/
 Copyright (C) 2026 胡佳宇 (HUJIAYUCC)
 
 本项目基于 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 开源。
+
+内置的离线听曲扒谱组件（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、AndroidX WorkManager 与 Media3 `Apache-2.0`）均与 GPL-3.0 兼容；完整开源许可声明已打包至 APK 内，可在应用内「第三方 SDK 与组件清单」→「查看开源协议全文」查看。
 
 - 官方网站：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（源码：[websize/](websize/)）
 - 备用镜像：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

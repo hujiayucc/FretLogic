@@ -1,0 +1,188 @@
+{
+  "sourceWav": "01_single_note_scale.wav",
+  "onsetThreshold": 0.5,
+  "frameThreshold": 0.3,
+  "minNoteDurationMs": 60,
+  "notes": [
+    {
+      "startTimeSec": 4.925198,
+      "endTimeSec": 5.528917,
+      "midiPitch": 64,
+      "confidence": 0.375132
+    },
+    {
+      "startTimeSec": 4.19377,
+      "endTimeSec": 4.379529,
+      "midiPitch": 72,
+      "confidence": 0.415257
+    },
+    {
+      "startTimeSec": 4.18216,
+      "endTimeSec": 5.795946,
+      "midiPitch": 60,
+      "confidence": 0.78784
+    },
+    {
+      "startTimeSec": 3.623597,
+      "endTimeSec": 3.739697,
+      "midiPitch": 57,
+      "confidence": 0.384953
+    },
+    {
+      "startTimeSec": 3.611987,
+      "endTimeSec": 3.728087,
+      "midiPitch": 71,
+      "confidence": 0.367925
+    },
+    {
+      "startTimeSec": 3.611987,
+      "endTimeSec": 3.681647,
+      "midiPitch": 69,
+      "confidence": 0.32581
+    },
+    {
+      "startTimeSec": 3.611987,
+      "endTimeSec": 4.18216,
+      "midiPitch": 59,
+      "confidence": 0.783063
+    },
+    {
+      "startTimeSec": 3.611987,
+      "endTimeSec": 4.04284,
+      "midiPitch": 50,
+      "confidence": 0.317152
+    },
+    {
+      "startTimeSec": 3.286907,
+      "endTimeSec": 3.379787,
+      "midiPitch": 45,
+      "confidence": 0.346946
+    },
+    {
+      "startTimeSec": 3.008268,
+      "endTimeSec": 3.623597,
+      "midiPitch": 57,
+      "confidence": 0.752833
+    },
+    {
+      "startTimeSec": 2.404549,
+      "endTimeSec": 3.124368,
+      "midiPitch": 55,
+      "confidence": 0.645311
+    },
+    {
+      "startTimeSec": 1.811156,
+      "endTimeSec": 2.810898,
+      "midiPitch": 53,
+      "confidence": 0.610026
+    },
+    {
+      "startTimeSec": 1.207438,
+      "endTimeSec": 1.706667,
+      "midiPitch": 64,
+      "confidence": 0.398012
+    },
+    {
+      "startTimeSec": 1.207438,
+      "endTimeSec": 1.811156,
+      "midiPitch": 52,
+      "confidence": 0.742121
+    },
+    {
+      "startTimeSec": 1.195828,
+      "endTimeSec": 1.288707,
+      "midiPitch": 76,
+      "confidence": 0.348096
+    },
+    {
+      "startTimeSec": 0.603719,
+      "endTimeSec": 0.731429,
+      "midiPitch": 78,
+      "confidence": 0.318745
+    },
+    {
+      "startTimeSec": 0.603719,
+      "endTimeSec": 0.905578,
+      "midiPitch": 62,
+      "confidence": 0.38627
+    },
+    {
+      "startTimeSec": 0.603719,
+      "endTimeSec": 0.684989,
+      "midiPitch": 55,
+      "confidence": 0.291955
+    },
+    {
+      "startTimeSec": 0.603719,
+      "endTimeSec": 1.230658,
+      "midiPitch": 50,
+      "confidence": 0.729552
+    },
+    {
+      "startTimeSec": 0.01161,
+      "endTimeSec": 0.08127,
+      "midiPitch": 72,
+      "confidence": 0.31034
+    },
+    {
+      "startTimeSec": 0.01161,
+      "endTimeSec": 0.557279,
+      "midiPitch": 60,
+      "confidence": 0.38757
+    },
+    {
+      "startTimeSec": 0.01161,
+      "endTimeSec": 1.033288,
+      "midiPitch": 48,
+      "confidence": 0.669463
+    },
+    {
+      "startTimeSec": 3.646817,
+      "endTimeSec": 4.06606,
+      "midiPitch": 45,
+      "confidence": 0.488659
+    },
+    {
+      "startTimeSec": 4.286649,
+      "endTimeSec": 5.528917,
+      "midiPitch": 55,
+      "confidence": 0.387216
+    },
+    {
+      "startTimeSec": 4.367919,
+      "endTimeSec": 4.739439,
+      "midiPitch": 45,
+      "confidence": 0.355499
+    },
+    {
+      "startTimeSec": 0.847528,
+      "endTimeSec": 0.963628,
+      "midiPitch": 55,
+      "confidence": 0.340937
+    },
+    {
+      "startTimeSec": 3.286907,
+      "endTimeSec": 3.495887,
+      "midiPitch": 69,
+      "confidence": 0.346675
+    },
+    {
+      "startTimeSec": 3.217248,
+      "endTimeSec": 3.437837,
+      "midiPitch": 50,
+      "confidence": 0.31717
+    },
+    {
+      "startTimeSec": 4.356309,
+      "endTimeSec": 4.530459,
+      "midiPitch": 50,
+      "confidence": 0.323899
+    },
+    {
+      "startTimeSec": 3.913846,
+      "endTimeSec": 4.08928,
+      "midiPitch": 64,
+      "confidence": 0.320597
+    }
+  ]
+}

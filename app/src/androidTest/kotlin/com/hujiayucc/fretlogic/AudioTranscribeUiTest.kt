@@ -1,0 +1,303 @@
+package com.hujiayucc.fretlogic
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
+import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
+import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
+import com.hujiayucc.fretlogic.core.transcribe.api.RawTranscription
+import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
+import com.hujiayucc.fretlogic.core.transcribe.decode.MediaCodecAudioDecoder
+import com.hujiayucc.fretlogic.core.transcribe.decode.MicAudioRecorder
+import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
+import com.hujiayucc.fretlogic.transcribe.AudioTranscribeWorker
+import com.hujiayucc.fretlogic.transcribe.DualTrackSyncController
+import com.hujiayucc.fretlogic.transcribe.TranscribePipelineFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.abs
+
+class AudioTranscribeUiTest {
+
+    companion object {
+        private const val TAG = "FretLogicDeviceTest"
+    }
+
+    private fun deviceFixtureDir(context: android.content.Context): File {
+        val internal = File(context.cacheDir, "device_test")
+        if (internal.isDirectory) return internal
+        return File(context.externalCacheDir ?: context.cacheDir, "device_test")
+    }
+
+    @Test
+    fun scoresPageOpensAudioTranscribeDialogWithTapTempoAndControls() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra(DebugLaunchConfig.EXTRA_TAB, "scores")
+        }
+
+        val scenario = ActivityScenario.launch<MainActivity>(intent)
+        try {
+            val entryText = context.getString(R.string.transcribe_entry_button)
+            val entryBtn = device.wait(Until.findObject(By.text(entryText)), 5_000)
+            assertNotNull("Expected transcribe entry button on ScoresPage", entryBtn)
+            entryBtn.click()
+
+            val dialogTitle = context.getString(R.string.transcribe_dialog_title)
+            assertNotNull(
+                "Expected AudioTranscribeDialog title",
+                device.wait(Until.findObject(By.text(dialogTitle)), 5_000)
+            )
+            val tapTempoBtn = device.wait(
+                Until.findObject(By.text(context.getString(R.string.transcribe_tap_tempo))),
+                3_000
+            )
+            assertNotNull("Expected Tap Tempo button in AudioTranscribeDialog", tapTempoBtn)
+            tapTempoBtn.click()
+
+            val cancelBtn = device.wait(
+                Until.findObject(By.text(context.getString(android.R.string.cancel))),
+                3_000
+            )
+            assertNotNull("Expected Cancel button in AudioTranscribeDialog", cancelBtn)
+            cancelBtn.click()
+        } finally {
+            scenario.close()
+        }
+    }
+
+    @Test
+    fun audioTranscribeWorkerEndToEndWithDataSyncForegroundOnDevice() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val wavFile = File(deviceFixtureDir(context), "test_sample.wav")
+        if (!wavFile.isFile) {
+            Log.i(TAG, "Skipping Worker E2E: missing ${wavFile.absolutePath}")
+            return@runBlocking
+        }
+
+        val workManager = WorkManager.getInstance(context)
+        val cfg = TranscriptionConfig(
+            tuningMidi = listOf(40, 45, 50, 55, 59, 64),
+            capoFret = 0,
+            detectChords = true
+        )
+        val request = OneTimeWorkRequestBuilder<AudioTranscribeWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setInputData(AudioTranscribeWorker.buildInput(Uri.fromFile(wavFile).toString(), "STANDARD", cfg))
+            .build()
+
+        val t0 = System.nanoTime()
+        workManager.enqueueUniqueWork(
+            AudioTranscribeWorker.UNIQUE_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+
+        val finalInfo = withTimeout(60_000L) {
+            workManager.getWorkInfoByIdFlow(request.id).first { info ->
+                info != null && info.state.isFinished
+            }!!
+        }
+        val elapsedMs = (System.nanoTime() - t0) / 1_000_000L
+        Log.i(TAG, "Device Worker E2E: state=${finalInfo.state}, elapsedMs=$elapsedMs")
+        assertEquals(
+            "Worker failed: ${finalInfo.outputData.getString(AudioTranscribeWorker.KEY_ERROR_MESSAGE)}",
+            WorkInfo.State.SUCCEEDED,
+            finalInfo.state
+        )
+
+        val draftPath = finalInfo.outputData.getString(AudioTranscribeWorker.KEY_DRAFT_FILE_PATH)
+        val cacheId = finalInfo.outputData.getString(AudioTranscribeWorker.KEY_CACHE_ID)
+        assertNotNull(draftPath)
+        assertNotNull(cacheId)
+        val draftFile = File(draftPath!!)
+        assertTrue("Draft JSON missing", draftFile.isFile)
+        val decoded = ScoreDocumentCodec.decode(draftFile.readText()).getOrThrow() as ImportedScoreDocument.Tablature
+        assertTrue("Expected non-empty score from Worker", decoded.score.events.isNotEmpty())
+        assertEquals(true, decoded.draftMetadata?.isAiDraft)
+        assertEquals(cacheId, decoded.draftMetadata?.transcribeCacheId)
+
+        val raw = TranscribePipelineFactory.createRawCache(context).load(cacheId!!)
+        assertNotNull("Expected cached RawTranscription", raw)
+        assertTrue("Expected introWaveformPeaks in cached RawTranscription", raw!!.introWaveformPeaks.isNotEmpty())
+        Log.i(TAG, "Device Worker Draft verified: events=${decoded.score.events.size}, waveformBins=${raw.introWaveformPeaks.size}")
+    }
+
+    @Test
+    fun micAudioRecorderCapturesValidWavOnDevice() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            Log.i(TAG, "Skipping MicAudioRecorder test: RECORD_AUDIO not granted")
+            return@runBlocking
+        }
+        val outFile = File(context.cacheDir, "device_mic_test.wav")
+        try {
+            var levels = 0
+            val recJob = launch {
+                try {
+                    MicAudioRecorder().recordToWav(outFile) { levels++ }
+                } catch (_: CancellationException) {
+                    // Expected stop
+                }
+            }
+            delay(1_500L)
+            recJob.cancel()
+            recJob.join()
+
+            Log.i(TAG, "Device MicAudioRecorder: bytes=${outFile.length()}, levelCallbacks=$levels")
+            assertTrue("Recorded WAV too small: ${outFile.length()}", outFile.length() > 40_000L)
+            val decoded = MediaCodecAudioDecoder(context).decodeToMono22050(Uri.fromFile(outFile).toString())
+            assertTrue("Decoded mic WAV too short: ${decoded.size}", decoded.size > 20_000)
+        } finally {
+            outFile.delete()
+        }
+    }
+
+    @Test
+    fun dualTrackSyncDriftUnder30MsOverThreeMinutesOnDevice() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val container = (context.applicationContext as FretLogicApplication).container
+        val soloFile = File(deviceFixtureDir(context), "solo_3min.wav")
+        if (!soloFile.isFile) {
+            Log.i(TAG, "Skipping 3-min dual-track sync drift test: missing ${soloFile.absolutePath}")
+            return@runBlocking
+        }
+
+        // 90 bars @ 120 BPM 4/4 = 180.0s
+        val tuning = TuningCatalog.get(TuningPresetId.STANDARD)
+        val events = (1..90).map { m ->
+            TablatureScoreEvent(m, 0, 4, "PICK", listOf(TablatureNoteEvent(1, m % 12)))
+        }
+        val score = TablatureScore(120, 4, 4, 4f, 4, 16, 90, events)
+        val raw = RawTranscription(
+            cacheId = "device-sync-3min",
+            sourceUri = Uri.fromFile(soloFile).toString(),
+            durationSec = 180.0,
+            estimatedBpm = 120f,
+            suggestedOffsetSec = 0.0,
+            notes = emptyList()
+        )
+        val cfg = TranscriptionConfig(tuningMidi = tuning.openMidiNotes, manualBpm = 120f, gridOffsetSec = 0.0)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+        val controller = withContext(Dispatchers.Main) {
+            DualTrackSyncController(
+                context = context,
+                scope = scope,
+                pipeline = TranscribePipelineFactory.createLightRecomputePipeline(context),
+                onSynthVolumeChanged = { v -> container.audio.setScoreVolume(v * 0.05f) },
+                onSynthSeekAndSync = { tabSec, playing, speed ->
+                    if (!playing) {
+                        container.audio.stop()
+                    } else {
+                        container.audio.startTablatureAtTime(score, tuning, 0, tabSec, speed, loop = false)
+                    }
+                },
+                getSynthTimeSec = { container.audio.currentScoreTimeSec() }
+            ).also { ctrl ->
+                ctrl.setMixBalance(0.5f)
+                ctrl.attachDraft(raw, cfg, score)
+            }
+        }
+
+        try {
+            // 1. Continuous 180-second playback drift measurement at 1.0x
+            withContext(Dispatchers.Main) {
+                controller.togglePlayPause()
+            }
+            // Wait for playback startup & stabilization
+            delay(2_000L)
+
+            val driftsMs = mutableListOf<Double>()
+            val startWall = System.currentTimeMillis()
+            while (System.currentTimeMillis() - startWall < 176_000L) {
+                val sample = withContext(Dispatchers.Main) {
+                    val audioMs = controller.currentAudioPositionMs()
+                    val synthSec = container.audio.currentScoreTimeSec()
+                    if (synthSec != null && audioMs > 1_000L && audioMs < 178_000L) {
+                        abs((audioMs / 1000.0) - synthSec) * 1000.0
+                    } else null
+                }
+                if (sample != null) driftsMs += sample
+                delay(250L)
+            }
+
+            // 2. Also verify 0.75x pitch-preserving speed sync for 10 seconds
+            withContext(Dispatchers.Main) {
+                controller.seekToAudioMs(10_000L)
+                controller.setSpeed(0.75f)
+            }
+            delay(1_500L)
+            val slowDriftsMs = mutableListOf<Double>()
+            repeat(30) {
+                val sample = withContext(Dispatchers.Main) {
+                    val audioMs = controller.currentAudioPositionMs()
+                    val synthSec = container.audio.currentScoreTimeSec()
+                    if (synthSec != null) abs((audioMs / 1000.0) - synthSec) * 1000.0 else null
+                }
+                if (sample != null) slowDriftsMs += sample
+                delay(250L)
+            }
+
+            driftsMs.sort()
+            val maxDrift = driftsMs.maxOrNull() ?: Double.POSITIVE_INFINITY
+            val p95Drift = if (driftsMs.isNotEmpty()) driftsMs[(driftsMs.size * 0.95).toInt().coerceAtMost(driftsMs.lastIndex)] else Double.POSITIVE_INFINITY
+            val meanDrift = if (driftsMs.isNotEmpty()) driftsMs.average() else Double.POSITIVE_INFINITY
+            val slowP95 = if (slowDriftsMs.isNotEmpty()) slowDriftsMs.sorted()[(slowDriftsMs.size * 0.95).toInt().coerceAtMost(slowDriftsMs.lastIndex)] else Double.POSITIVE_INFINITY
+
+            Log.i(
+                TAG,
+                "Device 3-min DualTrack Sync (1.0x): samples=${driftsMs.size}, meanMs=${"%.2f".format(meanDrift)}, " +
+                    "p95Ms=${"%.2f".format(p95Drift)}, maxMs=${"%.2f".format(maxDrift)} | 0.75x p95Ms=${"%.2f".format(slowP95)}"
+            )
+            assertTrue("Expected >= 100 sync drift samples over 3 minutes, got ${driftsMs.size}", driftsMs.size >= 100)
+            assertTrue("3-min dual-track P95 drift exceeded 30ms: ${"%.2f".format(p95Drift)}ms", p95Drift < 30.0)
+            assertTrue("0.75x dual-track P95 drift exceeded 30ms: ${"%.2f".format(slowP95)}ms", slowP95 < 30.0)
+        } finally {
+            withContext(Dispatchers.Main) {
+                controller.release()
+                container.audio.stop()
+                container.audio.setScoreVolume(1f)
+            }
+            scope.cancel()
+        }
+    }
+}

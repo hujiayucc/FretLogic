@@ -35,8 +35,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
@@ -46,6 +48,7 @@ import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
+import com.hujiayucc.fretlogic.core.transcribe.mapping.SamePitchStringSwitcher
 import com.hujiayucc.fretlogic.ui.components.ChordDiagramCanvas
 import com.hujiayucc.fretlogic.ui.components.FretLabel
 import com.hujiayucc.fretlogic.ui.score.tablatureDurationOptions
@@ -95,9 +98,10 @@ internal fun exportScoreJson(
     progression: Progression?,
     tuning: Tuning,
     capo: Int,
-    bpm: Int
+    bpm: Int,
+    draftMetadata: TablatureDraftMetadata? = null
 ): String = when {
-    tab != null -> ScoreDocumentCodec.encodeTablature(tab, tuning.id, tuning.openMidiNotes, capo, bpm)
+    tab != null -> ScoreDocumentCodec.encodeTablature(tab, tuning.id, tuning.openMidiNotes, capo, bpm, draftMetadata)
     progression != null -> ScoreDocumentCodec.encodeProgression(progression, tuning.id, tuning.openMidiNotes, capo, bpm)
     else -> error("There is no score to export")
 }
@@ -471,7 +475,25 @@ internal fun TablatureCellEditorDialog(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val currentEventForSwitch = originalEvent ?: TablatureScoreEvent(
+                    measure = cellPosition.measure,
+                    startTick = selectedTick,
+                    durationTicks = selectedDuration,
+                    art = selectedArt,
+                    notes = listOf(TablatureNoteEvent(selectedString, selectedFret, selectedArt))
+                )
+                val previewNoteForSwitch = (originalNote ?: TablatureNoteEvent(selectedString, selectedFret, selectedArt))
+                    .copy(stringNumber = selectedString, fret = selectedFret)
+                val samePitchAlternative = if (!selectedChordReference && selectedString in 1..tuning.stringCount) {
+                    SamePitchStringSwitcher.nextAlternativePosition(
+                        event = currentEventForSwitch,
+                        targetNote = previewNoteForSwitch,
+                        tuningMidi = tuning.openMidiNotes,
+                        capoFret = capo,
+                        maxFret = maximumFret + capo
+                    )
+                } else null
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(
                         onClick = {
                             onAudition(
@@ -482,8 +504,32 @@ internal fun TablatureCellEditorDialog(
                                 selectedChordReference
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     ) { Text(stringResource(R.string.score_audition_note)) }
+                    OutlinedButton(
+                        enabled = samePitchAlternative != null,
+                        onClick = {
+                            samePitchAlternative?.let { alt ->
+                                selectedString = alt.stringNumber
+                                selectedFret = alt.fret
+                                onAudition(
+                                    cellPosition.measure,
+                                    selectedTick,
+                                    alt.stringNumber,
+                                    alt.fret,
+                                    false
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(R.string.transcribe_same_pitch_switch)) }
+                }
+                if (!selectedChordReference && samePitchAlternative == null) {
+                    Text(
+                        stringResource(R.string.transcribe_same_pitch_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(

@@ -8,6 +8,8 @@ import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.*
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureMeasureClipboard
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.transcribe.api.RawTranscription
+import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
 
 internal enum class WorkbenchPage { EXPLORER, HARMONY, TRANSPOSE, LAB, SCORES }
 
@@ -44,6 +46,10 @@ internal class WorkbenchSession {
     var scoreMeasureClipboard by mutableStateOf<TablatureMeasureClipboard?>(null)
     var scoreTabUndoStack by mutableStateOf<List<TablatureEditSnapshot>>(emptyList())
     var scoreChordUndoStack by mutableStateOf<List<Progression>>(emptyList())
+    var transcribeCacheId by mutableStateOf<String?>(null)
+    var transcribeRaw by mutableStateOf<RawTranscription?>(null)
+    var transcribeConfig by mutableStateOf<TranscriptionConfig?>(null)
+    var isAiAudioDraft by mutableStateOf(false)
 
     fun showChord(selected: ChordSpec) {
         chord = selected

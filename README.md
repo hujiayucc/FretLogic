@@ -78,7 +78,9 @@
 - **Voice-leading optimization**: Optimizes fret movement and harmony smoothness with ergonomic or strict-harmony profiles and step-by-step reports.
 - **Practice playback**: Adjustable BPM, rhythm patterns, loop, metronome, count-in, and an interactive playing-technique demo library.
 
-### 5. Interactive Scores & TAB Editor
+### 5. Interactive Scores, Offline Audio-to-TAB & TAB Editor
+- **Offline Audio-to-TAB transcription**: Generate editable TAB drafts 100% locally from local audio files (`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`, with clip range & 10-minute guard) or live microphone recording using on-device Basic Pitch (ONNX) + SpeexDSP anti-aliased resampling, plus optional on-demand HTDemucs 6-stem guitar separation (local `.onnx` import, one-tap official prebuilt preset, or custom HTTPS download with SHA-256 verification).
+- **Dual-track sync review & live recompute**: Play original audio alongside the synthesized TAB via Media3 ExoPlayer with pitch-preserving speed (`0.50x` / `0.75x` / `1.00x`), A-B loop, and audio/TAB mix balance; adjust BPM (auto / `0.5x` / `2x` / Tap Tempo), beat-1 offset (interactive waveform drag + ±10 ms), grid (`1/16`, `1/8`, `1/8T`), time signature, tuning/capo, onset sensitivity, measure chord detection, and one-tap same-pitch string switching without re-running AI inference.
 - **Six-line TAB & chord-sheet modes**: Create or import scores from images (on-device ML Kit OCR), text/ChordPro, JSON, or optional user-configured AI transcription/repair (supporting OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, built-in provider presets, and custom relay hubs).
 - **Capo-aware chord references (`X`)**: Place one or multiple chord marks per measure and enter `X` notes that play the capo-relative chord shape automatically.
 - **Inline & multi-measure editing**: Tap strings for inline fret/`X` input, edit techniques with synchronized connected strum/arpeggio sweep arrows, multi-select measures to copy/cut/paste/clear/delete, and undo edits.
@@ -99,8 +101,9 @@ FretLogic/
 ├── core/
 │   ├── theory/     # Pure Kotlin music theory engine (chord parser, voicings, harmony, voice leading, TAB codec)
 │   ├── audio/      # Real-time physical/synthesized guitar audio engine, PCM renderer, WAV exporter
-│   └── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) & encrypted config store
-├── scripts/        # Verification scripts (i18n parity, audio checks, device verification)
+│   ├── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) & encrypted config store
+│   └── transcribe/ # Offline Audio-to-TAB pipeline (MediaCodec/Mic decode, SpeexDSP JNI resampler, Basic Pitch ONNX, optional HTDemucs, rhythm & Viterbi TAB mapper)
+├── scripts/        # Verification & model scripts (i18n parity, audio checks, Basic Pitch / HTDemucs ONNX export & Golden alignment)
 └── websize/        # Static showcase website (en / zh-CN / zh-TW / ja / es / ko, light/dark sync, Web Audio demo, screenshots)
 ```
 
@@ -113,6 +116,8 @@ FretLogic/
 - **UI**: Jetpack Compose (BOM `2024.10.01`), Material 3
 - **Persistence**: AndroidX Preferences DataStore `1.1.1`, `kotlinx-serialization-json` `1.7.3`
 - **On-device OCR**: Google ML Kit Latin Text Recognition `16.0.1`
+- **On-device Audio-to-TAB**: ONNX Runtime Mobile `1.22.0` (16 KB page-aligned), Spotify Basic Pitch (`Apache-2.0`), SpeexDSP (`BSD-3-Clause`), AndroidX WorkManager `2.10.0`, Media3 ExoPlayer `1.5.1` (optional on-demand HTDemucs `MIT` stem separation)
+- **Native Build**: Android NDK `27.0.12077973`, CMake `3.22.1` (for `:core:transcribe` JNI resampler)
 - **Build System**: Gradle `8.13` / Android Gradle Plugin `8.13.2`
 
 ---
@@ -139,11 +144,21 @@ For signed release builds, set either `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `K
 ./gradlew assembleRelease
 ```
 
+### Optional Guitar Stem-Separation Model (`htdemucs_6s`)
+
+To isolate guitar tracks before Audio-to-TAB transcription, you can select the official prebuilt INT8 ONNX preset inside the app (`GitHub Release` / `OSS Mirror`), import a local `.onnx` file, or paste any compatible HTTPS URL:
+
+- **Prebuilt model**: `htdemucs_6s_qint8.onnx` (`190.8 MB`, MIT License, exported from Meta `facebookresearch/demucs` `htdemucs_6s` with real-valued STFT/iSTFT for Android ONNX Runtime Mobile)
+- **GitHub Release**: `https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
+- **Aliyun OSS Mirror**: `https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
+- **SHA-256**: `7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
+- **Self-export / custom `.onnx` contract**: Run `python3 scripts/export_htdemucs_onnx.py`. Custom models must accept a single `float32` input `[1, 2, 343980]` (44.1 kHz stereo, zero `complex64` ops) and output `[1, 2, 343980]` (guitar-only) or `[1, 6, 2, 343980]` (6-stem, guitar at index `4`).
+
 ---
 
 ## Privacy & Offline Design
 
-FretLogic is designed to work completely offline with **no accounts, no ads, no analytics, and no cloud sync**. All preferences, favorites, and custom music data stay on your device. Optional AI score transcription/repair or manual app update checks (`Website` or `GitHub`) only send network requests when you explicitly trigger them.
+FretLogic is designed to work completely offline with **no accounts, no ads, no analytics, and no cloud sync**. All preferences, favorites, audio transcriptions, microphone recordings, and custom music data stay on your device. Network requests are only sent when you explicitly trigger optional cloud AI score transcription/repair, manual app update checks (`Website` or `GitHub`), or optional stem-separation model downloads (official preset or user-supplied HTTPS URL).
 
 ---
 
@@ -158,6 +173,8 @@ Contributions are welcome, including bug reports, feature suggestions, translati
 Copyright (C) 2026 HUJIAYUCC
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
+
+Bundled offline transcription components (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager & Media3 `Apache-2.0`) are GPL-3.0 compatible; full license notices are packaged inside the APK and viewable in-app under **Third-Party SDK and Component List** → **View open-source licenses**.
 
 - Website: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) ([websize/](websize/))
 - Website Mirror: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

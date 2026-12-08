@@ -3,6 +3,7 @@ package com.hujiayucc.fretlogic.core.theory
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
@@ -87,5 +88,47 @@ class ScoreDocumentCodecTest {
         assertFalse(ScoreDocumentCodec.looksLikeScoreJson("""{"kind":"tab"}"""))
         val badArtJson = encoded.replace("\"chordProgression\"", "\"tablature\"")
         assertTrue(ScoreDocumentCodec.decode(badArtJson).isFailure)
+    }
+
+    @Test
+    fun tablatureDraftMetadataRoundTripsAndRemainsOptionalForLegacyDocuments() {
+        val base = TablatureScore(
+            bpm = 120,
+            timeSignatureNumerator = 4,
+            beatUnit = 4,
+            beatsPerBar = 4f,
+            ticksPerBeat = 4,
+            measureTicks = 16,
+            measureCount = 1,
+            events = listOf(
+                TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(1, 0)))
+            )
+        ).let { it.withEditedEvents(it.events).getOrThrow() }
+
+        val meta = TablatureDraftMetadata(
+            isAiDraft = true,
+            sourceAudioUri = "content://audio/solo.wav",
+            transcribeCacheId = "cache-123"
+        )
+        val encodedWithMeta = ScoreDocumentCodec.encodeTablature(
+            tab = base,
+            tuningId = "standard",
+            openMidiNotes = listOf(40, 45, 50, 55, 59, 64),
+            capo = 0,
+            bpm = 120,
+            draftMetadata = meta
+        )
+        val decodedWithMeta = ScoreDocumentCodec.decode(encodedWithMeta).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(meta, decodedWithMeta.draftMetadata)
+
+        val encodedLegacy = ScoreDocumentCodec.encodeTablature(
+            tab = base,
+            tuningId = "standard",
+            openMidiNotes = listOf(40, 45, 50, 55, 59, 64),
+            capo = 0,
+            bpm = 120
+        )
+        val decodedLegacy = ScoreDocumentCodec.decode(encodedLegacy).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(null, decodedLegacy.draftMetadata)
     }
 }

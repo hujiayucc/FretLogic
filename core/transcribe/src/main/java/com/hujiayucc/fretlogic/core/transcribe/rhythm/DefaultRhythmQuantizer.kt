@@ -68,7 +68,10 @@ class DefaultRhythmQuantizer : RhythmQuantizer {
         config: TranscriptionConfig
     ): QuantizedSequence {
         val clampedBpm = bpm.roundToInt().coerceIn(40, 240)
-        val ticksPerBeat = config.subdivision.stepsPerQuarter
+        var ticksPerBeat = config.subdivision.stepsPerQuarter
+        while ((config.timeSignatureNum * 4 * ticksPerBeat) % config.timeSignatureDen != 0 && ticksPerBeat * 2 <= 16) {
+            ticksPerBeat *= 2
+        }
         val measureTicks = (config.timeSignatureNum * 4 * ticksPerBeat) / config.timeSignatureDen
         val gridStepSec = 60.0 / (clampedBpm.toDouble() * ticksPerBeat)
 

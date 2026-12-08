@@ -27,7 +27,7 @@ class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
         if (inRange.isEmpty()) return emptyList()
 
         val meanConf = inRange.map { it.confidence }.average().toFloat()
-        val floorConf = min(0.25f, meanConf * 0.45f)
+        val floorConf = max(config.cleanerMinConfidence.coerceIn(0f, 0.9f), min(0.25f, meanConf * 0.45f))
         val filtered = inRange
             .filter { it.confidence >= floorConf }
             .sortedWith(compareBy<RawNoteEvent> { it.startTimeSec }.thenBy { it.midiPitch })

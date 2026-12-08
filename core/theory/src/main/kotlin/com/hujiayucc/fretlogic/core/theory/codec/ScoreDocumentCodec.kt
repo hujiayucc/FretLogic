@@ -19,12 +19,19 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
+data class TablatureDraftMetadata(
+    val isAiDraft: Boolean = false,
+    val sourceAudioUri: String? = null,
+    val transcribeCacheId: String? = null
+)
+
 sealed interface ImportedScoreDocument {
     val bpm: Int
 
     data class Tablature(
         val score: TablatureScore,
-        val preview: TablatureImportPreview
+        val preview: TablatureImportPreview,
+        val draftMetadata: TablatureDraftMetadata? = null
     ) : ImportedScoreDocument {
         override val bpm: Int get() = score.bpm
     }
@@ -58,7 +65,8 @@ object ScoreDocumentCodec {
         tuningId: String,
         openMidiNotes: List<Int>,
         capo: Int,
-        bpm: Int
+        bpm: Int,
+        draftMetadata: TablatureDraftMetadata? = null
     ): String = buildJsonObject {
         put("format", "fretlogic-score")
         put("schemaVersion", 1)
@@ -67,6 +75,11 @@ object ScoreDocumentCodec {
         put("tuningId", tuningId)
         putJsonArray("openMidiNotes") { openMidiNotes.forEach { add(it) } }
         put("kind", "tablature")
+        if (draftMetadata?.isAiDraft == true) {
+            put("isAiDraft", true)
+            draftMetadata.sourceAudioUri?.takeIf(String::isNotBlank)?.let { put("sourceAudioUri", it) }
+            draftMetadata.transcribeCacheId?.takeIf(String::isNotBlank)?.let { put("transcribeCacheId", it) }
+        }
         put("timeSignatureNumerator", tab.timeSignatureNumerator)
         put("beatUnit", tab.beatUnit)
         put("beatsPerBar", tab.beatsPerBar)
@@ -206,6 +219,14 @@ object ScoreDocumentCodec {
                 val validated = baseScore.withEditedEvents(events).getOrThrow()
                 val noteMeasures = validated.events.filter { it.notes.isNotEmpty() }.mapTo(hashSetOf()) { it.measure }
                 val rests = (1..validated.measureCount).filterNot { it in noteMeasures }.toSet()
+                val isAiDraft = (root["isAiDraft"] as? JsonPrimitive)?.booleanOrNull == true
+                val draftMeta = if (isAiDraft) {
+                    TablatureDraftMetadata(
+                        isAiDraft = true,
+                        sourceAudioUri = root.string("sourceAudioUri"),
+                        transcribeCacheId = root.string("transcribeCacheId")
+                    )
+                } else null
                 ImportedScoreDocument.Tablature(
                     score = validated,
                     preview = TablatureImportPreview(
@@ -213,7 +234,8 @@ object ScoreDocumentCodec {
                         ignoredNumbers = 0,
                         confirmedRestMeasures = rests,
                         pageEndMeasures = listOf(validated.measureCount)
-                    )
+                    ),
+                    draftMetadata = draftMeta
                 )
             }
             "chordProgression" -> {

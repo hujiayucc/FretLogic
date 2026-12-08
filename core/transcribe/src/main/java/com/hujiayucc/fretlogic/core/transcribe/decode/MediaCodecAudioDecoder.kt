@@ -7,11 +7,13 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import com.hujiayucc.fretlogic.core.transcribe.api.AudioDecoder
+import com.hujiayucc.fretlogic.core.transcribe.api.StereoPcm
 import com.hujiayucc.fretlogic.core.transcribe.inference.BasicPitchConstants
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
 
 class AudioTooLongException(val durationSec: Double, val maxDurationSec: Double) :
     IllegalArgumentException("Audio duration %.1fs exceeds limit %.1fs".format(durationSec, maxDurationSec))
@@ -24,14 +26,136 @@ class MediaCodecAudioDecoder(
     override suspend fun decodeToMono22050(
         uri: String,
         maxDurationSec: Double,
+        clipStartSec: Double?,
+        clipEndSec: Double?,
         onProgress: (Float) -> Unit
     ): FloatArray {
         val targetRate = BasicPitchConstants.AUDIO_SAMPLE_RATE
         val maxTargetSamples = (maxDurationSec * targetRate).toInt()
+        val chunks = ArrayList<FloatArray>(256)
+        var totalSamples = 0
+        var resampler: SpeexResampler? = null
+        var currentRate = 0
 
+        try {
+            decodePcmStream(
+                uri = uri,
+                maxDurationSec = maxDurationSec,
+                clipStartSec = clipStartSec,
+                clipEndSec = clipEndSec,
+                onProgress = onProgress
+            ) { buffer, sampleRate, channelCount, pcmEncoding ->
+                if (sampleRate != currentRate) {
+                    resampler?.close()
+                    resampler = if (sampleRate != targetRate) {
+                        SpeexResampler(sampleRate, targetRate, resampleQuality)
+                    } else null
+                    currentRate = sampleRate
+                }
+                val monoChunk = decodePcmToMonoFloat(buffer, channelCount, pcmEncoding)
+                val out = resampler?.process(monoChunk) ?: monoChunk
+                if (out.isNotEmpty()) {
+                    val remaining = maxTargetSamples - totalSamples
+                    if (remaining <= 0) {
+                        throw AudioTooLongException(totalSamples.toDouble() / targetRate, maxDurationSec)
+                    }
+                    val toKeep = if (out.size > remaining) out.copyOf(remaining) else out
+                    chunks += toKeep
+                    totalSamples += toKeep.size
+                }
+            }
+        } finally {
+            resampler?.close()
+        }
+
+        val output = FloatArray(totalSamples)
+        var offset = 0
+        for (c in chunks) {
+            System.arraycopy(c, 0, output, offset, c.size)
+            offset += c.size
+        }
+        return output
+    }
+
+    override suspend fun decodeToStereo44100(
+        uri: String,
+        maxDurationSec: Double,
+        clipStartSec: Double?,
+        clipEndSec: Double?,
+        onProgress: (Float) -> Unit
+    ): StereoPcm {
+        val targetRate = 44100
+        val maxTargetSamples = (maxDurationSec * targetRate).toInt()
+        val leftChunks = ArrayList<FloatArray>(256)
+        val rightChunks = ArrayList<FloatArray>(256)
+        var totalSamples = 0
+        var leftResampler: SpeexResampler? = null
+        var rightResampler: SpeexResampler? = null
+        var currentRate = 0
+
+        try {
+            decodePcmStream(
+                uri = uri,
+                maxDurationSec = maxDurationSec,
+                clipStartSec = clipStartSec,
+                clipEndSec = clipEndSec,
+                onProgress = onProgress
+            ) { buffer, sampleRate, channelCount, pcmEncoding ->
+                if (sampleRate != currentRate) {
+                    leftResampler?.close()
+                    rightResampler?.close()
+                    if (sampleRate != targetRate) {
+                        leftResampler = SpeexResampler(sampleRate, targetRate, resampleQuality)
+                        rightResampler = SpeexResampler(sampleRate, targetRate, resampleQuality)
+                    } else {
+                        leftResampler = null
+                        rightResampler = null
+                    }
+                    currentRate = sampleRate
+                }
+                val (leftRaw, rightRaw) = decodePcmToStereoFloat(buffer, channelCount, pcmEncoding)
+                val leftOut = leftResampler?.process(leftRaw) ?: leftRaw
+                val rightOut = rightResampler?.process(rightRaw) ?: rightRaw
+                val count = minOf(leftOut.size, rightOut.size)
+                if (count > 0) {
+                    val remaining = maxTargetSamples - totalSamples
+                    if (remaining <= 0) {
+                        throw AudioTooLongException(totalSamples.toDouble() / targetRate, maxDurationSec)
+                    }
+                    val keep = minOf(count, remaining)
+                    leftChunks += if (leftOut.size == keep) leftOut else leftOut.copyOf(keep)
+                    rightChunks += if (rightOut.size == keep) rightOut else rightOut.copyOf(keep)
+                    totalSamples += keep
+                }
+            }
+        } finally {
+            leftResampler?.close()
+            rightResampler?.close()
+        }
+
+        val leftMerged = FloatArray(totalSamples)
+        val rightMerged = FloatArray(totalSamples)
+        var offset = 0
+        for (i in leftChunks.indices) {
+            val l = leftChunks[i]
+            val r = rightChunks[i]
+            System.arraycopy(l, 0, leftMerged, offset, l.size)
+            System.arraycopy(r, 0, rightMerged, offset, r.size)
+            offset += l.size
+        }
+        return StereoPcm(leftMerged, rightMerged, targetRate)
+    }
+
+    private suspend fun decodePcmStream(
+        uri: String,
+        maxDurationSec: Double,
+        clipStartSec: Double?,
+        clipEndSec: Double?,
+        onProgress: (Float) -> Unit,
+        onPcmChunk: (buffer: ByteBuffer, sampleRate: Int, channelCount: Int, pcmEncoding: Int) -> Unit
+    ) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
-        var resampler: SpeexResampler? = null
 
         try {
             extractor.setDataSource(context, Uri.parse(uri), null)
@@ -42,14 +166,28 @@ class MediaCodecAudioDecoder(
             val trackFormat = extractor.getTrackFormat(trackIndex)
             val mime = trackFormat.getString(MediaFormat.KEY_MIME)
                 ?: throw IllegalArgumentException("Missing MIME type")
-            val durationUs = if (trackFormat.containsKey(MediaFormat.KEY_DURATION)) {
+            val totalDurationUs = if (trackFormat.containsKey(MediaFormat.KEY_DURATION)) {
                 trackFormat.getLong(MediaFormat.KEY_DURATION)
             } else {
                 0L
             }
-            val durationSec = durationUs / 1_000_000.0
-            if (durationSec > maxDurationSec) {
-                throw AudioTooLongException(durationSec, maxDurationSec)
+            val startUs = ((clipStartSec ?: 0.0).coerceAtLeast(0.0) * 1_000_000.0).toLong()
+            val endUs = clipEndSec?.let { (it * 1_000_000.0).toLong() }
+                ?.takeIf { it > startUs }
+
+            val effectiveDurationUs = when {
+                endUs != null && totalDurationUs > 0L -> (minOf(endUs, totalDurationUs) - startUs).coerceAtLeast(0L)
+                endUs != null -> (endUs - startUs).coerceAtLeast(0L)
+                totalDurationUs > 0L -> (totalDurationUs - startUs).coerceAtLeast(0L)
+                else -> 0L
+            }
+            val effectiveDurationSec = effectiveDurationUs / 1_000_000.0
+            if (effectiveDurationSec > maxDurationSec) {
+                throw AudioTooLongException(effectiveDurationSec, maxDurationSec)
+            }
+
+            if (startUs > 0L) {
+                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             }
 
             var sampleRate = trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
@@ -65,8 +203,6 @@ class MediaCodecAudioDecoder(
                 start()
             }
 
-            val chunks = ArrayList<FloatArray>(256)
-            var totalSamples = 0
             val bufferInfo = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
@@ -79,11 +215,12 @@ class MediaCodecAudioDecoder(
                     if (inIdx >= 0) {
                         val inBuf = codec.getInputBuffer(inIdx)!!
                         val read = extractor.readSampleData(inBuf, 0)
-                        if (read < 0) {
+                        val sampleTimeUs = extractor.sampleTime
+                        if (read < 0 || (endUs != null && sampleTimeUs > endUs + 250_000L)) {
                             codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            codec.queueInputBuffer(inIdx, 0, read, extractor.sampleTime, 0)
+                            codec.queueInputBuffer(inIdx, 0, read, sampleTimeUs, 0)
                             extractor.advance()
                         }
                     }
@@ -99,61 +236,100 @@ class MediaCodecAudioDecoder(
                         } else {
                             AudioFormat.ENCODING_PCM_16BIT
                         }
-                        resampler?.close()
-                        resampler = if (sampleRate != targetRate) {
-                            SpeexResampler(sampleRate, targetRate, resampleQuality)
-                        } else {
-                            null
-                        }
                     }
                     MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
                     else -> if (outIdx >= 0) {
                         val outBuf = codec.getOutputBuffer(outIdx)
-                        if (outBuf != null && bufferInfo.size > 0) {
+                        val ptsUs = bufferInfo.presentationTimeUs
+                        if (outBuf != null && bufferInfo.size > 0 && (endUs == null || ptsUs < endUs)) {
                             outBuf.position(bufferInfo.offset)
                             outBuf.limit(bufferInfo.offset + bufferInfo.size)
-                            val monoChunk = decodePcmToMonoFloat(outBuf, channelCount, pcmEncoding)
-
-                            if (resampler == null && sampleRate != targetRate) {
-                                resampler = SpeexResampler(sampleRate, targetRate, resampleQuality)
-                            }
-                            val resampled = resampler?.process(monoChunk) ?: monoChunk
-                            if (resampled.isNotEmpty()) {
-                                val remaining = maxTargetSamples - totalSamples
-                                if (remaining <= 0) {
-                                    throw AudioTooLongException(totalSamples.toDouble() / targetRate, maxDurationSec)
+                            val chunkDurationUs = estimateBufferDurationUs(
+                                byteSize = bufferInfo.size,
+                                sampleRate = sampleRate,
+                                channels = channelCount,
+                                pcmEncoding = pcmEncoding
+                            )
+                            val bufEndUs = ptsUs + chunkDurationUs
+                            if (bufEndUs > startUs) {
+                                trimBufferByTimeIfNeeded(
+                                    buffer = outBuf,
+                                    ptsUs = ptsUs,
+                                    clipStartUs = startUs,
+                                    clipEndUs = endUs,
+                                    sampleRate = sampleRate,
+                                    channels = channelCount,
+                                    pcmEncoding = pcmEncoding
+                                )?.let { sliced ->
+                                    onPcmChunk(sliced, sampleRate, channelCount, pcmEncoding)
                                 }
-                                val toKeep = if (resampled.size > remaining) resampled.copyOf(remaining) else resampled
-                                chunks += toKeep
-                                totalSamples += toKeep.size
                             }
                         }
                         codec.releaseOutputBuffer(outIdx, false)
 
-                        if (durationUs > 0L) {
-                            onProgress((bufferInfo.presentationTimeUs.toFloat() / durationUs).coerceIn(0f, 0.99f))
+                        if (effectiveDurationUs > 0L) {
+                            val elapsed = (ptsUs - startUs).coerceAtLeast(0L)
+                            onProgress((elapsed.toFloat() / effectiveDurationUs).coerceIn(0f, 0.99f))
                         }
-                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 ||
+                            (endUs != null && ptsUs >= endUs)
+                        ) {
                             outputDone = true
                         }
                     }
                 }
             }
-
             onProgress(1f)
-            val output = FloatArray(totalSamples)
-            var offset = 0
-            for (c in chunks) {
-                System.arraycopy(c, 0, output, offset, c.size)
-                offset += c.size
-            }
-            return output
         } finally {
-            resampler?.close()
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             runCatching { extractor.release() }
         }
+    }
+
+    private fun bytesPerSample(pcmEncoding: Int): Int = when (pcmEncoding) {
+        AudioFormat.ENCODING_PCM_FLOAT -> 4
+        AudioFormat.ENCODING_PCM_8BIT -> 1
+        else -> 2
+    }
+
+    private fun estimateBufferDurationUs(
+        byteSize: Int,
+        sampleRate: Int,
+        channels: Int,
+        pcmEncoding: Int
+    ): Long {
+        val frameBytes = bytesPerSample(pcmEncoding) * channels.coerceAtLeast(1)
+        val frames = byteSize / frameBytes.coerceAtLeast(1)
+        return (frames * 1_000_000L) / sampleRate.coerceAtLeast(1)
+    }
+
+    private fun trimBufferByTimeIfNeeded(
+        buffer: ByteBuffer,
+        ptsUs: Long,
+        clipStartUs: Long,
+        clipEndUs: Long?,
+        sampleRate: Int,
+        channels: Int,
+        pcmEncoding: Int
+    ): ByteBuffer? {
+        val frameBytes = bytesPerSample(pcmEncoding) * channels.coerceAtLeast(1)
+        val totalFrames = buffer.remaining() / frameBytes
+        if (totalFrames <= 0) return null
+
+        val skipFrames = if (ptsUs < clipStartUs) {
+            (((clipStartUs - ptsUs) / 1_000_000.0) * sampleRate).roundToInt().coerceIn(0, totalFrames)
+        } else 0
+
+        val keepUntilFrame = if (clipEndUs != null) {
+            (((clipEndUs - ptsUs) / 1_000_000.0) * sampleRate).roundToInt().coerceIn(0, totalFrames)
+        } else totalFrames
+
+        if (keepUntilFrame <= skipFrames) return null
+        val dup = buffer.slice()
+        dup.position(skipFrames * frameBytes)
+        dup.limit(keepUntilFrame * frameBytes)
+        return dup.slice()
     }
 
     private fun findAudioTrack(extractor: MediaExtractor): Int? {
@@ -200,6 +376,58 @@ class MediaCodecAudioDecoder(
                     for (c in 0 until ch) sum += sb.get() / 32768f
                     (sum / ch).coerceIn(-1f, 1f)
                 }
+            }
+        }
+    }
+
+    private fun decodePcmToStereoFloat(
+        buffer: ByteBuffer,
+        channels: Int,
+        pcmEncoding: Int
+    ): Pair<FloatArray, FloatArray> {
+        val ch = channels.coerceAtLeast(1)
+        val ordered = buffer.slice().order(ByteOrder.LITTLE_ENDIAN)
+        return when (pcmEncoding) {
+            AudioFormat.ENCODING_PCM_FLOAT -> {
+                val fb = ordered.asFloatBuffer()
+                val frames = fb.remaining() / ch
+                val left = FloatArray(frames)
+                val right = FloatArray(frames)
+                for (i in 0 until frames) {
+                    val l = fb.get().coerceIn(-1f, 1f)
+                    val r = if (ch > 1) fb.get().coerceIn(-1f, 1f) else l
+                    for (extra in 2 until ch) fb.get()
+                    left[i] = l
+                    right[i] = r
+                }
+                left to right
+            }
+            AudioFormat.ENCODING_PCM_8BIT -> {
+                val frames = ordered.remaining() / ch
+                val left = FloatArray(frames)
+                val right = FloatArray(frames)
+                for (i in 0 until frames) {
+                    val l = (((ordered.get().toInt() and 0xFF) - 128) / 128f).coerceIn(-1f, 1f)
+                    val r = if (ch > 1) (((ordered.get().toInt() and 0xFF) - 128) / 128f).coerceIn(-1f, 1f) else l
+                    for (extra in 2 until ch) ordered.get()
+                    left[i] = l
+                    right[i] = r
+                }
+                left to right
+            }
+            else -> {
+                val sb = ordered.asShortBuffer()
+                val frames = sb.remaining() / ch
+                val left = FloatArray(frames)
+                val right = FloatArray(frames)
+                for (i in 0 until frames) {
+                    val l = (sb.get() / 32768f).coerceIn(-1f, 1f)
+                    val r = if (ch > 1) (sb.get() / 32768f).coerceIn(-1f, 1f) else l
+                    for (extra in 2 until ch) sb.get()
+                    left[i] = l
+                    right[i] = r
+                }
+                left to right
             }
         }
     }

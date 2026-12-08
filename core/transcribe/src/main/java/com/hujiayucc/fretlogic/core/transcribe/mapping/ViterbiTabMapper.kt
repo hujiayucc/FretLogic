@@ -160,7 +160,8 @@ class ViterbiTabMapper : TabMapper {
 
                 val avgFret = if (fretted.isEmpty()) 0f else fretted.average().toFloat()
                 val openCount = current.count { it.writtenFret == 0 }
-                val staticCost = 1.6f * span + 0.35f * avgFret - 0.8f * openCount
+                val lowPositionOpenBonus = if (fretted.isEmpty() || fretted.max() <= 4) 0.8f * openCount else 0f
+                val staticCost = 1.6f * span + 0.35f * avgFret - lowPositionOpenBonus
                 results += SliceState(current.toList(), avgFret, staticCost)
                 return
             }

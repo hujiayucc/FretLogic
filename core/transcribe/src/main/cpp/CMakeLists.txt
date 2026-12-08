@@ -20,3 +20,4 @@ target_compile_definitions(fretlogic_resampler PRIVATE
 
 find_library(log-lib log)
 target_link_libraries(fretlogic_resampler ${log-lib} m)
+target_link_options(fretlogic_resampler PRIVATE "-Wl,-z,max-page-size=16384")

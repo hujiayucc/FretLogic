@@ -16,7 +16,10 @@ class SpeexResampler(
 
     fun process(monoChunk: FloatArray, length: Int = monoChunk.size): FloatArray {
         check(handle != 0L) { "SpeexResampler already closed" }
-        if (length <= 0) return FloatArray(0)
+        require(length >= 0 && length <= monoChunk.size) {
+            "Invalid chunk length $length for buffer size ${monoChunk.size}"
+        }
+        if (length == 0) return FloatArray(0)
         return nativeProcess(handle, monoChunk, length, inSampleRate, outSampleRate)
     }
 
@@ -39,7 +42,12 @@ class SpeexResampler(
 
     companion object {
         init {
-            System.loadLibrary("fretlogic_resampler")
+            val overridePath = System.getProperty("fretlogic.resampler.libPath")
+            if (!overridePath.isNullOrBlank()) {
+                System.load(overridePath)
+            } else {
+                System.loadLibrary("fretlogic_resampler")
+            }
         }
     }
 }

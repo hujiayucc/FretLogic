@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -303,6 +304,8 @@ internal fun IntroductionDocument(reference: IntroductionReference, container: A
                                 ReferenceSection(R.string.components_datastore, R.string.components_datastore_body)
                                 ReferenceSection(R.string.components_kotlin, R.string.components_kotlin_body)
                                 ReferenceSection(R.string.score_import_component, R.string.score_import_component_body)
+                                ReferenceSection(R.string.components_transcribe, R.string.components_transcribe_body)
+                                TranscribeLicensesButton()
                                 ReferenceSection(R.string.components_android, R.string.components_android_body)
                             }
                         }
@@ -313,5 +316,51 @@ internal fun IntroductionDocument(reference: IntroductionReference, container: A
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TranscribeLicensesButton() {
+    val context = LocalContext.current
+    var showLicenses by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { showLicenses = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.components_transcribe_licenses))
+    }
+    if (showLicenses) {
+        val licenseText = remember(context) {
+            val entries = listOf(
+                "Spotify Basic Pitch (Apache-2.0)" to "models/BASIC_PITCH_LICENSE.txt",
+                "ONNX Runtime (MIT)" to "licenses/ONNXRUNTIME_LICENSE.txt",
+                "SpeexDSP (BSD-3-Clause)" to "licenses/SPEEXDSP_LICENSE.txt"
+            )
+            entries.joinToString("\n\n==============================\n\n") { (title, assetPath) ->
+                val body = runCatching {
+                    context.assets.open(assetPath).bufferedReader().use { it.readText().trim() }
+                }.getOrElse { "(Unavailable: $assetPath)" }
+                "=== $title ===\n\n$body"
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showLicenses = false },
+            title = { Text(stringResource(R.string.components_transcribe_licenses_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = licenseText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLicenses = false }) {
+                    Text(stringResource(R.string.label_done))
+                }
+            }
+        )
     }
 }

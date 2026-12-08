@@ -36,6 +36,7 @@ import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.util.PitchSpelling
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureMeasureClipboard
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
@@ -48,8 +49,12 @@ import com.hujiayucc.fretlogic.core.theory.registry.PresetCatalog
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.audio.playback.WavExporter
+import com.hujiayucc.fretlogic.transcribe.DualTrackSyncController
+import com.hujiayucc.fretlogic.transcribe.TranscribePipelineFactory
 import com.hujiayucc.fretlogic.ui.components.TablatureScoreCanvas
 import com.hujiayucc.fretlogic.ui.theme.GlassSurface
+import com.hujiayucc.fretlogic.ui.transcribe.AudioTranscribeDialog
+import com.hujiayucc.fretlogic.ui.transcribe.TranscribeSyncReviewPanel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,6 +104,7 @@ internal fun ScoresPage(
     )
     var importing by rememberSaveable { mutableStateOf(false) }
     var creatingAi by rememberSaveable { mutableStateOf(false) }
+    var transcribingAudio by rememberSaveable { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var exportMenuOpen by remember { mutableStateOf(false) }
     var selectedMeasureForActions by rememberSaveable { mutableIntStateOf(0) }
@@ -150,6 +156,67 @@ internal fun ScoresPage(
     LaunchedEffect(bpm) { session.scoreBpm = bpm }
     LaunchedEffect(prefs.bpm, session.tablatureScore, chords) {
         if (session.tablatureScore == null && chords == null) bpm = prefs.bpm
+    }
+    val currentTuning by rememberUpdatedState(tuning)
+    val currentCapo by rememberUpdatedState(prefs.capo)
+    val syncController = remember(context) {
+        DualTrackSyncController(
+            context = context,
+            scope = scope,
+            pipeline = TranscribePipelineFactory.createLightRecomputePipeline(context),
+            onSynthVolumeChanged = { vol -> audio.setScoreVolume(vol) },
+            onSynthSeekAndSync = { tabTimeSec, isPlaying, speed ->
+                if (!isPlaying) {
+                    if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES) {
+                        audio.stop()
+                    }
+                } else {
+                    val activeScore = session.tablatureScore
+                    val activeTuning = currentTuning
+                    if (activeScore != null && activeTuning.stringCount == 6 && activeScore.events.any { it.notes.isNotEmpty() }) {
+                        session.playbackPage = WorkbenchPage.SCORES
+                        audio.startTablatureAtTime(
+                            score = activeScore,
+                            tuning = activeTuning,
+                            capo = currentCapo,
+                            startAtSec = tabTimeSec,
+                            playbackSpeed = speed,
+                            loop = false
+                        )
+                    }
+                }
+            },
+            getSynthTimeSec = { audio.currentScoreTimeSec() },
+            onScoreRecomputed = { updatedScore, updatedConfig ->
+                session.tablatureScore = updatedScore
+                session.transcribeConfig = updatedConfig
+                bpm = updatedScore.bpm
+            }
+        )
+    }
+    DisposableEffect(syncController) {
+        onDispose {
+            audio.setScoreVolume(1f)
+            syncController.release()
+        }
+    }
+    val syncState by syncController.state.collectAsState()
+    LaunchedEffect(session.transcribeRaw, session.transcribeConfig, session.tablatureScore) {
+        val raw = session.transcribeRaw
+        val cfg = session.transcribeConfig
+        val score = session.tablatureScore
+        if (raw != null && cfg != null && score != null && syncState.attachedCacheId != raw.cacheId) {
+            syncController.attachDraft(raw, cfg, score)
+        }
+    }
+    LaunchedEffect(tuning.openMidiNotes, prefs.capo, session.isAiAudioDraft) {
+        val raw = session.transcribeRaw
+        val cfg = session.transcribeConfig
+        if (session.isAiAudioDraft && raw != null && cfg != null &&
+            (cfg.tuningMidi != tuning.openMidiNotes || cfg.capoFret != prefs.capo)
+        ) {
+            syncController.recompute(cfg.copy(tuningMidi = tuning.openMidiNotes, capoFret = prefs.capo))
+        }
     }
     val playing by audio.isPlaying.collectAsState()
     val scorePlaying = playing && session.playbackPage == WorkbenchPage.SCORES
@@ -233,7 +300,14 @@ internal fun ScoresPage(
     }
     val jsonExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
-            val content = exportScoreJson(tab, chords, tuning, prefs.capo, bpm)
+            val draftMeta = if (session.isAiAudioDraft) {
+                TablatureDraftMetadata(
+                    isAiDraft = true,
+                    sourceAudioUri = session.transcribeRaw?.sourceUri,
+                    transcribeCacheId = session.transcribeCacheId
+                )
+            } else null
+            val content = exportScoreJson(tab, chords, tuning, prefs.capo, bpm, draftMeta)
             exporting = true
             scope.launch {
                 try {
@@ -332,10 +406,16 @@ internal fun ScoresPage(
     }
 
     fun clearScore() {
+        syncController.stopPlayback()
+        audio.setScoreVolume(1f)
         if (scorePlaying) audio.stop()
         session.scoreStartBar = null
         session.scoreProgression = null
         session.tablatureScore = null
+        session.transcribeCacheId = null
+        session.transcribeRaw = null
+        session.transcribeConfig = null
+        session.isAiAudioDraft = false
         selectedMeasureForActions = 0
         pendingDeleteMeasure = 0
         exitMultiSelect()
@@ -436,6 +516,8 @@ internal fun ScoresPage(
 
     LaunchedEffect(pageActive) {
         if (!pageActive) {
+            syncController.stopPlayback()
+            audio.setScoreVolume(1f)
             exitMultiSelect()
             editingCell = null
             editingChordPosition = null
@@ -468,6 +550,17 @@ internal fun ScoresPage(
     }
 
     fun changeTimeSignature(numerator: Int, beatUnit: Int) {
+        val raw = session.transcribeRaw
+        val cfg = session.transcribeConfig
+        if (session.isAiAudioDraft && raw != null && cfg != null) {
+            syncController.recompute(
+                cfg.copy(
+                    timeSignatureNum = numerator,
+                    timeSignatureDen = beatUnit
+                )
+            )
+            return
+        }
         val score = session.tablatureScore ?: tab ?: return
         val updated = score.withTimeSignature(numerator, beatUnit).getOrElse {
             Toast.makeText(context, R.string.score_time_signature_failed, Toast.LENGTH_LONG).show()
@@ -621,7 +714,10 @@ internal fun ScoresPage(
             ) {
                 OutlinedButton({ importing = true }) { Text(stringResource(R.string.score_import_title), maxLines = 1) }
                 OutlinedButton({ creatingAi = true }) { Text(stringResource(R.string.ai_create_title), maxLines = 1) }
+                OutlinedButton({ transcribingAudio = true }) { Text(stringResource(R.string.transcribe_entry_button), maxLines = 1) }
                 Button({
+                    syncController.stopPlayback()
+                    audio.setScoreVolume(1f)
                     if (scorePlaying) audio.stop() else playFrom(session.scoreStartBar ?: 0, prefs.countIn)
                 }, enabled = scorePlaying || (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) {
                     Text(stringResource(if (scorePlaying) R.string.label_stop else R.string.label_play), maxLines = 1)
@@ -788,6 +884,41 @@ internal fun ScoresPage(
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     controls()
+                    if (session.isAiAudioDraft && session.transcribeRaw != null) {
+                        TranscribeSyncReviewPanel(
+                            syncState = syncState,
+                            onTogglePlayPause = {
+                                if (!syncState.isPlaying && scorePlaying) audio.stop()
+                                syncController.togglePlayPause()
+                            },
+                            onSeekAudioMs = { audioMs ->
+                                syncController.seekToAudioMs(audioMs)
+                                val activeTab = session.tablatureScore
+                                val activeCfg = session.transcribeConfig
+                                if (activeTab != null && activeCfg != null && activeTab.measureTicks > 0) {
+                                    val tabSec = ((audioMs / 1000.0) - activeCfg.gridOffsetSec).coerceAtLeast(0.0)
+                                    val secPerTick = 60.0 / (activeTab.bpm.coerceIn(40, 240) * activeTab.ticksPerBeat)
+                                    val targetTick = (tabSec / secPerTick).toInt().coerceAtLeast(0)
+                                    val barIdx = (targetTick / activeTab.measureTicks)
+                                        .coerceIn(0, (activeTab.measureCount - 1).coerceAtLeast(0))
+                                    session.scoreStartBar = barIdx
+                                }
+                            },
+                            onSpeedChanged = syncController::setSpeed,
+                            onMixBalanceChanged = syncController::setMixBalance,
+                            onSetLoopA = {
+                                val pos = syncController.currentAudioPositionMs()
+                                syncController.setAbLoop(pos, syncState.loopEndMs ?: (pos + 4000L))
+                            },
+                            onSetLoopB = {
+                                val pos = syncController.currentAudioPositionMs()
+                                val start = syncState.loopStartMs ?: (pos - 4000L).coerceAtLeast(0L)
+                                syncController.setAbLoop(start, pos)
+                            },
+                            onClearLoop = { syncController.setAbLoop(null, null) },
+                            onConfigRecompute = syncController::recompute
+                        )
+                    }
                     FlowRow(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -972,10 +1103,16 @@ internal fun ScoresPage(
         }
     }
     if (importing) ScoreImportDialog(container, { importing = false }, { progression ->
+        syncController.stopPlayback()
+        audio.setScoreVolume(1f)
         audio.stop()
         session.scoreStartBar = null
         session.tablatureScore = null
         session.scoreProgression = progression
+        session.transcribeCacheId = null
+        session.transcribeRaw = null
+        session.transcribeConfig = null
+        session.isAiAudioDraft = false
         selectedMeasureForActions = 0
         exitMultiSelect()
         pendingDeleteMultiMeasures = emptySet()
@@ -983,16 +1120,47 @@ internal fun ScoresPage(
         session.scoreChordUndoStack = emptyList()
         bpm = prefs.bpm
     }, { score ->
+        syncController.stopPlayback()
+        audio.setScoreVolume(1f)
         audio.stop()
         session.scoreStartBar = null
         session.scoreProgression = null
         session.tablatureScore = score
+        session.transcribeCacheId = null
+        session.transcribeRaw = null
+        session.transcribeConfig = null
+        session.isAiAudioDraft = false
         selectedMeasureForActions = 0
         exitMultiSelect()
         pendingDeleteMultiMeasures = emptySet()
         session.scoreTabUndoStack = emptyList()
         session.scoreChordUndoStack = emptyList()
         bpm = score.bpm
+    }, onImportTabDraftMeta = { meta ->
+        val cacheId = meta?.transcribeCacheId?.takeIf(String::isNotBlank)
+        if (meta?.isAiDraft == true && cacheId != null) {
+            scope.launch {
+                val loadedRaw = TranscribePipelineFactory.createRawCache(context).load(cacheId)
+                val activeScore = session.tablatureScore
+                if (loadedRaw != null && activeScore != null) {
+                    val restoredCfg = com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig(
+                        tuningMidi = tuning.openMidiNotes,
+                        capoFret = prefs.capo,
+                        maxFret = prefs.soundBank.maxPlayableFret.coerceIn(12, 24),
+                        manualBpm = activeScore.bpm.toFloat(),
+                        gridOffsetSec = loadedRaw.suggestedOffsetSec,
+                        timeSignatureNum = activeScore.timeSignatureNumerator,
+                        timeSignatureDen = activeScore.beatUnit,
+                        detectChords = activeScore.chordMarks.isNotEmpty()
+                    )
+                    session.transcribeCacheId = cacheId
+                    session.transcribeConfig = restoredCfg
+                    session.transcribeRaw = loadedRaw
+                    session.isAiAudioDraft = true
+                    syncController.attachDraft(loadedRaw, restoredCfg, activeScore)
+                }
+            }
+        }
     })
     if (creatingAi) {
         ScoreCreationDialog(
@@ -1000,10 +1168,16 @@ internal fun ScoresPage(
             defaultBpm = prefs.bpm,
             key = "${session.keyRoot.displayName()} ${session.mode.name}",
             onCreated = { score ->
+                syncController.stopPlayback()
+                audio.setScoreVolume(1f)
                 audio.stop()
                 session.scoreStartBar = null
                 session.scoreProgression = null
                 session.tablatureScore = score
+                session.transcribeCacheId = null
+                session.transcribeRaw = null
+                session.transcribeConfig = null
+                session.isAiAudioDraft = false
                 selectedMeasureForActions = 0
                 exitMultiSelect()
                 pendingDeleteMultiMeasures = emptySet()
@@ -1013,6 +1187,40 @@ internal fun ScoresPage(
                 creatingAi = false
             },
             dismiss = { creatingAi = false }
+        )
+    }
+    if (transcribingAudio) {
+        AudioTranscribeDialog(
+            tuningId = tuning.id,
+            tuningMidi = tuning.openMidiNotes,
+            capoFret = prefs.capo,
+            maxPlayableFret = prefs.soundBank.maxPlayableFret,
+            onDismiss = { transcribingAudio = false },
+            onDraftReady = { score, cacheId, usedConfig ->
+                syncController.stopPlayback()
+                audio.setScoreVolume(1f)
+                audio.stop()
+                session.scoreStartBar = 0
+                session.scoreProgression = null
+                session.tablatureScore = score
+                session.transcribeCacheId = cacheId
+                session.transcribeConfig = usedConfig
+                session.isAiAudioDraft = true
+                selectedMeasureForActions = 1
+                exitMultiSelect()
+                pendingDeleteMultiMeasures = emptySet()
+                session.scoreTabUndoStack = emptyList()
+                session.scoreChordUndoStack = emptyList()
+                bpm = score.bpm
+                transcribingAudio = false
+                scope.launch {
+                    val loadedRaw = TranscribePipelineFactory.createRawCache(context).load(cacheId)
+                    session.transcribeRaw = loadedRaw
+                    if (loadedRaw != null) {
+                        syncController.attachDraft(loadedRaw, usedConfig, score)
+                    }
+                }
+            }
         )
     }
     if (pageActive && pendingDeleteMeasure in 1..(session.tablatureScore?.measureCount ?: 0)) {

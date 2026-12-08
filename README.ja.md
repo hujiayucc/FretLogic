@@ -78,9 +78,11 @@
 - **ボイスリーディング最適化**：ギター演奏性優先 / 厳格な和声の 2 方針で移動量や連続 5 度・8 度を分析・レポートします。
 - **練習プレイヤー**：BPM 調整、各種ストローク / アルペジオパターン、ループ、メトロノーム、カウントイン、演奏テクニック試聴ライブラリを備えています。
 
-### 5. 対話型スコア・TAB エディタ
+### 5. 対話型スコア・オフライン音声採譜・TAB エディタ
+- **オフライン音声採譜（Audio-to-TAB）**：ローカル音声ファイル（`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`、区間トリミング＆10 分上限ガード付き）またはマイク録音から、100% 端末内で編集可能な TAB ドラフトを生成。オンデバイス Basic Pitch（ONNX）+ SpeexDSP アンチエイリアス・リサンプリングを搭載し、オンデマンドの HTDemucs 6 ステム・ギター分離（ローカル `.onnx` インポート、アプリ内ワンタップ公式プリセット、またはユーザー指定 HTTPS ダウンロード＋SHA-256 検証）にも対応します。
+- **デュアルトラック同期レビュー＆再推論不要の即時再計算**：Media3 ExoPlayer で原曲と合成 TAB を同期再生し、ピッチ維持の速度変更（`0.50x` / `0.75x` / `1.00x`）、A-B ループ、原曲/TAB ミックス調整に対応。AI 再推論なしで BPM（自動 / `0.5x` / `2x` / Tap Tempo）、1 拍目オフセット（波形ドラッグ＋±10 ms 微調整）、グリッド（`1/16`、`1/8`、`1/8T`）、拍子、チューニング/カポ、オンセット感度、小節コード検出、ワンタップ同音異弦切替を即時反映できます。
 - **6 線 TAB 譜＆コード譜モード**：白紙からの作成に加え、楽譜画像（端末内 ML Kit OCR）、テキスト / ChordPro、JSON からの読み込みに対応。必要に応じてユーザーが設定した AI 文字起こし・ドラフト修復（OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、主要プロバイダプリセット・互換中継エンドポイント）も利用できます。
-- **カポ連動コード参照（`X`）**：1 小節に複数のコード記号を配置でき、TAB 上の文字列に `X` を入力すると有効カポ位置のフォーム通り自動発音します。
+- **カポ連動コード参照（`X`）**：1 小節に複数のコード記号を配置でき、TAB 上の弦ラインに `X` を入力すると有効カポ位置のフォーム通り自動発音します。
 - **高効率な編集＆複数小節操作**：弦ラインをタップしてフレットや `X` を素早く入力でき、同一拍の連続ストローク／アルペジオ矢印編集、複数小節選択によるコピー / 切り取り / 挿入・上書き貼り付け / 消去 / 削除、複数段階のアンドゥに対応します。
 - **書き出し機能**：ステレオ 16-bit WAV 音声および構造化 JSON スコアファイルを書き出せます。
 
@@ -99,8 +101,9 @@ FretLogic/
 ├── core/
 │   ├── theory/     # 純 Kotlin 楽理エンジン（コード解析、押弦生成、和声分析、ボイスリーディング、TAB コーデック）
 │   ├── audio/      # リアルタイムギター音色合成エンジン、PCM オフラインレンダリング、WAV 書き出し
-│   └── score/      # 選択式マルチプロトコル AI クライアント（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、互換中継）と暗号化設定ストア
-├── scripts/        # 自動検証スクリプト（多言語整合性、音声チェック、実機検証）
+│   ├── score/      # 選択式マルチプロトコル AI クライアント（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、互換中継）と暗号化設定ストア
+│   └── transcribe/ # オフライン音声採譜パイプライン（MediaCodec/マイクデコード、SpeexDSP JNI リサンプラ、Basic Pitch ONNX、選択式 HTDemucs、リズム量子化＆Viterbi TAB マッピング）
+├── scripts/        # 自動検証・モデルスクリプト（多言語整合性、音声チェック、Basic Pitch / HTDemucs ONNX エクスポート＆Golden 照合）
 └── websize/        # 静的公式サイト（6 言語切替、明暗テーマ連動、Web Audio インタラクティブ指板デモ、実機画像）
 ```
 
@@ -113,6 +116,8 @@ FretLogic/
 - **UI フレームワーク**：Jetpack Compose（BOM `2024.10.01`）、Material 3
 - **データ永続化**：AndroidX Preferences DataStore `1.1.1`、`kotlinx-serialization-json` `1.7.3`
 - **端末内 OCR**：Google ML Kit Latin Text Recognition `16.0.1`
+- **端末内音声採譜**：ONNX Runtime Mobile `1.22.0`（16 KB ページアライン対応）、Spotify Basic Pitch（`Apache-2.0`）、SpeexDSP（`BSD-3-Clause`）、AndroidX WorkManager `2.10.0`、Media3 ExoPlayer `1.5.1`（選択式オンデマンド HTDemucs `MIT` ステム分離）
+- **ネイティブビルド**：Android NDK `27.0.12077973`、CMake `3.22.1`（`:core:transcribe` JNI リサンプラ用）
 - **ビルドシステム**：Gradle `8.13` / Android Gradle Plugin `8.13.2`
 
 ---
@@ -139,11 +144,21 @@ FretLogic/
 ./gradlew assembleRelease
 ```
 
+### 選択式ギターパート分離モデル（`htdemucs_6s`）
+
+音声採譜の前にギターパートを分離したい場合、アプリ内の公式プリセット（`GitHub Release` / `OSS ミラー`）をワンタップで選択するか、ローカルの `.onnx` ファイルのインポートまたは互換 HTTPS URL の入力を行えます：
+
+- **公式ビルド済みモデル**：`htdemucs_6s_qint8.onnx`（`190.8 MB`、MIT ライセンス、Meta `facebookresearch/demucs` の `htdemucs_6s` を Android ONNX Runtime Mobile 向け実数 STFT/iSTFT でエクスポート）
+- **GitHub Release**：`https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
+- **Aliyun OSS ミラー**：`https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
+- **SHA-256**：`7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
+- **ローカルエクスポート／カスタム `.onnx` 仕様**：`python3 scripts/export_htdemucs_onnx.py` で生成可能。カスタムモデルは単一 `float32` 入力 `[1, 2, 343980]`（44.1 kHz ステレオ、`complex64` 演算なし）および単一出力 `[1, 2, 343980]`（ギター単体）または `[1, 6, 2, 343980]`（6 ステム、ギターはインデックス `4`）を満たす必要があります。
+
 ---
 
 ## プライバシーとオフライン設計
 
-FretLogic は完全にオフラインで動作するよう設計されており、**アカウント登録、広告、利用状況の収集、クラウド同期は一切行いません**。すべての設定、お気に入り、カスタム音楽データは端末内にのみ保存されます。任意機能の AI 文字起こし・修復や、手動のアプリ更新確認（公式サイト / GitHub ノード）を利用する場合も、ユーザーが明示的に操作したときに限り通信を行います。
+FretLogic は完全にオフラインで動作するよう設計されており、**アカウント登録、広告、利用状況の収集、クラウド同期は一切行いません**。すべての設定、お気に入り、音声採譜データ、マイク録音、カスタム音楽データは端末内にのみ保存されます。任意機能のクラウド AI 文字起こし・修復、手動のアプリ更新確認（公式サイト / GitHub ノード）、または任意ステム分離モデルのダウンロード（公式プリセットまたはユーザー指定 HTTPS URL）を実行するときに限り通信を行います。
 
 ---
 
@@ -158,6 +173,8 @@ FretLogic は完全にオフラインで動作するよう設計されており�
 Copyright (C) 2026 HUJIAYUCC
 
 本プロジェクトは [GNU General Public License v3.0 (GPL-3.0)](LICENSE) の下で公開されています。
+
+同梱のオフライン音声採譜コンポーネント（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、AndroidX WorkManager・Media3 `Apache-2.0`）はいずれも GPL-3.0 互換であり、完全なライセンス全文は APK 内に同梱され、アプリ内の「利用 SDK・コンポーネント一覧」→「オープンソースライセンスを表示」から確認できます。
 
 - 公式サイト：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（ソース：[websize/](websize/)）
 - 予備ミラー：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

@@ -144,6 +144,11 @@ dependencies {
     implementation(project(":core:theory"))
     implementation(project(":core:audio"))
     implementation(project(":core:score"))
+    implementation(project(":core:transcribe"))
+
+    // Background worker & dual-track playback
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
 
     // Compose BOM
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")

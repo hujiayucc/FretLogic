@@ -24,14 +24,32 @@ data class TranscriptionConfig(
     val timeSignatureNum: Int = 4,
     val timeSignatureDen: Int = 4,
     val subdivision: GridSubdivision = GridSubdivision.SIXTEENTH,
-    val detectChords: Boolean = false
+    val detectChords: Boolean = false,
+    val clipStartSec: Double? = null,
+    val clipEndSec: Double? = null,
+    val cleanerMinConfidence: Float = 0f
 ) {
     init {
         require(tuningMidi.isNotEmpty()) { "tuningMidi must not be empty" }
         require(capoFret in 0..11) { "capoFret must be in 0..11" }
         require(maxFret in 12..24) { "maxFret must be in 12..24" }
-        require(timeSignatureNum in 1..16) { "timeSignatureNum must be in 1..16" }
+        require(timeSignatureNum in 1..16) { "timeSignatureNum must not be empty and must be in 1..16" }
         require(timeSignatureDen in setOf(2, 4, 8, 16)) { "Unsupported beatUnit: $timeSignatureDen" }
+        require(clipStartSec == null || clipStartSec >= 0.0) { "clipStartSec must be >= 0" }
+        require(clipEndSec == null || clipEndSec > (clipStartSec ?: 0.0)) {
+            "clipEndSec must be > clipStartSec"
+        }
+    }
+}
+
+class StereoPcm(
+    val left: FloatArray,
+    val right: FloatArray,
+    val sampleRate: Int
+) {
+    init {
+        require(left.size == right.size) { "Stereo channels must match in length" }
+        require(sampleRate > 0) { "sampleRate must be positive" }
     }
 }
 
@@ -51,7 +69,11 @@ data class RawTranscription(
     val durationSec: Double,
     val estimatedBpm: Float,
     val suggestedOffsetSec: Double,
-    val notes: List<RawNoteEvent>
+    val notes: List<RawNoteEvent>,
+    val clipStartSec: Double = 0.0,
+    val clipEndSec: Double? = null,
+    val introWaveformPeaks: List<Float> = emptyList(),
+    val introWaveformBinSec: Double = 0.01
 )
 
 data class QuantizedNote(

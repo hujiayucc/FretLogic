@@ -39,7 +39,8 @@ class BasicPitchPostProcessorTest {
             onsets = onsets,
             onsetThreshold = 0.50f,
             frameThreshold = 0.30f,
-            minNoteDurationMs = 60
+            minNoteDurationMs = 60,
+            energyToleranceFrames = 2
         )
 
         assertEquals(listOf(40, 64), decoded.map { it.midiPitch })
