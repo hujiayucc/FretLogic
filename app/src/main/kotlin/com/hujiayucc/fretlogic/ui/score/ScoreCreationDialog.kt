@@ -74,7 +74,7 @@ internal fun ScoreCreationDialog(
                     onOutput = output::append,
                     onRetry = output::retry
                 )
-                val tab = (result as ConvertedScore.Tab).preview.score
+                val tab = result.preview.score
                 onCreated(tab)
                 dismiss()
             } catch (cancelled: CancellationException) {

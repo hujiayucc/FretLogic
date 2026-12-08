@@ -467,11 +467,11 @@
     <string name="sharing_clipboard_body">Copy writes the backup text to the system clipboard. Android controls clipboard history and access. You can manage the copy using your system or keyboard clipboard controls.</string>
     <string name="components_intro">This list covers the libraries used in the release build and the Android components that can handle app data.</string>
     <string name="components_androidx">AndroidX UI and lifecycle libraries</string>
-    <string name="components_androidx_body">Android Jetpack (Google / Android Open Source Project). Compose UI and Foundation 1.7.5, Material 3 1.3.1, Activity Compose 1.9.3, AppCompat 1.7.0, Core KTX 1.15.0, and Lifecycle 2.8.7 support the on-device interface, app languages, and screen lifecycle. FretLogic uses them locally for these purposes. AndroidX Startup 1.1.1 initializes local runtime components, and ProfileInstaller 1.3.1 handles local startup profiles. Emoji2 1.3.0 can ask the system font provider for an emoji font.</string>
+    <string name="components_androidx_body">Android Jetpack (Google / Android Open Source Project). Compose UI and Foundation 1.13.1, Material 3 1.5.0, Activity Compose 1.13.0, AppCompat 1.8.0, Core KTX 1.19.1, and Lifecycle 2.11.1 support the on-device interface, app languages, and screen lifecycle. FretLogic uses them locally for these purposes. AndroidX Startup 1.1.1 initializes local runtime components, and ProfileInstaller 1.4.0 handles local startup profiles. Emoji2 1.7.0 can ask the system font provider for an emoji font.</string>
     <string name="components_datastore">AndroidX Preferences DataStore</string>
-    <string name="components_datastore_body">Android Jetpack (Google / Android Open Source Project), version 1.1.1. Stores your preferences and saved library in the local app storage.</string>
+    <string name="components_datastore_body">Android Jetpack (Google / Android Open Source Project), version 1.3.0. Stores your preferences and saved library in the local app storage.</string>
     <string name="components_kotlin">Kotlin and kotlinx libraries</string>
-    <string name="components_kotlin_body">JetBrains. Kotlin standard library 2.0.21, Coroutines 1.9.0, and Serialization JSON 1.7.3 support app code, asynchronous processing, and on-device JSON encoding and decoding.</string>
+    <string name="components_kotlin_body">JetBrains. Kotlin standard library 2.5.0, Coroutines 1.11.0, and Serialization JSON 1.13.0 support app code, asynchronous processing, and on-device JSON encoding and decoding.</string>
     <string name="components_android">Android system services</string>
     <string name="components_android_body">The installed Android system provides the file picker, clipboard, share sheet, app backup, and audio playback. User-selected providers and apps can handle the copies you send to them. AudioTrack and AudioManager play synthesized sound and manage audio focus.</string>
     <string name="tab_scores">Scores</string>
@@ -618,7 +618,7 @@
     <string name="transcribe_same_pitch_switch">Switch string (same pitch)</string>
     <string name="transcribe_same_pitch_none">No other playable string for this pitch.</string>
     <string name="components_transcribe">Offline audio transcription components</string>
-    <string name="components_transcribe_body">Uses Spotify Basic Pitch (Apache-2.0), ONNX Runtime Mobile 1.22.0 (MIT), SpeexDSP resampler (BSD-3-Clause), and AndroidX WorkManager / Media3 ExoPlayer (Apache-2.0) locally on-device. Optional HTDemucs (MIT) stem separation runs locally only if you install a model package.</string>
+    <string name="components_transcribe_body">Uses Spotify Basic Pitch (Apache-2.0), ONNX Runtime Mobile 1.32.0 (MIT), SpeexDSP resampler (BSD-3-Clause), and AndroidX WorkManager / Media3 ExoPlayer (Apache-2.0) locally on-device. Optional HTDemucs (MIT) stem separation runs locally only if you install a model package.</string>
     <string name="transcribe_tap_tempo">Tap Tempo</string>
     <string name="transcribe_waveform_drag_hint">Drag waveform grid horizontally to align beat 1</string>
     <string name="components_transcribe_licenses">View open-source licenses</string>

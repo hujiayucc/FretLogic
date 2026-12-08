@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -87,6 +88,7 @@ fun AudioTranscribeDialog(
     onDraftReady: (score: TablatureScore, cacheId: String, config: TranscriptionConfig) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val workManager = remember(context) { WorkManager.getInstance(context) }
     val stemModelManager = remember(context) { TranscribePipelineFactory.createStemModelManager(context) }
@@ -134,12 +136,12 @@ fun AudioTranscribeDialog(
 
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching {
+            try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
-            }
+            } catch (_: Exception) {}
             selectedUri = uri
             errorMessage = null
         }
@@ -158,7 +160,7 @@ fun AudioTranscribeDialog(
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
-                    errorMessage = t.message ?: context.getString(R.string.transcribe_error_generic)
+                    errorMessage = t.message ?: resources.getString(R.string.transcribe_error_generic)
                 } finally {
                     stemTransferJob = null
                 }
@@ -191,7 +193,7 @@ fun AudioTranscribeDialog(
                 }
                 throw ce
             } catch (t: Throwable) {
-                errorMessage = t.message ?: context.getString(R.string.transcribe_error_generic)
+                errorMessage = t.message ?: resources.getString(R.string.transcribe_error_generic)
             } finally {
                 timerJob.cancel()
                 micLevel = 0f
@@ -206,7 +208,7 @@ fun AudioTranscribeDialog(
         if (granted) {
             startMicRecording()
         } else {
-            errorMessage = context.getString(R.string.transcribe_mic_permission_denied)
+            errorMessage = resources.getString(R.string.transcribe_mic_permission_denied)
         }
     }
 
@@ -258,7 +260,7 @@ fun AudioTranscribeDialog(
                     observedActiveWorkId = null
                     onDraftReady(decoded.score, cacheId, usedConfig)
                 } else {
-                    errorMessage = context.getString(R.string.transcribe_error_generic)
+                    errorMessage = resources.getString(R.string.transcribe_error_generic)
                     observedActiveWorkId = null
                 }
             }
@@ -268,10 +270,10 @@ fun AudioTranscribeDialog(
                     val maxMin = (info.outputData.getDouble(AudioTranscribeWorker.KEY_MAX_DURATION_SEC, 600.0) / 60.0)
                         .toInt()
                         .coerceAtLeast(1)
-                    context.getString(R.string.transcribe_error_audio_too_long, maxMin)
+                    resources.getString(R.string.transcribe_error_audio_too_long, maxMin)
                 } else {
                     info.outputData.getString(AudioTranscribeWorker.KEY_ERROR_MESSAGE)
-                        ?: context.getString(R.string.transcribe_error_generic)
+                        ?: resources.getString(R.string.transcribe_error_generic)
                 }
                 observedActiveWorkId = null
             }
@@ -609,7 +611,7 @@ fun AudioTranscribeDialog(
                                 } catch (ce: CancellationException) {
                                     throw ce
                                 } catch (t: Throwable) {
-                                    errorMessage = t.message ?: context.getString(R.string.transcribe_error_generic)
+                                    errorMessage = t.message ?: resources.getString(R.string.transcribe_error_generic)
                                 } finally {
                                     stemTransferJob = null
                                 }

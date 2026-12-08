@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,7 @@ internal fun ScoresPage(
     val maximumFret = (prefs.soundBank.maxPlayableFret - prefs.capo).coerceAtLeast(0)
     val audio = container.audio
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val chords = session.scoreProgression
     val blankTab = remember(prefs.bpm) {
@@ -457,7 +459,7 @@ internal fun ScoresPage(
         if (validSelection.isEmpty()) return
         val copied = score.copyMeasures(validSelection).getOrNull() ?: return
         session.scoreMeasureClipboard = copied
-        Toast.makeText(context, context.resources.getQuantityString(R.plurals.score_copied_toast, copied.slices.size, copied.slices.size), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, resources.getQuantityString(R.plurals.score_copied_toast, copied.slices.size, copied.slices.size), Toast.LENGTH_SHORT).show()
         exitMultiSelect()
     }
 
@@ -471,7 +473,7 @@ internal fun ScoresPage(
         session.scoreMeasureClipboard = copied
         exitMultiSelect()
         applyTablatureUpdate(updated, selectedMeasure = focusMeasure.coerceAtMost(updated.measureCount))
-        Toast.makeText(context, context.resources.getQuantityString(R.plurals.score_cut_toast, copied.slices.size, copied.slices.size), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, resources.getQuantityString(R.plurals.score_cut_toast, copied.slices.size, copied.slices.size), Toast.LENGTH_SHORT).show()
     }
 
     fun clearSelectedMeasures() {
@@ -728,11 +730,12 @@ internal fun ScoresPage(
                     OutlinedButton(::undoLastEdit) { Text(stringResource(R.string.score_undo), maxLines = 1) }
                 }
                 Box {
+                    val exportMenuDescription = stringResource(R.string.score_export_menu)
                     IconButton(
                         onClick = { exportMenuOpen = true },
                         enabled = canExport,
                         modifier = Modifier.semantics {
-                            contentDescription = context.getString(R.string.score_export_menu)
+                            contentDescription = exportMenuDescription
                         }
                     ) {
                         val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
@@ -798,10 +801,10 @@ internal fun ScoresPage(
                     contentPadding = PaddingValues(horizontal = 6.dp),
                     modifier = Modifier.semantics { contentDescription = decreaseBpmDesc }
                 ) { Text("−") }
-                Slider(
-                    bpm.toFloat(),
-                    { bpm = it.roundToInt() },
-                    Modifier.weight(1f).widthIn(min = 48.dp),
+                FretSlider(
+                    value = bpm.toFloat(),
+                    onValueChange = { bpm = it.roundToInt() },
+                    modifier = Modifier.weight(1f).widthIn(min = 48.dp),
                     valueRange = 40f..maxTempo.toFloat(),
                     onValueChangeFinished = { commitTempo(bpm) }
                 )
@@ -878,7 +881,7 @@ internal fun ScoresPage(
             },
             onAddCell = ::addCellNote,
             onInvalidFretInput = { maxFret ->
-                Toast.makeText(context, context.getString(R.string.score_fret_limit_hint, maxFret), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.score_fret_limit_hint, maxFret), Toast.LENGTH_SHORT).show()
             },
             maximumFret = maximumFret,
             header = {

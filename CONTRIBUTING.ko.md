@@ -49,7 +49,7 @@ FretLogic/
 
 ### 사전 요구 사항
 - **JDK**: Java 17
-- **Android SDK**: `platforms;android-37.0` 및 `build-tools;37.0.0` (AGP `8.13.2`, Kotlin `2.0.21`, Gradle `8.13`)
+- **Android SDK**: `platforms;android-37.2` 및 `build-tools;37.0.0` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`)
 - **Python 3**: `scripts/` 내 검증 스크립트 실행에 사용
 - **Node.js** *(선택)*: 웹사이트 수정 시 `websize/js/app.js` 문법 검사에 사용
 

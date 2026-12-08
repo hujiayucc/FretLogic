@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -59,6 +60,7 @@ internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () 
     val session = container.session
     val prefs = container.preferences
     val context = LocalContext.current
+    val resources = LocalResources.current
     var preset by rememberSaveable { mutableStateOf(ProgressionPresetId.POP_AXIS) }
     var custom by rememberSaveable { mutableStateOf<String?>(null) }
     var edit by rememberSaveable { mutableStateOf(false) }
@@ -185,7 +187,7 @@ internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () 
                     container.updatePreferences { it.copy(capo = suggestion.capoFret) }
                     Toast.makeText(
                         context,
-                        context.getString(R.string.transpose_capo_applied, roots[1].displayName(), suggestion.capoFret),
+                        resources.getString(R.string.transpose_capo_applied, roots[1].displayName(), suggestion.capoFret),
                         Toast.LENGTH_SHORT
                     ).show()
                 }) { Text(stringResource(R.string.label_apply)) }

@@ -1,8 +1,8 @@
 package com.hujiayucc.fretlogic.transcribe
 
 import android.content.Context
-import android.net.Uri
 import android.os.SystemClock
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -105,7 +105,7 @@ class DualTrackSyncController(
         stopPlayback()
         cachedRaw = raw
         currentConfig = config
-        val builder = MediaItem.Builder().setUri(Uri.parse(raw.sourceUri))
+        val builder = MediaItem.Builder().setUri(raw.sourceUri.toUri())
         if (raw.clipStartSec > 0.0 || raw.clipEndSec != null) {
             val clipBuilder = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs((raw.clipStartSec * 1000.0).toLong().coerceAtLeast(0L))

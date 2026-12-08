@@ -114,7 +114,7 @@ class AudioTranscribeWorker(
         }
 
         return when {
-            outputData != null -> Result.success(outputData!!)
+            outputData != null -> Result.success(outputData)
             failureCode == ERROR_CODE_AUDIO_TOO_LONG -> Result.failure(
                 workDataOf(
                     KEY_ERROR_MESSAGE to (failureMessage ?: "Audio too long"),

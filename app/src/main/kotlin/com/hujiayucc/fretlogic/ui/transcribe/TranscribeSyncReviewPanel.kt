@@ -19,10 +19,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.hujiayucc.fretlogic.ui.components.FretSlider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -92,7 +92,7 @@ internal fun TranscribeSyncReviewPanel(
                     )
                 }
                 val durMs = syncState.durationMs.coerceAtLeast(1L)
-                Slider(
+                FretSlider(
                     value = (syncState.currentAudioMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f),
                     onValueChange = { frac -> onSeekAudioMs((frac * durMs).toLong()) },
                     modifier = Modifier.weight(1f)
@@ -158,7 +158,7 @@ internal fun TranscribeSyncReviewPanel(
                     text = stringResource(R.string.transcribe_sync_mix),
                     style = MaterialTheme.typography.bodySmall
                 )
-                Slider(
+                FretSlider(
                     value = syncState.mixBalance,
                     onValueChange = onMixBalanceChanged,
                     modifier = Modifier.weight(1f)
@@ -220,7 +220,7 @@ internal fun TranscribeSyncReviewPanel(
                     },
                     contentPadding = PaddingValues(horizontal = 6.dp)
                 ) { Text("-10ms") }
-                Slider(
+                FretSlider(
                     value = cfg.gridOffsetSec.toFloat().coerceIn(0f, 1.5f),
                     onValueChange = { nextSec ->
                         onConfigRecompute(cfg.copy(gridOffsetSec = nextSec.toDouble()))
@@ -291,7 +291,7 @@ internal fun TranscribeSyncReviewPanel(
                     style = MaterialTheme.typography.bodySmall
                 )
                 val sensitivity = (1f - (cfg.cleanerMinConfidence / 0.6f)).coerceIn(0f, 1f)
-                Slider(
+                FretSlider(
                     value = sensitivity,
                     onValueChange = { sens ->
                         val minConf = ((1f - sens.coerceIn(0f, 1f)) * 0.6f)

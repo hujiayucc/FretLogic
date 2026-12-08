@@ -23,8 +23,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -704,6 +706,31 @@ fun TablatureScoreCanvas(
                             val normalized = entry.value.uppercase()
                             val parsedFret = normalized.toIntOrNull()
                             val canApplyEntry = normalized == "X" || (parsedFret != null && parsedFret in 0..maximumFret)
+                            val entryFieldState = remember(entry.id) { TextFieldState(entry.value) }
+                            val fretInputTransformation = remember(maximumFret) {
+                                InputTransformation {
+                                    val upper = asCharSequence().toString().uppercase()
+                                    val fret = upper.toIntOrNull()
+                                    if (upper.length <= 2 &&
+                                        (upper.isEmpty() || upper == "X" || (fret != null && fret in 0..maximumFret))
+                                    ) {
+                                        if (asCharSequence().toString() != upper) {
+                                            replace(0, length, upper)
+                                        }
+                                    } else {
+                                        if (fret != null && fret > maximumFret) {
+                                            currentInvalidFret.value?.invoke(maximumFret)
+                                        }
+                                        revertAllChanges()
+                                    }
+                                }
+                            }
+                            LaunchedEffect(entry.id, entryFieldState.text) {
+                                val currentText = entryFieldState.text.toString()
+                                if (inlineEntry?.id == entry.id && inlineEntry?.value != currentText) {
+                                    inlineEntry = entry.copy(value = currentText)
+                                }
+                            }
                             Row(
                                 modifier = Modifier
                                     .offset {
@@ -719,18 +746,7 @@ fun TablatureScoreCanvas(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 BasicTextField(
-                                    value = entry.value,
-                                    onValueChange = { value ->
-                                        val upper = value.uppercase()
-                                        val fret = upper.toIntOrNull()
-                                        if (upper.length <= 2 &&
-                                            (upper.isEmpty() || upper == "X" || (fret != null && fret in 0..maximumFret))
-                                        ) {
-                                            inlineEntry = entry.copy(value = upper)
-                                        } else if (fret != null && fret > maximumFret) {
-                                            currentInvalidFret.value?.invoke(maximumFret)
-                                        }
-                                    },
+                                    state = entryFieldState,
                                     modifier = Modifier
                                         .width(40.dp)
                                         .height(30.dp)
@@ -743,7 +759,8 @@ fun TablatureScoreCanvas(
                                             }
                                         }
                                         .semantics { contentDescription = inputDescription },
-                                    singleLine = true,
+                                    inputTransformation = fretInputTransformation,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     textStyle = TextStyle(
                                         color = theme.boardText,
                                         fontSize = 16.sp,
@@ -755,7 +772,7 @@ fun TablatureScoreCanvas(
                                         keyboardType = KeyboardType.Text,
                                         imeAction = ImeAction.Done
                                     ),
-                                    keyboardActions = KeyboardActions(onDone = { finishInlineEntry() })
+                                    onKeyboardAction = { finishInlineEntry() }
                                 )
                                 if (canApplyEntry) {
                                     Text(

@@ -248,7 +248,9 @@ class StemModelManager(
     }
 
     private fun writeMetadata(info: InstalledStemModelInfo) {
-        runCatching { metadataFile().writeText(metaJson.encodeToString(info)) }
+        try {
+            metadataFile().writeText(metaJson.encodeToString(info))
+        } catch (_: Exception) {}
     }
 
     private fun computeSha256(file: File): String {

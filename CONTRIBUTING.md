@@ -49,7 +49,7 @@ FretLogic/
 
 ### Prerequisites
 - **JDK**: Java 17
-- **Android SDK**: `platforms;android-37.0` and `build-tools;37.0.0` (AGP `8.13.2`, Kotlin `2.0.21`, Gradle `8.13`)
+- **Android SDK**: `platforms;android-37.2` and `build-tools;37.0.0` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`)
 - **Python 3**: Used by helper verification scripts in `scripts/`
 - **Node.js** *(optional)*: Useful for syntax checking `websize/js/app.js` when editing the website
 

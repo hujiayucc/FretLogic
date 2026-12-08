@@ -46,7 +46,7 @@ class TranscriptionPipeline(
 
                 var lastSepProgress = -1f
                 send(TranscriptionStage.Separating(0f))
-                val stem = separator!!.extractGuitarStem22050(stereo44100) { p ->
+                val stem = separator.extractGuitarStem22050(stereo44100) { p ->
                     val clamped = p.coerceIn(0f, 1f)
                     if (abs(clamped - lastSepProgress) >= 0.02f || clamped >= 1f) {
                         lastSepProgress = clamped

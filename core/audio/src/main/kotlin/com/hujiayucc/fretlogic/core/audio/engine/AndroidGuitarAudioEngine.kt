@@ -239,7 +239,7 @@ class AndroidGuitarAudioEngine(
         synchronized(trackLock) {
             val track = activeScoreTrack
             if (track != null && track.state == AudioTrack.STATE_INITIALIZED) {
-                runCatching { track.setVolume(clamped) }
+                try { track.setVolume(clamped) } catch (_: Exception) {}
             }
         }
     }
@@ -311,7 +311,7 @@ class AndroidGuitarAudioEngine(
                 Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
                 val requestedRate = qualityMode.config?.sampleRateHz ?: ScorePcmRenderer.SAMPLE_RATE
                 var output = openOutput(requestedRate, stereo = true) ?: return@Thread
-                runCatching { output.setVolume(scoreOutputVolume) }
+                try { output.setVolume(scoreOutputVolume) } catch (_: Exception) {}
                 if (!registerActiveTrack(output)) {
                     releaseAudioTrack(output)
                     return@Thread
@@ -336,7 +336,7 @@ class AndroidGuitarAudioEngine(
                     track = null
                     if (!running.get()) return@Thread
                     output = openOutput(requestedRate, stereo = true) ?: return@Thread
-                    runCatching { output.setVolume(scoreOutputVolume) }
+                    try { output.setVolume(scoreOutputVolume) } catch (_: Exception) {}
                     if (!registerActiveTrack(output)) {
                         releaseAudioTrack(output)
                         return@Thread

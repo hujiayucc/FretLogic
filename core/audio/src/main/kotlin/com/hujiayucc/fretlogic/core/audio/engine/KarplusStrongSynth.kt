@@ -668,7 +668,7 @@ class KarplusStrongSynth(
     }
 
     private fun computeFadeCoeff(fs: Int): Float =
-        exp(-4.0f / (FADE_OUT_SEC * fs)).toFloat()
+        exp(-4.0f / (FADE_OUT_SEC * fs))
 
     private fun smoothStep(t: Double): Double {
         val c = t.coerceIn(0.0, 1.0)

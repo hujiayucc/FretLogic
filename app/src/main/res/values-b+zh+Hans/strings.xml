@@ -454,11 +454,11 @@
     <string name="sharing_clipboard_body">复制会把备份文本写入系统剪贴板。剪贴板的历史和访问由 Android 管理，你可通过系统或输入法提供的剪贴板功能管理该副本。</string>
     <string name="components_intro">本清单列出发行构建中使用的主要库，以及可能处理应用数据的 Android 系统组件。</string>
     <string name="components_androidx">AndroidX 界面与生命周期组件</string>
-    <string name="components_androidx_body">提供方为 Android Jetpack（Google / Android 开源项目）。Compose UI 与 Foundation 1.7.5、Material 3 1.3.1、Activity Compose 1.9.3、AppCompat 1.7.0、Core KTX 1.15.0 和 Lifecycle 2.8.7 用于本机界面、应用语言和页面生命周期。AndroidX Startup 1.1.1 用于初始化本地运行组件，ProfileInstaller 1.3.1 用于处理本地启动配置。Emoji2 1.3.0 可能向系统字体提供方请求表情字体。</string>
+    <string name="components_androidx_body">提供方为 Android Jetpack（Google / Android 开源项目）。Compose UI 与 Foundation 1.13.1、Material 3 1.5.0、Activity Compose 1.13.0、AppCompat 1.8.0、Core KTX 1.19.1 和 Lifecycle 2.11.1 用于本机界面、应用语言和页面生命周期。AndroidX Startup 1.1.1 用于初始化本地运行组件，ProfileInstaller 1.4.0 用于处理本地启动配置。Emoji2 1.7.0 可能向系统字体提供方请求表情字体。</string>
     <string name="components_datastore">AndroidX Preferences DataStore</string>
-    <string name="components_datastore_body">提供方为 Android Jetpack（Google / Android 开源项目），版本 1.1.1。用于在本地应用存储中读写偏好及资料库。</string>
+    <string name="components_datastore_body">提供方为 Android Jetpack（Google / Android 开源项目），版本 1.3.0。用于在本地应用存储中读写偏好及资料库。</string>
     <string name="components_kotlin">Kotlin 与 kotlinx 库</string>
-    <string name="components_kotlin_body">提供方为 JetBrains。Kotlin 标准库 2.0.21、Coroutines 1.9.0 和 Serialization JSON 1.7.3 用于应用运行、异步处理及本机 JSON 编解码。</string>
+    <string name="components_kotlin_body">提供方为 JetBrains。Kotlin 标准库 2.5.0、Coroutines 1.11.0 和 Serialization JSON 1.13.0 用于应用运行、异步处理及本机 JSON 编解码。</string>
     <string name="components_android">Android 系统服务</string>
     <string name="components_android_body">设备上的 Android 系统提供文件选择器、剪贴板、分享面板、应用备份及音频播放。你选中的提供方或应用可处理交给它们的副本。AudioTrack 和 AudioManager 用于播放合成音频并管理音频焦点。</string>
     <string name="tab_scores">曲谱</string>
@@ -604,7 +604,7 @@
     <string name="transcribe_same_pitch_switch">同音换弦</string>
     <string name="transcribe_same_pitch_none">当前调弦与把位下暂无其他合法弦位。</string>
     <string name="components_transcribe">离线听曲扒谱组件</string>
-    <string name="components_transcribe_body">本地运行 Spotify Basic Pitch（Apache-2.0）、ONNX Runtime Mobile 1.22.0（MIT）、SpeexDSP 重采样（BSD-3-Clause）与 AndroidX WorkManager / Media3 ExoPlayer（Apache-2.0）。可选的 HTDemucs（MIT）伴奏分离仅在你主动安装模型包后于本机运行。</string>
+    <string name="components_transcribe_body">本地运行 Spotify Basic Pitch（Apache-2.0）、ONNX Runtime Mobile 1.32.0（MIT）、SpeexDSP 重采样（BSD-3-Clause）与 AndroidX WorkManager / Media3 ExoPlayer（Apache-2.0）。可选的 HTDemucs（MIT）伴奏分离仅在你主动安装模型包后于本机运行。</string>
     <string name="transcribe_tap_tempo">点按测速</string>
     <string name="transcribe_waveform_drag_hint">左右拖动波形网格以对齐第一拍</string>
     <string name="components_transcribe_licenses">查看开源协议全文</string>

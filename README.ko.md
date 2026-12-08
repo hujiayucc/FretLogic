@@ -7,7 +7,7 @@
     <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="공식 사이트" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/releases"><img src="https://img.shields.io/github/v/release/hujiayucc/FretLogic?label=Release&color=16A34A" alt="GitHub Release" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
-    <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
+    <img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.5.0" />
     <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="GNU GPLv3 라이선스" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/stargazers"><img src="https://img.shields.io/github/stars/hujiayucc/FretLogic?style=flat" alt="GitHub Stars" /></a>
@@ -112,13 +112,13 @@ FretLogic/
 ## 기술 스택 및 요구 사항
 
 - **Android**: Min SDK 26 (Android 8.0+), Target / Compile SDK 37
-- **언어**: Kotlin `2.0.21` (JVM Target 17)
-- **UI**: Jetpack Compose (BOM `2024.10.01`), Material 3
-- **저장소**: AndroidX Preferences DataStore `1.1.1`, `kotlinx-serialization-json` `1.7.3`
+- **언어**: Kotlin `2.5.0` (JVM Target 17)
+- **UI**: Jetpack Compose (BOM `2026.12.00`), Material 3
+- **저장소**: AndroidX Preferences DataStore `1.3.0`, `kotlinx-serialization-json` `1.13.0`
 - **온디바이스 OCR**: Google ML Kit Latin Text Recognition `16.0.1`
-- **온디바이스 오디오 채보**: ONNX Runtime Mobile `1.22.0`(16 KB 페이지 정렬), Spotify Basic Pitch(`Apache-2.0`), SpeexDSP(`BSD-3-Clause`), AndroidX WorkManager `2.10.0`, Media3 ExoPlayer `1.5.1`(선택형 온디맨드 HTDemucs `MIT` 스템 분리)
+- **온디바이스 오디오 채보**: ONNX Runtime Mobile `1.32.0`(16 KB 페이지 정렬), Spotify Basic Pitch(`Apache-2.0`), SpeexDSP(`BSD-3-Clause`), AndroidX WorkManager `2.12.0`, Media3 ExoPlayer `1.11.1`(선택형 온디맨드 HTDemucs `MIT` 스템 분리)
 - **네이티브 빌드**: Android NDK `27.0.12077973`, CMake `3.22.1`(`:core:transcribe` JNI 리샘플러용)
-- **빌드 시스템**: Gradle `8.13` / Android Gradle Plugin `8.13.2`
+- **빌드 시스템**: Gradle `9.9.3` / Android Gradle Plugin `9.5.3`
 
 ---
 

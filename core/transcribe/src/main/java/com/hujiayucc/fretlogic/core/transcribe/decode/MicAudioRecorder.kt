@@ -64,7 +64,7 @@ class MicAudioRecorder {
                     }
                 }
             } finally {
-                runCatching { recorder.stop() }
+                try { recorder.stop() } catch (_: Exception) {}
                 recorder.release()
                 writeWavHeader(raf, sampleRate, totalPcmBytes)
             }

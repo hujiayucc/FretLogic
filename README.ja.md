@@ -7,7 +7,7 @@
     <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="公式サイト" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/releases"><img src="https://img.shields.io/github/v/release/hujiayucc/FretLogic?label=Release&color=16A34A" alt="GitHub Release" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
-    <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0.21" />
+    <img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.5.0" />
     <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="GNU GPLv3 ライセンス" /></a>
     <a href="https://github.com/hujiayucc/FretLogic/stargazers"><img src="https://img.shields.io/github/stars/hujiayucc/FretLogic?style=flat" alt="GitHub Stars" /></a>
@@ -112,13 +112,13 @@ FretLogic/
 ## 技術スタック・動作要件
 
 - **Android**：Min SDK 26（Android 8.0+）、Target / Compile SDK 37
-- **言語**：Kotlin `2.0.21`（JVM Target 17）
-- **UI フレームワーク**：Jetpack Compose（BOM `2024.10.01`）、Material 3
-- **データ永続化**：AndroidX Preferences DataStore `1.1.1`、`kotlinx-serialization-json` `1.7.3`
+- **言語**：Kotlin `2.5.0`（JVM Target 17）
+- **UI フレームワーク**：Jetpack Compose（BOM `2026.12.00`）、Material 3
+- **データ永続化**：AndroidX Preferences DataStore `1.3.0`、`kotlinx-serialization-json` `1.13.0`
 - **端末内 OCR**：Google ML Kit Latin Text Recognition `16.0.1`
-- **端末内音声採譜**：ONNX Runtime Mobile `1.22.0`（16 KB ページアライン対応）、Spotify Basic Pitch（`Apache-2.0`）、SpeexDSP（`BSD-3-Clause`）、AndroidX WorkManager `2.10.0`、Media3 ExoPlayer `1.5.1`（選択式オンデマンド HTDemucs `MIT` ステム分離）
+- **端末内音声採譜**：ONNX Runtime Mobile `1.32.0`（16 KB ページアライン対応）、Spotify Basic Pitch（`Apache-2.0`）、SpeexDSP（`BSD-3-Clause`）、AndroidX WorkManager `2.12.0`、Media3 ExoPlayer `1.11.1`（選択式オンデマンド HTDemucs `MIT` ステム分離）
 - **ネイティブビルド**：Android NDK `27.0.12077973`、CMake `3.22.1`（`:core:transcribe` JNI リサンプラ用）
-- **ビルドシステム**：Gradle `8.13` / Android Gradle Plugin `8.13.2`
+- **ビルドシステム**：Gradle `9.9.3` / Android Gradle Plugin `9.5.3`
 
 ---
 

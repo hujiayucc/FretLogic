@@ -145,7 +145,7 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
                 TextButton({ dismiss(); openReference(reference) }) { Text(stringResource(reference.title)) }
             }
             TextButton({
-                runCatching { uriHandler.openUri("https://github.com/hujiayucc/FretLogic") }
+                try { uriHandler.openUri("https://github.com/hujiayucc/FretLogic") } catch (_: Exception) {}
             }) { Text(stringResource(R.string.label_github_repo)) }
             Spacer(Modifier.height(12.dp))
         }
@@ -304,7 +304,7 @@ internal fun BackupDialog(container: AppContainer, dismiss: () -> Unit) {
     }
     fun preview(raw: String) {
         require(raw.length <= 2_000_000)
-        FretLogicBackupCodec.decode(raw).getOrThrow()
+        FretLogicBackupCodec.decode(raw).exceptionOrNull()?.let { throw it }
         pendingText = raw
     }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->

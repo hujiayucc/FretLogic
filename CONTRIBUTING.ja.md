@@ -49,7 +49,7 @@ FretLogic/
 
 ### 前提要件
 - **JDK**：Java 17
-- **Android SDK**：`platforms;android-37.0` および `build-tools;37.0.0`（AGP `8.13.2`、Kotlin `2.0.21`、Gradle `8.13`）
+- **Android SDK**：`platforms;android-37.2` および `build-tools;37.0.0`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`）
 - **Python 3**：`scripts/` 配下の検証スクリプト実行に使用
 - **Node.js** *（任意）*：`websize/js/app.js` 編集時の構文チェックに使用
 

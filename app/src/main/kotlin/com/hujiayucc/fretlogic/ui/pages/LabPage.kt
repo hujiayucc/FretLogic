@@ -126,9 +126,9 @@ internal fun LabPage(container: AppContainer, tuning: Tuning, onReady: () -> Uni
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         Text(stringResource(R.string.label_bpm, bpm))
-        Slider(
-            bpm.toFloat(),
-            {
+        FretSlider(
+            value = bpm.toFloat(),
+            onValueChange = {
                 bpm = it.roundToInt()
             },
             modifier = Modifier.weight(1f),

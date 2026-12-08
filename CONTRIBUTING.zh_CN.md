@@ -49,7 +49,7 @@ FretLogic/
 
 ### 基础环境要求
 - **JDK**：Java 17
-- **Android SDK**：`platforms;android-37.0` 与 `build-tools;37.0.0`（AGP `8.13.2`、Kotlin `2.0.21`、Gradle `8.13`）
+- **Android SDK**：`platforms;android-37.2` 与 `build-tools;37.0.0`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`）
 - **Python 3**：用于运行 `scripts/` 下的本地校验脚本
 - **Node.js** *（可选）*：修改 `websize/js/app.js` 时用于本地语法检查
 

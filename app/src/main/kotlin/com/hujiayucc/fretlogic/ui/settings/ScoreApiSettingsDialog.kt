@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -46,6 +46,7 @@ internal fun ScoreApiSettingsDialog(container: AppContainer, dismiss: () -> Unit
     val store = container.scoreApiStore
     val scope = rememberCoroutineScope()
     var base by remember { mutableStateOf("") }
+    val keyState = rememberTextFieldState()
     var key by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var effort by remember { mutableStateOf("") }
@@ -58,6 +59,16 @@ internal fun ScoreApiSettingsDialog(container: AppContainer, dismiss: () -> Unit
     var modelsLoaded by remember { mutableStateOf(false) }
     var models by remember { mutableStateOf(emptyList<String>()) }
     var modelError by remember { mutableStateOf(false) }
+    LaunchedEffect(keyState) {
+        snapshotFlow { keyState.text.toString() }.collect { currentKey ->
+            if (key != currentKey) {
+                key = currentKey
+                models = emptyList()
+                modelsLoaded = false
+                modelMenuOpen = false
+            }
+        }
+    }
     var error by remember { mutableStateOf(false) }
     val theme = LocalFretLogicTheme.current
     val effortGradient = effortGradientColors(
@@ -222,15 +233,14 @@ internal fun ScoreApiSettingsDialog(container: AppContainer, dismiss: () -> Unit
                             )
                         }
                     })
-                OutlinedTextField(key, {
-                    key = it
-                    models = emptyList()
-                    modelsLoaded = false
-                    modelMenuOpen = false
-                }, Modifier.fillMaxWidth(), enabled = !busy && !fetchingModels, singleLine = true,
+                OutlinedSecureTextField(
+                    state = keyState,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && !fetchingModels,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    visualTransformation = PasswordVisualTransformation(), label = { Text(stringResource(R.string.ai_api_key)) },
-                    supportingText = if (hasSavedKey) ({ Text(stringResource(R.string.ai_saved_key)) }) else null)
+                    label = { Text(stringResource(R.string.ai_api_key)) },
+                    supportingText = if (hasSavedKey) ({ Text(stringResource(R.string.ai_saved_key)) }) else null
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         val matchingModels = models.filter { it.contains(model.trim(), ignoreCase = true) }
@@ -300,19 +310,31 @@ internal fun ScoreApiSettingsDialog(container: AppContainer, dismiss: () -> Unit
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             BoxWithConstraints(Modifier.fillMaxWidth()) {
                                 val thumbSideSpace = 16.dp
+                                val sliderState = remember(effortLevels.size) {
+                                    SliderState(
+                                        value = effortIndex + 0.5f,
+                                        steps = effortLevels.size * 2 - 1,
+                                        trackRange = 0f..effortLevels.size.toFloat()
+                                    )
+                                }
+                                LaunchedEffect(effortIndex) {
+                                    val targetValue = effortIndex + 0.5f
+                                    if (sliderState.value != targetValue) {
+                                        sliderState.value = targetValue
+                                    }
+                                }
                                 Slider(
-                                    value = effortIndex + 0.5f,
-                                    modifier = Modifier.requiredWidth(maxWidth + thumbSideSpace * 2),
+                                    state = sliderState,
                                     onValueChange = { position ->
+                                        sliderState.value = position
                                         val selectedIndex = (position - 0.5f).roundToInt()
                                             .coerceIn(effortLevels.indices)
                                         effort = effortLevels[selectedIndex]
                                     },
-                                    valueRange = 0f..effortLevels.size.toFloat(),
-                                    steps = effortLevels.size * 2 - 1,
+                                    modifier = Modifier.requiredWidth(maxWidth + thumbSideSpace * 2),
                                     enabled = !fetchingModels,
                                     thumb = { EffortSliderThumb() },
-                                    track = { sliderState -> EffortSliderTrack(sliderState, effortLevels.size) }
+                                    track = { state -> EffortSliderTrack(state, effortLevels.size) }
                                 )
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -403,8 +425,7 @@ private fun EffortSliderTrack(state: SliderState, anchorCount: Int) {
         colors.primaryContainer,
         colors.primary
     )
-    val fraction = ((state.value - state.valueRange.start) /
-        (state.valueRange.endInclusive - state.valueRange.start)).coerceIn(0f, 1f)
+    val fraction = state.coercedValueAsFraction.coerceIn(0f, 1f)
     Canvas(Modifier.fillMaxWidth().height(20.dp)) {
         val leftTrim = 12.dp.toPx()
         val rightTrim = 11.5.dp.toPx()
