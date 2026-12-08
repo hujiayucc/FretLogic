@@ -107,6 +107,42 @@ class AppUpdateCheckerTest {
     }
 
     @Test
+    fun websiteManifestParsesOptionalReleaseNotes() {
+        val withoutNotes = parseWebsiteManifest(
+            sampleWebsiteManifest,
+            UpdateSource.WEBSITE,
+            AppUpdateEndpoints.WEBSITE_HOME_URL
+        )
+        assertNull(withoutNotes.releaseNotes)
+
+        val withBlankNotes = sampleWebsiteManifest.replace(
+            "\"files\": [",
+            "\"releaseNotes\": \"   \\n  \",\n  \"files\": ["
+        )
+        assertNull(
+            parseWebsiteManifest(
+                withBlankNotes,
+                UpdateSource.WEBSITE,
+                AppUpdateEndpoints.WEBSITE_HOME_URL
+            ).releaseNotes
+        )
+
+        val withNotes = sampleWebsiteManifest.replace(
+            "\"files\": [",
+            "\"releaseNotes\": \"### Features\\n\\n- **transcribe**: offline audio-to-tab\",\n  \"files\": ["
+        )
+        val parsed = parseWebsiteManifest(
+            withNotes,
+            UpdateSource.WEBSITE,
+            AppUpdateEndpoints.WEBSITE_HOME_URL
+        )
+        assertEquals(
+            "### Features\n\n- **transcribe**: offline audio-to-tab",
+            parsed.releaseNotes
+        )
+    }
+
+    @Test
     fun githubReleaseFiltersApkAndRejectsInsecureUrls() {
         val info = parseGitHubLatestRelease(sampleGitHubRelease)
         assertEquals(UpdateSource.GITHUB, info.source)
@@ -115,6 +151,130 @@ class AppUpdateCheckerTest {
         assertEquals("Added Japanese localization.", info.releaseNotes)
         assertEquals(3, info.files.size)
         assertEquals("app-release-armeabi-v7a.apk", selectBestAsset(info.files, listOf("armeabi-v7a"))?.fileName)
+    }
+
+    @Test
+    fun githubReleaseExtractsMarkedChangelogSection() {
+        val markedBody = """
+            <!-- fretlogic:changelog:begin -->
+            ### Features
+            - **transcribe** Offline audio-to-tab pipeline
+            <!-- fretlogic:changelog:end -->
+
+            <div align="center">
+            [![Release Downloads](https://img.shields.io/github/downloads/hujiayucc/FretLogic/2-1.0.1/total)](https://github.com/hujiayucc/FretLogic/releases/tag/2-1.0.1)
+            </div>
+
+            <details>
+            <summary><strong>Checksums</strong></summary>
+            </details>
+        """.trimIndent()
+        val escapedBody = markedBody
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+        val markedRelease = sampleGitHubRelease.replace(
+            "\"body\": \"Added Japanese localization.\"",
+            "\"body\": \"$escapedBody\""
+        )
+        val info = parseGitHubLatestRelease(markedRelease)
+        assertEquals(
+            "### Features\n- **transcribe** Offline audio-to-tab pipeline",
+            info.releaseNotes
+        )
+    }
+
+    @Test
+    fun websiteManifestResolvesLocalizedReleaseNotes() {
+        val localizedManifest = sampleWebsiteManifest.replace(
+            "\"files\": [",
+            """
+            "releaseNotes": "### Features\n- English fallback",
+            "releaseNotesI18n": {
+              "en": "### Features\n- English note",
+              "zh-Hans": "### 新功能\n- 简体中文说明",
+              "zh-Hant": "### 新功能\n- 繁體中文說明",
+              "ja": "### 新機能\n- 日本語ノート",
+              "es": "### Novedades\n- Nota en español",
+              "ko": "### 새로운 기능\n- 한국어 노트"
+            },
+            "files": [
+            """.trimIndent()
+        )
+        assertEquals(
+            "### 新功能\n- 简体中文说明",
+            parseWebsiteManifest(localizedManifest, UpdateSource.WEBSITE, AppUpdateEndpoints.WEBSITE_HOME_URL, "zh-CN").releaseNotes
+        )
+        assertEquals(
+            "### 新功能\n- 繁體中文說明",
+            parseWebsiteManifest(localizedManifest, UpdateSource.WEBSITE, AppUpdateEndpoints.WEBSITE_HOME_URL, "zh-TW").releaseNotes
+        )
+        assertEquals(
+            "### 新機能\n- 日本語ノート",
+            parseWebsiteManifest(localizedManifest, UpdateSource.WEBSITE, AppUpdateEndpoints.WEBSITE_HOME_URL, "ja-JP").releaseNotes
+        )
+        assertEquals(
+            "### Novedades\n- Nota en español",
+            parseWebsiteManifest(localizedManifest, UpdateSource.WEBSITE, AppUpdateEndpoints.WEBSITE_HOME_URL, "es-MX").releaseNotes
+        )
+        assertEquals(
+            "### 새로운 기능\n- 한국어 노트",
+            parseWebsiteManifest(localizedManifest, UpdateSource.WEBSITE, AppUpdateEndpoints.WEBSITE_HOME_URL, "ko-KR").releaseNotes
+        )
+        assertEquals(
+            "### Features\n- English note",
+            parseWebsiteManifest(localizedManifest, UpdateSource.WEBSITE, AppUpdateEndpoints.WEBSITE_HOME_URL, "fr-FR").releaseNotes
+        )
+    }
+
+    @Test
+    fun githubReleaseExtractsLocaleSpecificChangelogSection() {
+        val multilingualBody = """
+            <!-- fretlogic:changelog:en:begin -->
+            ### Features
+            - **transcribe** Offline audio-to-tab pipeline
+            <!-- fretlogic:changelog:en:end -->
+
+            <details>
+            <summary><strong>简体中文</strong></summary>
+
+            <!-- fretlogic:changelog:zh-Hans:begin -->
+            ### 新功能
+            - **transcribe** 离线音频转六线谱管线
+            <!-- fretlogic:changelog:zh-Hans:end -->
+
+            </details>
+
+            <details>
+            <summary><strong>日本語</strong></summary>
+
+            <!-- fretlogic:changelog:ja:begin -->
+            ### 新機能
+            - **transcribe** オフライン音声→TAB譜変換
+            <!-- fretlogic:changelog:ja:end -->
+
+            </details>
+        """.trimIndent()
+        val escapedBody = multilingualBody
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+        val releaseJson = sampleGitHubRelease.replace(
+            "\"body\": \"Added Japanese localization.\"",
+            "\"body\": \"$escapedBody\""
+        )
+        assertEquals(
+            "### 新功能\n- **transcribe** 离线音频转六线谱管线",
+            parseGitHubLatestRelease(releaseJson, "zh-CN").releaseNotes
+        )
+        assertEquals(
+            "### 新機能\n- **transcribe** オフライン音声→TAB譜変換",
+            parseGitHubLatestRelease(releaseJson, "ja-JP").releaseNotes
+        )
+        assertEquals(
+            "### Features\n- **transcribe** Offline audio-to-tab pipeline",
+            parseGitHubLatestRelease(releaseJson, "ko-KR").releaseNotes
+        )
     }
 
     @Test

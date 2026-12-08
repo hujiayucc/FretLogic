@@ -71,6 +71,7 @@ internal class AppUpdateChecker(
     private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
     private val currentVersionName: String = BuildConfig.VERSION_NAME,
     private val supportedAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    private val preferredLocaleTag: String = Locale.getDefault().toLanguageTag(),
     private val websiteManifestUrl: String = AppUpdateEndpoints.WEBSITE_MANIFEST_URL,
     private val githubReleaseApiUrl: String = AppUpdateEndpoints.GITHUB_LATEST_RELEASE_API_URL,
     private val githubPagesManifestUrl: String = AppUpdateEndpoints.GITHUB_PAGES_MANIFEST_URL,
@@ -85,7 +86,12 @@ internal class AppUpdateChecker(
                 if (reply.statusCode !in 200..299) {
                     throw IOException("HTTP ${reply.statusCode}")
                 }
-                parseWebsiteManifest(reply.body, source, AppUpdateEndpoints.WEBSITE_HOME_URL)
+                parseWebsiteManifest(
+                    body = reply.body,
+                    source = source,
+                    fallbackReleasePage = AppUpdateEndpoints.WEBSITE_HOME_URL,
+                    preferredLocaleTag = preferredLocaleTag
+                )
             }
             UpdateSource.GITHUB -> fetchGitHubUpdateInfo()
         }
@@ -105,7 +111,7 @@ internal class AppUpdateChecker(
         }
         apiReply.getOrNull()?.let { reply ->
             if (reply.statusCode in 200..299) {
-                return parseGitHubLatestRelease(reply.body)
+                return parseGitHubLatestRelease(reply.body, preferredLocaleTag)
             }
             if (reply.statusCode != 403 && reply.statusCode != 429) {
                 throw IOException("HTTP ${reply.statusCode}")
@@ -116,7 +122,8 @@ internal class AppUpdateChecker(
                 return parseWebsiteManifest(
                     body = pagesReply.body,
                     source = UpdateSource.GITHUB,
-                    fallbackReleasePage = AppUpdateEndpoints.GITHUB_RELEASES_PAGE_URL
+                    fallbackReleasePage = AppUpdateEndpoints.GITHUB_RELEASES_PAGE_URL,
+                    preferredLocaleTag = preferredLocaleTag
                 )
             }
             throw IOException("HTTP ${reply.statusCode}")
@@ -165,7 +172,8 @@ internal class AppUpdateChecker(
 internal fun parseWebsiteManifest(
     body: String,
     source: UpdateSource,
-    fallbackReleasePage: String
+    fallbackReleasePage: String,
+    preferredLocaleTag: String = "en"
 ): AppUpdateInfo {
     val root = parseJsonObject(body)
     val tag = root.stringOrNull("tag").orEmpty()
@@ -212,12 +220,15 @@ internal fun parseWebsiteManifest(
         publishedAt = root.stringOrNull("publishedAt"),
         certSha256 = root.stringOrNull("certSha256"),
         releasePageUrl = releasePageUrl,
-        releaseNotes = null,
+        releaseNotes = resolveManifestReleaseNotes(root, preferredLocaleTag),
         files = assets
     )
 }
 
-internal fun parseGitHubLatestRelease(body: String): AppUpdateInfo {
+internal fun parseGitHubLatestRelease(
+    body: String,
+    preferredLocaleTag: String = "en"
+): AppUpdateInfo {
     val root = parseJsonObject(body)
     val tag = root.stringOrNull("tag_name")
         ?: throw IOException("GitHub release is missing tag_name")
@@ -253,9 +264,75 @@ internal fun parseGitHubLatestRelease(body: String): AppUpdateInfo {
         publishedAt = root.stringOrNull("published_at"),
         certSha256 = null,
         releasePageUrl = htmlUrl,
-        releaseNotes = root.stringOrNull("body")?.takeIf(String::isNotBlank),
+        releaseNotes = extractChangelogSection(root.stringOrNull("body"), preferredLocaleTag),
         files = assets
     )
+}
+
+private const val LEGACY_CHANGELOG_BEGIN_MARKER = "<!-- fretlogic:changelog:begin -->"
+private const val LEGACY_CHANGELOG_END_MARKER = "<!-- fretlogic:changelog:end -->"
+
+internal fun normalizeReleaseNotesLocale(localeTag: String?): String {
+    val normalized = localeTag?.trim()?.replace('_', '-')?.lowercase(Locale.ROOT).orEmpty()
+    return when {
+        normalized.startsWith("zh-hant") ||
+            normalized.startsWith("zh-tw") ||
+            normalized.startsWith("zh-hk") ||
+            normalized.startsWith("zh-mo") ||
+            (normalized.startsWith("zh") && normalized.contains("hant")) -> "zh-Hant"
+        normalized.startsWith("zh") -> "zh-Hans"
+        normalized.startsWith("ja") -> "ja"
+        normalized.startsWith("es") -> "es"
+        normalized.startsWith("ko") -> "ko"
+        else -> "en"
+    }
+}
+
+private fun resolveManifestReleaseNotes(root: JsonObject, preferredLocaleTag: String): String? {
+    val i18n = root["releaseNotesI18n"] as? JsonObject
+    if (i18n != null) {
+        val canonical = normalizeReleaseNotesLocale(preferredLocaleTag)
+        i18n.stringOrNull(canonical)?.takeIf(String::isNotBlank)?.let { return it }
+        if (canonical != "en") {
+            i18n.stringOrNull("en")?.takeIf(String::isNotBlank)?.let { return it }
+        }
+        i18n.keys.firstNotNullOfOrNull { key ->
+            i18n.stringOrNull(key)?.takeIf(String::isNotBlank)
+        }?.let { return it }
+    }
+    return root.stringOrNull("releaseNotes")?.takeIf(String::isNotBlank)
+}
+
+private fun extractBetweenMarkers(raw: String, beginMarker: String, endMarker: String): String? {
+    val beginIdx = raw.indexOf(beginMarker)
+    if (beginIdx < 0) return null
+    val contentStart = beginIdx + beginMarker.length
+    val endIdx = raw.indexOf(endMarker, contentStart)
+    if (endIdx < contentStart) return null
+    return raw.substring(contentStart, endIdx).trim().takeIf(String::isNotEmpty)
+}
+
+internal fun extractChangelogSection(raw: String?, preferredLocaleTag: String = "en"): String? {
+    if (raw.isNullOrBlank()) return null
+    val canonical = normalizeReleaseNotesLocale(preferredLocaleTag)
+    extractBetweenMarkers(
+        raw = raw,
+        beginMarker = "<!-- fretlogic:changelog:$canonical:begin -->",
+        endMarker = "<!-- fretlogic:changelog:$canonical:end -->"
+    )?.let { return it }
+    if (canonical != "en") {
+        extractBetweenMarkers(
+            raw = raw,
+            beginMarker = "<!-- fretlogic:changelog:en:begin -->",
+            endMarker = "<!-- fretlogic:changelog:en:end -->"
+        )?.let { return it }
+    }
+    extractBetweenMarkers(
+        raw = raw,
+        beginMarker = LEGACY_CHANGELOG_BEGIN_MARKER,
+        endMarker = LEGACY_CHANGELOG_END_MARKER
+    )?.let { return it }
+    return raw.trim().takeIf(String::isNotEmpty)
 }
 
 internal data class ParsedReleaseTag(val versionCode: Int?, val versionName: String?)

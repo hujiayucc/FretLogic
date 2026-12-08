@@ -73,7 +73,7 @@ jobs:
           test -x "$sdkmanager" || { echo "sdkmanager not found under ANDROID_HOME=$ANDROID_HOME" >&2; exit 1; }
           set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
-          yes | "$sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"
+          yes | "$sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
           set -o pipefail
 
       - name: Set up Gradle
@@ -207,12 +207,27 @@ jobs:
           print("Generated latest.json with ossBase:", oss_base or "(disabled)")
           PY
 
+      - name: Generate release notes
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION_NAME: ${{ steps.version.outputs.name }}
+          REPO_SLUG: ${{ github.repository }}
+        run: >-
+          python3 -B scripts/generate_release_notes.py
+          --tag "$RELEASE_TAG"
+          --version "$RELEASE_VERSION_NAME"
+          --repo "$REPO_SLUG"
+          --target-ref "$RELEASE_TAG"
+          --manifest app/build/outputs/apk/release/latest.json
+          --out-body app/build/outputs/apk/release/release-notes.md
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.title }}
-          generate_release_notes: true
+          body_path: app/build/outputs/apk/release/release-notes.md
+          generate_release_notes: false
           files: |
             app/build/outputs/apk/release/app-release-arm64-v8a.apk
             app/build/outputs/apk/release/app-release-armeabi-v7a.apk

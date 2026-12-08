@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +56,9 @@ internal fun updateSourceOptions(): List<String> =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppUpdateDialog(container: AppContainer, dismiss: () -> Unit) {
-    val checker = remember { AppUpdateChecker() }
+    val resources = LocalResources.current
+    val localeTag = resources.configuration.locales[0]?.toLanguageTag().orEmpty()
+    val checker = remember(localeTag) { AppUpdateChecker(preferredLocaleTag = localeTag) }
     val uriHandler = LocalUriHandler.current
     val selectedSource = container.preferences.updateSource
     var checkRequestId by rememberSaveable { mutableIntStateOf(0) }
@@ -63,7 +66,7 @@ internal fun AppUpdateDialog(container: AppContainer, dismiss: () -> Unit) {
     var result by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
     var errorDetail by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selectedSource, checkRequestId) {
+    LaunchedEffect(selectedSource, checkRequestId, localeTag) {
         checking = true
         result = null
         errorDetail = null
@@ -207,35 +210,38 @@ internal fun AppUpdateDialog(container: AppContainer, dismiss: () -> Unit) {
                             ) {
                                 val ossUrl = current.preferredAsset?.ossUrl
                                 val githubUrl = current.preferredAsset?.githubUrl
+                                fun openUriSafely(url: String) {
+                                    try { uriHandler.openUri(url) } catch (_: Exception) {}
+                                }
                                 if (ossUrl != null) {
-                                    Button(onClick = { runCatching { uriHandler.openUri(ossUrl) } }) {
+                                    Button(onClick = { openUriSafely(ossUrl) }) {
                                         Text(stringResource(R.string.update_download_oss))
                                     }
-                                    OutlinedButton(onClick = {
-                                        runCatching { uriHandler.openUri(AppUpdateEndpoints.WEBSITE_HOME_URL) }
-                                    }) {
+                                    OutlinedButton(onClick = { openUriSafely(AppUpdateEndpoints.WEBSITE_HOME_URL) }) {
                                         Text(stringResource(R.string.update_open_website))
                                     }
                                     githubUrl?.let { ghApk ->
-                                        TextButton(onClick = { runCatching { uriHandler.openUri(ghApk) } }) {
+                                        TextButton(onClick = { openUriSafely(ghApk) }) {
                                             Text(stringResource(R.string.update_open_github))
                                         }
                                     }
                                 } else if (githubUrl != null) {
-                                    Button(onClick = { runCatching { uriHandler.openUri(githubUrl) } }) {
+                                    Button(onClick = { openUriSafely(githubUrl) }) {
                                         Text(stringResource(R.string.update_download_direct))
                                     }
-                                    TextButton(onClick = { runCatching { uriHandler.openUri(info.releasePageUrl) } }) {
+                                    TextButton(onClick = { openUriSafely(info.releasePageUrl) }) {
                                         Text(releaseLinkLabel)
                                     }
                                 } else {
-                                    Button(onClick = { runCatching { uriHandler.openUri(info.releasePageUrl) } }) {
+                                    Button(onClick = { openUriSafely(info.releasePageUrl) }) {
                                         Text(releaseLinkLabel)
                                     }
                                 }
                             }
                         } else {
-                            TextButton(onClick = { runCatching { uriHandler.openUri(info.releasePageUrl) } }) {
+                            TextButton(onClick = {
+                                try { uriHandler.openUri(info.releasePageUrl) } catch (_: Exception) {}
+                            }) {
                                 Text(releaseLinkLabel)
                             }
                         }
