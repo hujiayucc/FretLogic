@@ -26,21 +26,23 @@ FretLogic/
 ├── core/
 │   ├── theory/     # 纯 Kotlin/JVM 乐理引擎（严禁引入 Android Framework 依赖）
 │   ├── audio/      # 实时吉他音频合成引擎与离线 PCM/WAV 渲染导出
-│   └── score/      # 曲谱编解码（TAB/ChordPro/JSON）与可选用户自配 AI 客户端
-├── scripts/        # 自动化校验脚本（verify_i18n.py、verify_audio.py、verify_device.sh）
+│   ├── score/      # 曲谱编解码（TAB/ChordPro/JSON）与可选用户自配 AI 客户端
+│   └── transcribe/ # 离线音频转六线谱管线（Basic Pitch ONNX、NDK/CMake C++ DSP、可选 HTDemucs 分轨）
+├── docs/releases/  # 可选 6 语言版本更新日志 JSON（供 Android Release CI 自动读取）
+├── scripts/        # 自动化与校验脚本（verify_i18n.py、verify_audio.py、verify_device.sh、generate_release_notes.py）
 └── websize/        # 静态官网页面（zh-CN / zh-TW / en / ja / es / ko 六语、子集化 WOFF2 字体、latest.json）
 ```
 
 ### 核心红线
-1. **离线优先与零隐私采集**：应用无账号、无广告、无数据统计、无后台遥测；外部网络请求仅允许在用户主动触发对应功能时发起（例如 `:core:score` 中的 AI 请求或用户手动触发的更新检测）。
+1. **离线优先与零隐私采集**：应用无账号、无广告、无数据统计、无后台遥测；外部网络请求仅允许在用户主动触发对应功能时发起（例如 `:core:score` 中的 AI 请求、`:core:transcribe` 中的可选分轨模型下载，或用户手动触发的更新检测）。
 2. **保持 `:core:theory` 纯净**：`:core:theory` 使用 `org.jetbrains.kotlin.jvm` 插件构建，请勿引入 Android SDK 相关依赖。
-3. **六语资源严格同步**：新增或修改应用文案时，必须同步更新以下六个目录并在合并前通过校验：
-   - `app/src/main/res/values/strings.xml`（English）
-   - `app/src/main/res/values-b+zh+Hans/strings.xml`（简体中文）
-   - `app/src/main/res/values-b+zh+Hant/strings.xml`（繁體中文）
-   - `app/src/main/res/values-ja/strings.xml`（日本語）
-   - `app/src/main/res/values-es/strings.xml`（Español）
-   - `app/src/main/res/values-ko/strings.xml`（한국어）
+3. **六语资源严格同步**：新增或修改应用文案时，必须同步更新 `app/src/main/res/` 与 `core/score/src/main/res/` 下以下六个目录并在合并前通过 `python3 -B scripts/verify_i18n.py` 校验：
+   - `values/strings.xml`（English）
+   - `values-b+zh+Hans/strings.xml`（简体中文）
+   - `values-b+zh+Hant/strings.xml`（繁體中文）
+   - `values-ja/strings.xml`（日本語）
+   - `values-es/strings.xml`（Español）
+   - `values-ko/strings.xml`（한국어）
 4. **严禁提交敏感信息与本机配置**：切勿提交签名证书（`*.jks`、`*.keystore`）、`local.properties`、`keystore.properties`、`.env` 或任何 Token/密钥。
 
 ---
@@ -48,9 +50,9 @@ FretLogic/
 ## 本地开发环境配置
 
 ### 基础环境要求
-- **JDK**：Java 17
-- **Android SDK**：`platforms;android-37.2` 与 `build-tools;37.0.0`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`）
-- **Python 3**：用于运行 `scripts/` 下的本地校验脚本
+- **JDK**：Java 17（CI 使用 Temurin 17）
+- **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973` 与 `cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`，依赖版本统一收口在 `gradle/libs.versions.toml`）
+- **Python 3**：用于运行 `scripts/` 下的本地校验与发布日志生成脚本
 - **Node.js** *（可选）*：修改 `websize/js/app.js` 时用于本地语法检查
 
 ### 关于 `gradle.properties` 的构建提示
@@ -95,14 +97,33 @@ FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
 
 ---
 
+## GitHub Actions 与自动发布流程
+
+仓库通过 `.github/workflows/` 下的两个工作流自动完成发版与官网部署：
+
+### 1. Android Release（[build-release.yml](.github/workflows/build-release.yml)）
+- **触发条件**：推送符合 `^([1-9][0-9]*)-([0-9]+\.[0-9]+\.[0-9]+)$` 格式的 Tag（例如 `2-1.0.1` 对应 `versionCode=2`、`versionName=1.0.1`、Release 标题 `v1.0.1`），或手动触发 `workflow_dispatch` 并传入 `tag`。
+- **构建与签名校验**：在 `ubuntu-latest` + Temurin JDK 17 环境下安装 `platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973`、`cmake;3.22.1`，执行 `./gradlew :app:assembleRelease`（传入 `-Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/37.0.0/aapt2"`、`-PreleaseVersionCode`、`-PreleaseVersionName`）；随后校验 5 个架构 APK（`arm64-v8a`、`universal`、`armeabi-v7a`、`x86_64`、`x86`）内 `.so` ABI 是否精确匹配，并通过 `apksigner` 校验 v2/v3 签名，生成 `SHA256SUMS.txt` 与 `latest.json`。
+- **多语言更新日志**：调用 `python3 -B scripts/generate_release_notes.py` 对比上一版本 App Tag（自动跳过非版本 Tag 与 `chore(web): update release manifest`）。若存在 `docs/releases/<tag>.json`（或 `docs/releases/v<version>.json`），则渲染 6 语言发布页（默认展开 `en`，折叠 `zh-Hans` / `zh-Hant` / `ja` / `es` / `ko`）并将 `releaseNotes` 与 `releaseNotesI18n` 写入 `latest.json`；否则自动按英文 Conventional Commits 分类生成（并支持 annotated tag 说明或 `CHANGELOG.md` 亮点）。维护者可在打 Tag 前生成 6 语模板：
+  ```bash
+  python3 -B scripts/generate_release_notes.py --tag <tag> --repo hujiayucc/FretLogic --dump-template docs/releases/<tag>.json --out-body /tmp/release-notes.md
+  ```
+- **发布与密钥配置**：将 5 个 APK、`SHA256SUMS.txt` 和 `latest.json` 发布到 GitHub Releases。签名需配置 `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`（或对应的 `ANDROID_*` 别名）；若配置了 `OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_BUCKET`、`OSS_ENDPOINT`（及可选 `OSS_PREFIX`、`OSS_PUBLIC_BASE_URL`），还会自动同步上传到阿里云 OSS。最后自动将最新的 `websize/latest.json` 回写至 `main` 分支并触发 `pages.yml`。
+
+### 2. Deploy Pages（[pages.yml](.github/workflows/pages.yml)）
+- **触发条件**：推送至 `main` 且改动了 `websize/**` 或 `.github/workflows/pages.yml`、手动 `workflow_dispatch`，或由 `build-release.yml` 回写 `websize/latest.json` 后自动触发。
+- **执行动作**：将 `websize/` 打包上传并直接部署到 GitHub Pages。
+
+---
+
 ## Pull Request 与提交规范
 
 1. **分支管理**：Fork 本仓库后从 `main` 拉取功能或修复分支。
-2. **提交信息（Commit Message）**：建议遵循 Conventional Commits 风格，与仓库历史保持一致：
-   - 如 `feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`（可加作用域，例如 `chore(web): ...`）。
+2. **提交信息（Commit Message）**：建议遵循 Conventional Commits 风格，与仓库历史保持一致（发版时 `scripts/generate_release_notes.py` 会直接按类型归类）：
+   - 如 `feat:`、`fix:`、`perf:`、`refactor:`、`docs:`、`test:`、`ci:`、`chore:`（可加作用域，例如 `chore(web): ...`，破坏性变更可加 `!`）。
 3. **保持改动聚焦**：功能/修复 PR 中避免混入无关格式整理或大范围顺手改写。
 4. **注明验证情况**：在 PR 描述中说明改动涉及的模块以及实际执行并通过的命令。
-5. **版本发布说明**：正式发布由维护者推送 `<versionCode>-<versionName>`（如 `1-1.0.0`）格式 Tag 触发 `.github/workflows/build-release.yml` 自动完成，常规 PR 无需自行修改版本号或创建 Tag。
+5. **版本发布说明**：正式发布由维护者推送 `<versionCode>-<versionName>`（如 `2-1.0.1`）格式 Tag 触发 `.github/workflows/build-release.yml` 自动完成（详见上文「GitHub Actions 与自动发布流程」），常规 PR 无需自行修改版本号或创建 Tag。
 
 ---
 

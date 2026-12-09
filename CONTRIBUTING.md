@@ -26,21 +26,23 @@ FretLogic/
 ├── core/
 │   ├── theory/     # Pure Kotlin/JVM music theory engine (keep free of Android framework dependencies)
 │   ├── audio/      # Real-time guitar synthesis & offline PCM/WAV rendering
-│   └── score/      # Score codecs (TAB/ChordPro/JSON) & optional user-configured AI client
-├── scripts/        # Automated checks (verify_i18n.py, verify_audio.py, verify_device.sh)
+│   ├── score/      # Score codecs (TAB/ChordPro/JSON) & optional user-configured AI client
+│   └── transcribe/ # Offline Audio-to-TAB pipeline (Basic Pitch ONNX, C++ DSP via NDK/CMake, optional HTDemucs)
+├── docs/releases/  # Optional 6-language release notes JSON consumed by Android Release CI
+├── scripts/        # Automation & checks (verify_i18n.py, verify_audio.py, verify_device.sh, generate_release_notes.py)
 └── websize/        # Static website (en / zh-CN / zh-TW / ja / es / ko, subsetted WOFF2 fonts, latest.json)
 ```
 
 ### Guardrails
-1. **Offline-first & Privacy-first**: FretLogic has no accounts, no ads, no analytics, and no background cloud telemetry. External network requests must only occur when explicitly triggered by the user (e.g., AI score requests in `:core:score` or manual update checks against the chosen node).
+1. **Offline-first & Privacy-first**: FretLogic has no accounts, no ads, no analytics, and no background cloud telemetry. External network requests must only occur when explicitly triggered by the user (e.g., AI score requests in `:core:score`, optional preset stem model downloads in `:core:transcribe`, or manual update checks against the chosen node).
 2. **Pure theory core**: `:core:theory` uses `org.jetbrains.kotlin.jvm`. Avoid introducing Android SDK dependencies into `:core:theory`.
-3. **Six-locale synchronization**: All user-facing Android string resources must stay synchronized across:
-   - `app/src/main/res/values/strings.xml` (English)
-   - `app/src/main/res/values-b+zh+Hans/strings.xml` (Simplified Chinese)
-   - `app/src/main/res/values-b+zh+Hant/strings.xml` (Traditional Chinese)
-   - `app/src/main/res/values-ja/strings.xml` (Japanese)
-   - `app/src/main/res/values-es/strings.xml` (Spanish)
-   - `app/src/main/res/values-ko/strings.xml` (Korean)
+3. **Six-locale synchronization**: All user-facing Android string resources must stay synchronized across all 6 locales in both `app/src/main/res/` and `core/score/src/main/res/` (verified by `python3 -B scripts/verify_i18n.py`):
+   - `values/strings.xml` (English)
+   - `values-b+zh+Hans/strings.xml` (Simplified Chinese)
+   - `values-b+zh+Hant/strings.xml` (Traditional Chinese)
+   - `values-ja/strings.xml` (Japanese)
+   - `values-es/strings.xml` (Spanish)
+   - `values-ko/strings.xml` (Korean)
 4. **No secrets or local overrides in commits**: Never commit keystores (`*.jks`, `*.keystore`), `local.properties`, `keystore.properties`, `.env`, or API tokens.
 
 ---
@@ -48,9 +50,9 @@ FretLogic/
 ## Development Setup
 
 ### Prerequisites
-- **JDK**: Java 17
-- **Android SDK**: `platforms;android-37.2` and `build-tools;37.0.0` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`)
-- **Python 3**: Used by helper verification scripts in `scripts/`
+- **JDK**: Java 17 (Temurin 17 in CI)
+- **Android SDK**: `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973`, and `cmake;3.22.1` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`; versions centralized in `gradle/libs.versions.toml`)
+- **Python 3**: Used by verification and release-notes scripts in `scripts/`
 - **Node.js** *(optional)*: Useful for syntax checking `websize/js/app.js` when editing the website
 
 ### Build Note (`gradle.properties`)
@@ -95,14 +97,33 @@ If you modify `websize/`:
 
 ---
 
+## GitHub Actions & Release Workflow
+
+FretLogic automates releases and website deployments through two workflows under `.github/workflows/`:
+
+### 1. Android Release ([build-release.yml](.github/workflows/build-release.yml))
+- **Triggers**: Pushing a version tag matching `^([1-9][0-9]*)-([0-9]+\.[0-9]+\.[0-9]+)$` (for example `2-1.0.1` → `versionCode=2`, `versionName=1.0.1`, release title `v1.0.1`), or manually running `workflow_dispatch` with a `tag` input.
+- **Build & Verification**: Runs on `ubuntu-latest` with Temurin JDK 17, installs `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973`, and `cmake;3.22.1`, and builds with `./gradlew :app:assembleRelease` (`-Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/37.0.0/aapt2"`, `-PreleaseVersionCode`, `-PreleaseVersionName`). The workflow then verifies all 5 APK outputs (`arm64-v8a`, `universal`, `armeabi-v7a`, `x86_64`, `x86`) for exact `.so` ABI packaging and APK Signature Scheme v2/v3 via `apksigner`, generating `SHA256SUMS.txt` and `latest.json`.
+- **Multilingual Release Notes**: Runs `python3 -B scripts/generate_release_notes.py` against the previous app version tag (ignoring non-app tags and skipping `chore(web): update release manifest`). If `docs/releases/<tag>.json` (or `docs/releases/v<version>.json`) exists, it renders 6-language notes (`en` expanded + `zh-Hans` / `zh-Hant` / `ja` / `es` / `ko` collapsed) and writes both `releaseNotes` and `releaseNotesI18n` into `latest.json`; otherwise it falls back to auto-categorized English Conventional Commits (plus optional annotated tag or `CHANGELOG.md` highlights). Maintainers can scaffold a 6-language template before tagging:
+  ```bash
+  python3 -B scripts/generate_release_notes.py --tag <tag> --repo hujiayucc/FretLogic --dump-template docs/releases/<tag>.json --out-body /tmp/release-notes.md
+  ```
+- **Publishing & Secrets**: Publishes the 5 APKs, `SHA256SUMS.txt`, and `latest.json` to GitHub Releases. Signing requires `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` (or `ANDROID_*` aliases). If `OSS_ACCESS_KEY_ID`, `OSS_ACCESS_KEY_SECRET`, `OSS_BUCKET`, and `OSS_ENDPOINT` (with optional `OSS_PREFIX` and `OSS_PUBLIC_BASE_URL`) are configured, artifacts and `latest.json` are also uploaded to Aliyun OSS. Finally, the workflow syncs `websize/latest.json` back to `main` and dispatches `pages.yml`.
+
+### 2. Deploy Pages ([pages.yml](.github/workflows/pages.yml))
+- **Triggers**: Pushes to `main` modifying `websize/**` or `.github/workflows/pages.yml`, manual `workflow_dispatch`, or automatic dispatch from `build-release.yml` after updating `websize/latest.json`.
+- **Action**: Uploads `websize/` as a Pages artifact and deploys directly to GitHub Pages.
+
+---
+
 ## Pull Request & Commit Guidelines
 
 1. **Fork & branch**: Fork the repository and create a focused branch from `main`.
-2. **Commit messages**: Follow Conventional Commits style matching the repository history:
-   - `feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:` (optional scope, e.g., `chore(web): ...`).
+2. **Commit messages**: Follow Conventional Commits style matching the repository history (parsed automatically by `scripts/generate_release_notes.py` during releases):
+   - `feat:` / `fix:` / `perf:` / `refactor:` / `docs:` / `test:` / `ci:` / `chore:` (optional scope such as `chore(web): ...`, and `!` for breaking changes).
 3. **Keep PRs focused**: Avoid mixing unrelated formatting or documentation changes into functional PRs.
 4. **Describe verification**: State what modules changed and which Gradle/script checks you ran locally.
-5. **Releases**: Version tags follow `<versionCode>-<versionName>` (e.g., `1-1.0.0`) and trigger `.github/workflows/build-release.yml`. Contributors do not need to bump `versionCode`/`versionName` or edit release tags in feature/fix PRs.
+5. **Releases**: Version tags follow `<versionCode>-<versionName>` (e.g., `2-1.0.1`) and trigger `.github/workflows/build-release.yml` (see [GitHub Actions & Release Workflow](#github-actions--release-workflow)). Contributors do not need to bump `versionCode`/`versionName` or edit release tags in feature/fix PRs.
 
 ---
 

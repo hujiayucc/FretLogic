@@ -26,21 +26,23 @@ FretLogic/
 ├── core/
 │   ├── theory/     # 純 Kotlin/JVM 楽理エンジン（Android フレームワーク依存の追加禁止）
 │   ├── audio/      # リアルタイムギター合成およびオフライン PCM/WAV レンダリング
-│   └── score/      # 楽譜コーデック（TAB/ChordPro/JSON）と任意設定の AI クライアント
-├── scripts/        # 自動検証スクリプト（verify_i18n.py、verify_audio.py、verify_device.sh）
+│   ├── score/      # 楽譜コーデック（TAB/ChordPro/JSON）と任意設定の AI クライアント
+│   └── transcribe/ # オフライン音声→TAB譜変換パイプライン（Basic Pitch ONNX、NDK/CMake C++ DSP、任意 HTDemucs 分離）
+├── docs/releases/  # 任意の 6 言語リリースノート JSON（Android Release CI が自動読み込み）
+├── scripts/        # 自動化・検証スクリプト（verify_i18n.py、verify_audio.py、verify_device.sh、generate_release_notes.py）
 └── websize/        # 静的サイト（zh-CN / zh-TW / en / ja / es / ko 6 言語、サブセット化 WOFF2 フォント、latest.json）
 ```
 
 ### 厳守事項
-1. **オフライン優先＆ゼロトラッキング**：アカウント、広告、アナリティクス、バックグラウンド通信は一切設けません。外部通信はユーザーが明示的に操作した場合のみ許可されます（`:core:score` の AI リクエストや手動のアップデート確認など）。
+1. **オフライン優先＆ゼロトラッキング**：アカウント、広告、アナリティクス、バックグラウンド通信は一切設けません。外部通信はユーザーが明示的に操作した場合のみ許可されます（`:core:score` の AI リクエスト、`:core:transcribe` の任意プリセット分離モデルダウンロード、手動のアップデート確認など）。
 2. **`:core:theory` の純粋性維持**：`:core:theory` は `org.jetbrains.kotlin.jvm` プラグインでビルドされます。Android SDK への依存を追加しないでください。
-3. **6 言語リソースの厳密な同期**：ユーザー向け Android 文字列リソースを追加・更新する際は、必ず以下の 6 ファイルを同時に更新し、検証を通してください：
-   - `app/src/main/res/values/strings.xml`（English）
-   - `app/src/main/res/values-b+zh+Hans/strings.xml`（简体中文）
-   - `app/src/main/res/values-b+zh+Hant/strings.xml`（繁體中文）
-   - `app/src/main/res/values-ja/strings.xml`（日本語）
-   - `app/src/main/res/values-es/strings.xml`（Español）
-   - `app/src/main/res/values-ko/strings.xml`（한국어）
+3. **6 言語リソースの厳密な同期**：ユーザー向け Android 文字列リソースを追加・更新する際は、`app/src/main/res/` と `core/score/src/main/res/` の両方にある以下 6 ファイルを同時に更新し、`python3 -B scripts/verify_i18n.py` を通過させてください：
+   - `values/strings.xml`（English）
+   - `values-b+zh+Hans/strings.xml`（简体中文）
+   - `values-b+zh+Hant/strings.xml`（繁體中文）
+   - `values-ja/strings.xml`（日本語）
+   - `values-es/strings.xml`（Español）
+   - `values-ko/strings.xml`（한국어）
 4. **秘密鍵・ローカル設定のコミット禁止**：署名用キーストア（`*.jks`、`*.keystore`）、`local.properties`、`keystore.properties`、`.env`、API トークン等は絶対にコミットしないでください。
 
 ---
@@ -48,9 +50,9 @@ FretLogic/
 ## ローカル開発環境の準備
 
 ### 前提要件
-- **JDK**：Java 17
-- **Android SDK**：`platforms;android-37.2` および `build-tools;37.0.0`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`）
-- **Python 3**：`scripts/` 配下の検証スクリプト実行に使用
+- **JDK**：Java 17（CI では Temurin 17 を使用）
+- **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973`、`cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`、バージョン定義は `gradle/libs.versions.toml` に一元化）
+- **Python 3**：`scripts/` 配下の検証およびリリースノート生成スクリプト実行に使用
 - **Node.js** *（任意）*：`websize/js/app.js` 編集時の構文チェックに使用
 
 ### `gradle.properties` に関するビルド補足
@@ -95,14 +97,33 @@ FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
 
 ---
 
+## GitHub Actions とリリースワークフロー
+
+FretLogic は `.github/workflows/` 配下の 2 つのワークフローでリリースと公式サイト配信を自動化しています：
+
+### 1. Android Release（[build-release.yml](.github/workflows/build-release.yml)）
+- **トリガー**：`^([1-9][0-9]*)-([0-9]+\.[0-9]+\.[0-9]+)$` 形式のタグのプッシュ（例：`2-1.0.1` → `versionCode=2`、`versionName=1.0.1`、リリースタイトル `v1.0.1`）、または `tag` 入力を指定した手動 `workflow_dispatch`。
+- **ビルドと検証**：`ubuntu-latest` 上で Temurin JDK 17 を用意し、`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973`、`cmake;3.22.1` を導入して `./gradlew :app:assembleRelease`（`-Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/37.0.0/aapt2"`、`-PreleaseVersionCode`、`-PreleaseVersionName`）を実行します。続いて 5 種の APK（`arm64-v8a`、`universal`、`armeabi-v7a`、`x86_64`、`x86`）に含まれる `.so` ABI と `apksigner` による v2/v3 署名を検証し、`SHA256SUMS.txt` と `latest.json` を生成します。
+- **多言語リリースノート**：`python3 -B scripts/generate_release_notes.py` を実行し、直前のアプリバージョンタグとの差分を抽出します（非アプリタグおよび `chore(web): update release manifest` は除外）。`docs/releases/<tag>.json`（または `docs/releases/v<version>.json`）が存在する場合は 6 言語ノート（`en` を展開、`zh-Hans` / `zh-Hant` / `ja` / `es` / `ko` を折りたたみ）を生成して `latest.json` に `releaseNotes` と `releaseNotesI18n` を書き込み、存在しない場合は英語 Conventional Commits から自動分類します（annotated tag や `CHANGELOG.md` のハイライトにも対応）。メンテナはタグ作成前に次のコマンドで 6 言語テンプレートを出力できます：
+  ```bash
+  python3 -B scripts/generate_release_notes.py --tag <tag> --repo hujiayucc/FretLogic --dump-template docs/releases/<tag>.json --out-body /tmp/release-notes.md
+  ```
+- **公開とシークレット**：5 種の APK、`SHA256SUMS.txt`、`latest.json` を GitHub Releases に公開します。署名には `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`（または `ANDROID_*` エイリアス）が必要です。`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_BUCKET`、`OSS_ENDPOINT`（任意で `OSS_PREFIX`、`OSS_PUBLIC_BASE_URL`）が設定されている場合は Aliyun OSS へも自動アップロードされ、最後に `websize/latest.json` を `main` へ同期して `pages.yml` を起動します。
+
+### 2. Deploy Pages（[pages.yml](.github/workflows/pages.yml)）
+- **トリガー**：`websize/**` または `.github/workflows/pages.yml` を変更した `main` へのプッシュ、手動 `workflow_dispatch`、または `build-release.yml` による `websize/latest.json` 同期後の自動ディスパッチ。
+- **処理内容**：`websize/` を Pages アーティファクトとしてアップロードし、GitHub Pages へデプロイします。
+
+---
+
 ## Pull Request とコミット規約
 
 1. **ブランチ運用**：リポジトリを Fork し、`main` ブランチから作業用ブランチを作成してください。
-2. **コミットメッセージ**：リポジトリ履歴に合わせて Conventional Commits 形式を推奨します：
-   - 例：`feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`（任意で `chore(web): ...` のようにスコープ付与可）。
+2. **コミットメッセージ**：リポジトリ履歴に合わせて Conventional Commits 形式を推奨します（リリース時に `scripts/generate_release_notes.py` が自動分類に利用します）：
+   - 例：`feat:`、`fix:`、`perf:`、`refactor:`、`docs:`、`test:`、`ci:`、`chore:`（任意で `chore(web): ...` のようにスコープ付与可、破壊的変更は `!` を付与）。
 3. **変更を最小限に保つ**：機能追加・修正 PR に無関係な整形や大規模リファクタリングを混在させないでください。
 4. **確認内容を明記する**：PR 本文に変更対象モジュールとローカルで実行・通過したテストコマンドを記載してください。
-5. **リリースについて**：正式リリースはメンテナが `<versionCode>-<versionName>`（例：`1-1.0.0`）形式のタグをプッシュして `.github/workflows/build-release.yml` 経由で公開します。機能・修正 PR でバージョン番号やタグを編集する必要はありません。
+5. **リリースについて**：正式リリースはメンテナが `<versionCode>-<versionName>`（例：`2-1.0.1`）形式のタグをプッシュして `.github/workflows/build-release.yml` 経由で公開します（詳細は上記「GitHub Actions とリリースワークフロー」を参照）。機能・修正 PR でバージョン番号やタグを編集する必要はありません。
 
 ---
 

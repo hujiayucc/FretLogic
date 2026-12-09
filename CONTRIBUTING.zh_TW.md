@@ -26,21 +26,23 @@ FretLogic/
 ├── core/
 │   ├── theory/     # 純 Kotlin/JVM 樂理引擎（嚴禁引入 Android Framework 相依性）
 │   ├── audio/      # 即時吉他音訊合成引擎與離線 PCM/WAV 渲染匯出
-│   └── score/      # 曲譜編解碼（TAB/ChordPro/JSON）與選用使用者自訂 AI 用戶端
-├── scripts/        # 自動化驗證腳本（verify_i18n.py、verify_audio.py、verify_device.sh）
+│   ├── score/      # 曲譜編解碼（TAB/ChordPro/JSON）與選用使用者自訂 AI 用戶端
+│   └── transcribe/ # 離線音訊轉六線譜管線（Basic Pitch ONNX、NDK/CMake C++ DSP、選用 HTDemucs 分軌）
+├── docs/releases/  # 選用 6 語言版本更新日誌 JSON（供 Android Release CI 自動讀取）
+├── scripts/        # 自動化與驗證腳本（verify_i18n.py、verify_audio.py、verify_device.sh、generate_release_notes.py）
 └── websize/        # 靜態官網頁面（zh-CN / zh-TW / en / ja / es / ko 六語、子集化 WOFF2 字型、latest.json）
 ```
 
 ### 核心原則
-1. **離線優先與零隱私採集**：應用程式無帳號、無廣告、無數據統計、無背景遙測；外部網路請求僅允許在使用者主動觸發對應功能時發起（例如 `:core:score` 中的 AI 請求或使用者手動觸發的更新偵測）。
+1. **離線優先與零隱私採集**：應用程式無帳號、無廣告、無數據統計、無背景遙測；外部網路請求僅允許在使用者主動觸發對應功能時發起（例如 `:core:score` 中的 AI 請求、`:core:transcribe` 中的選用分軌模型下載，或使用者手動觸發的更新偵測）。
 2. **保持 `:core:theory` 純淨**：`:core:theory` 使用 `org.jetbrains.kotlin.jvm` 外掛程式建置，請勿引入 Android SDK 相關相依套件。
-3. **六語資源嚴格同步**：新增或修改應用程式文案時，必須同步更新以下六個目錄並於合併前通過驗證：
-   - `app/src/main/res/values/strings.xml`（English）
-   - `app/src/main/res/values-b+zh+Hans/strings.xml`（简体中文）
-   - `app/src/main/res/values-b+zh+Hant/strings.xml`（繁體中文）
-   - `app/src/main/res/values-ja/strings.xml`（日本語）
-   - `app/src/main/res/values-es/strings.xml`（Español）
-   - `app/src/main/res/values-ko/strings.xml`（한국어）
+3. **六語資源嚴格同步**：新增或修改應用程式文案時，必須同步更新 `app/src/main/res/` 與 `core/score/src/main/res/` 下以下六個目錄並於合併前通過 `python3 -B scripts/verify_i18n.py` 驗證：
+   - `values/strings.xml`（English）
+   - `values-b+zh+Hans/strings.xml`（简体中文）
+   - `values-b+zh+Hant/strings.xml`（繁體中文）
+   - `values-ja/strings.xml`（日本語）
+   - `values-es/strings.xml`（Español）
+   - `values-ko/strings.xml`（한국어）
 4. **嚴禁提交敏感資訊與本機設定**：切勿提交簽章金鑰庫（`*.jks`、`*.keystore`）、`local.properties`、`keystore.properties`、`.env` 或任何 Token/金鑰。
 
 ---
@@ -48,9 +50,9 @@ FretLogic/
 ## 本機開發環境設定
 
 ### 基礎環境需求
-- **JDK**：Java 17
-- **Android SDK**：`platforms;android-37.2` 與 `build-tools;37.0.0`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`）
-- **Python 3**：用於執行 `scripts/` 下的本機驗證腳本
+- **JDK**：Java 17（CI 使用 Temurin 17）
+- **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973` 與 `cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`，相依版本統一管理於 `gradle/libs.versions.toml`）
+- **Python 3**：用於執行 `scripts/` 下的本機驗證與發佈日誌產生腳本
 - **Node.js** *（選用）*：修改 `websize/js/app.js` 時用於本機語法檢查
 
 ### 關於 `gradle.properties` 的建置說明
@@ -95,14 +97,33 @@ FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
 
 ---
 
+## GitHub Actions 與自動發佈流程
+
+專案透過 `.github/workflows/` 下的兩個工作流程自動完成發版與官網部署：
+
+### 1. Android Release（[build-release.yml](.github/workflows/build-release.yml)）
+- **觸發條件**：推送符合 `^([1-9][0-9]*)-([0-9]+\.[0-9]+\.[0-9]+)$` 格式的 Tag（例如 `2-1.0.1` 對應 `versionCode=2`、`versionName=1.0.1`、Release 標題 `v1.0.1`），或手動觸發 `workflow_dispatch` 並傳入 `tag`。
+- **建置與簽章驗證**：於 `ubuntu-latest` + Temurin JDK 17 環境安裝 `platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973`、`cmake;3.22.1`，執行 `./gradlew :app:assembleRelease`（帶入 `-Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/37.0.0/aapt2"`、`-PreleaseVersionCode`、`-PreleaseVersionName`）；接著驗證 5 個架構 APK（`arm64-v8a`、`universal`、`armeabi-v7a`、`x86_64`、`x86`）內 `.so` ABI 是否精確一致，並透過 `apksigner` 驗證 v2/v3 簽章，產生 `SHA256SUMS.txt` 與 `latest.json`。
+- **多語言更新日誌**：執行 `python3 -B scripts/generate_release_notes.py` 比對上一個 App 版本 Tag（自動略過非版本 Tag 與 `chore(web): update release manifest`）。若存在 `docs/releases/<tag>.json`（或 `docs/releases/v<version>.json`），則輸出 6 語言發佈頁（預設展開 `en`，折疊 `zh-Hans` / `zh-Hant` / `ja` / `es` / `ko`）並將 `releaseNotes` 與 `releaseNotesI18n` 寫入 `latest.json`；否則自動依英文 Conventional Commits 分類產生（並支援 annotated tag 說明或 `CHANGELOG.md` 亮點）。維護者可在建立 Tag 前產生 6 語範本：
+  ```bash
+  python3 -B scripts/generate_release_notes.py --tag <tag> --repo hujiayucc/FretLogic --dump-template docs/releases/<tag>.json --out-body /tmp/release-notes.md
+  ```
+- **發佈與金鑰設定**：將 5 個 APK、`SHA256SUMS.txt` 與 `latest.json` 發佈至 GitHub Releases。簽章需設定 `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`（或對應 `ANDROID_*` 別名）；若設定了 `OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`、`OSS_BUCKET`、`OSS_ENDPOINT`（及選用 `OSS_PREFIX`、`OSS_PUBLIC_BASE_URL`），也會自動上傳至阿里雲 OSS。最後自動將最新的 `websize/latest.json` 回寫至 `main` 分支並觸發 `pages.yml`。
+
+### 2. Deploy Pages（[pages.yml](.github/workflows/pages.yml)）
+- **觸發條件**：推送至 `main` 且修改了 `websize/**` 或 `.github/workflows/pages.yml`、手動 `workflow_dispatch`，或由 `build-release.yml` 回寫 `websize/latest.json` 後自動觸發。
+- **執行動作**：將 `websize/` 封裝上傳並直接部署至 GitHub Pages。
+
+---
+
 ## Pull Request 與提交規範
 
 1. **分支管理**：Fork 本倉庫後從 `main` 建立功能或修復分支。
-2. **提交訊息（Commit Message）**：建議遵循 Conventional Commits 風格，與倉庫歷史保持一致：
-   - 如 `feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`（可加上作用域，例如 `chore(web): ...`）。
+2. **提交訊息（Commit Message）**：建議遵循 Conventional Commits 風格，與倉庫歷史保持一致（發版時 `scripts/generate_release_notes.py` 會直接依類型歸類）：
+   - 如 `feat:`、`fix:`、`perf:`、`refactor:`、`docs:`、`test:`、`ci:`、`chore:`（可加上作用域，例如 `chore(web): ...`，破壞性變更可加 `!`）。
 3. **保持修改聚焦**：功能/修復 PR 中避免混入無關格式整理或大範圍順手改寫。
 4. **註明驗證情況**：在 PR 描述中說明修改涉及的模組以及實際執行並通過的指令。
-5. **版本發佈說明**：正式發佈由維護者推送 `<versionCode>-<versionName>`（如 `1-1.0.0`）格式 Tag 觸發 `.github/workflows/build-release.yml` 自動完成，一般 PR 無需自行修改版本號或建立 Tag。
+5. **版本發佈說明**：正式發佈由維護者推送 `<versionCode>-<versionName>`（如 `2-1.0.1`）格式 Tag 觸發 `.github/workflows/build-release.yml` 自動完成（詳見上文「GitHub Actions 與自動發佈流程」），一般 PR 無需自行修改版本號或建立 Tag。
 
 ---
 
