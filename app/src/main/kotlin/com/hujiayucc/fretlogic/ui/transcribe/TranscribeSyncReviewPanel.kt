@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.core.transcribe.api.GridSubdivision
+import com.hujiayucc.fretlogic.core.transcribe.api.PlayingStyle
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.TapTempoTracker
 import com.hujiayucc.fretlogic.transcribe.SyncReviewUiState
@@ -277,6 +278,24 @@ internal fun TranscribeSyncReviewPanel(
                     Switch(
                         checked = cfg.detectChords,
                         onCheckedChange = { onConfigRecompute(cfg.copy(detectChords = it)) }
+                    )
+                }
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(
+                    PlayingStyle.AUTO to R.string.transcribe_style_auto,
+                    PlayingStyle.FINGERSTYLE to R.string.transcribe_style_fingerstyle,
+                    PlayingStyle.STRUMMING to R.string.transcribe_style_strumming
+                ).forEach { (style, labelRes) ->
+                    FilterChip(
+                        selected = cfg.playingStyle == style,
+                        onClick = { onConfigRecompute(cfg.copy(playingStyle = style)) },
+                        label = { Text(stringResource(labelRes)) }
                     )
                 }
             }

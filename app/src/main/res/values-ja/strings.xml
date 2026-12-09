@@ -587,6 +587,10 @@
     <string name="transcribe_stem_low_memory_warn">空きメモリが少ないため、分離前に 30–60 秒の区間にトリミングすることを推奨します。</string>
     <string name="transcribe_stem_downloading">ダウンロードと検証中… %1$d%%</string>
     <string name="transcribe_detect_chords">小節コードを自動検出</string>
+    <string name="transcribe_playing_style">演奏スタイル</string>
+    <string name="transcribe_style_auto">自動</string>
+    <string name="transcribe_style_fingerstyle">フィンガースタイル</string>
+    <string name="transcribe_style_strumming">ストローク</string>
     <string name="transcribe_draft_badge">AI 採譜ドラフト · リアルタイム再計算</string>
     <string name="transcribe_sync_play">同期再生</string>
     <string name="transcribe_sync_pause">一時停止</string>

@@ -1,8 +1,10 @@
 package com.hujiayucc.fretlogic.core.transcribe.mapping
 
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.transcribe.api.PlayingStyle
 import com.hujiayucc.fretlogic.core.transcribe.api.QuantizedNote
 import com.hujiayucc.fretlogic.core.transcribe.api.QuantizedSequence
 import com.hujiayucc.fretlogic.core.transcribe.api.TabMapper
@@ -19,7 +21,7 @@ class ViterbiTabMapper : TabMapper {
 
     private data class SliceState(
         val placed: List<PlacedNote>,
-        val anchorFret: Float,
+        val frettedAnchor: Float?,
         val staticCost: Float
     )
 
@@ -28,10 +30,19 @@ class ViterbiTabMapper : TabMapper {
         config: TranscriptionConfig
     ): TablatureScore {
         val beatsPerBar = sequence.timeSignatureNum * 4f / sequence.beatUnit
-        val detectedChords = if (config.detectChords) {
-            ChromaChordDetector.detectMeasureChords(sequence)
+        val chordRegions = if (config.detectChords) {
+            ChromaChordDetector.detectChordRegions(sequence)
         } else {
             emptyList()
+        }
+        val detectedChords = buildList {
+            var lastSymbol: String? = null
+            for (r in chordRegions) {
+                if (r.symbol != lastSymbol) {
+                    add(TablatureChordMark(measure = r.measure, startTick = r.startTick, chordSymbol = r.symbol))
+                    lastSymbol = r.symbol
+                }
+            }
         }
         val baseScore = TablatureScore(
             bpm = sequence.bpm,
@@ -55,20 +66,38 @@ class ViterbiTabMapper : TabMapper {
             .entries
             .toList()
 
-        val candidatesPerSlice = slices.map { (_, sliceNotes) ->
+        val regionByGlobalRange = chordRegions.map { r ->
+            val startG = (r.measure - 1) * sequence.measureTicks + r.startTick
+            val endG = (r.measure - 1) * sequence.measureTicks + r.endTick
+            Triple(startG, endG, r)
+        }
+        fun regionAt(globalTick: Int): ChordRegion? =
+            regionByGlobalRange.firstOrNull { (s, e, _) -> globalTick in s until e }?.third
+
+        val candidatesPerSlice = slices.map { (globalTick, sliceNotes) ->
             val capped = sliceNotes
                 .sortedByDescending { it.velocity }
                 .distinctBy { it.midiPitch }
                 .take(stringCount)
-            generateSliceCandidates(capped, config.tuningMidi, config.capoFret, maxWrittenFret)
+            generateSliceCandidates(
+                notes = capped,
+                tuningMidi = config.tuningMidi,
+                capoFret = config.capoFret,
+                maxWrittenFret = maxWrittenFret,
+                activeChord = regionAt(globalTick)
+            )
         }
 
         val n = slices.size
         val dp = Array(n) { i -> FloatArray(candidatesPerSlice[i].size) { Float.POSITIVE_INFINITY } }
         val prev = Array(n) { i -> IntArray(candidatesPerSlice[i].size) { -1 } }
+        val effAnchor = Array(n) { i -> arrayOfNulls<Float>(candidatesPerSlice[i].size) }
 
         for (j in candidatesPerSlice[0].indices) {
-            dp[0][j] = candidatesPerSlice[0][j].staticCost
+            val state = candidatesPerSlice[0][j]
+            val initialOpenBonus = if (state.frettedAnchor == null) 0.8f * state.placed.size else 0f
+            dp[0][j] = state.staticCost - initialOpenBonus
+            effAnchor[0][j] = state.frettedAnchor
         }
 
         for (i in 1 until n) {
@@ -79,15 +108,24 @@ class ViterbiTabMapper : TabMapper {
 
             for (curIdx in curStates.indices) {
                 val cur = curStates[curIdx]
+                var bestPrevIdx = 0
                 for (pIdx in prevStates.indices) {
                     val prevState = prevStates[pIdx]
-                    val transCost = transitionCost(prevState, cur, prevGlobalTick, curGlobalTick)
+                    val transCost = transitionCost(
+                        prev = prevState,
+                        prevEffAnchor = effAnchor[i - 1][pIdx],
+                        cur = cur,
+                        prevTick = prevGlobalTick,
+                        curTick = curGlobalTick
+                    )
                     val total = dp[i - 1][pIdx] + transCost + cur.staticCost
                     if (total < dp[i][curIdx]) {
                         dp[i][curIdx] = total
                         prev[i][curIdx] = pIdx
+                        bestPrevIdx = pIdx
                     }
                 }
+                effAnchor[i][curIdx] = cur.frettedAnchor ?: effAnchor[i - 1][bestPrevIdx]
             }
         }
 
@@ -98,18 +136,32 @@ class ViterbiTabMapper : TabMapper {
             bestIdx = prev[i][bestIdx].coerceAtLeast(0)
         }
 
-        val scoreEvents = slices.mapIndexedNotNull { idx, (_, sliceNotes) ->
+        val allowLetRing = config.playingStyle != PlayingStyle.STRUMMING
+        val minLetRingTicks = sequence.ticksPerBeat * 2
+
+        val scoreEvents = slices.mapIndexedNotNull { idx, (sliceGlobalTick, sliceNotes) ->
             val state = chosen[idx] ?: return@mapIndexedNotNull null
             if (state.placed.isEmpty()) return@mapIndexedNotNull null
             val first = sliceNotes.first()
+            val nextSliceTick = if (idx + 1 < slices.size) slices[idx + 1].key else Int.MAX_VALUE
             val eventDur = state.placed.minOf { it.note.durationTicks }
             val noteEvents = state.placed
                 .sortedByDescending { it.stringIdx }
                 .map { p ->
+                    val isBassLetRing = allowLetRing &&
+                        !p.note.isTiedContinuation &&
+                        p.stringIdx in 0..2 &&
+                        p.note.durationTicks >= minLetRingTicks &&
+                        nextSliceTick < sliceGlobalTick + p.note.durationTicks
+                    val noteArt = when {
+                        p.note.isTiedContinuation -> "TIE"
+                        isBassLetRing -> "LET_RING"
+                        else -> "PICK"
+                    }
                     TablatureNoteEvent(
                         stringNumber = stringCount - p.stringIdx,
                         fret = p.writtenFret,
-                        art = if (p.note.isTiedContinuation) "TIE" else "PICK",
+                        art = noteArt,
                         velocity = p.note.velocity,
                         chordReference = false,
                         durationTicks = p.note.durationTicks
@@ -137,6 +189,7 @@ class ViterbiTabMapper : TabMapper {
         tuningMidi: List<Int>,
         capoFret: Int,
         maxWrittenFret: Int,
+        activeChord: ChordRegion? = null,
         topK: Int = 24
     ): List<SliceState> {
         val perNoteOptions = notes.map { n ->
@@ -158,11 +211,33 @@ class ViterbiTabMapper : TabMapper {
                 val maxAllowedSpan = if ((fretted.minOrNull() ?: 0) >= 12) 5 else 4
                 if (span > maxAllowedSpan) return
 
-                val avgFret = if (fretted.isEmpty()) 0f else fretted.average().toFloat()
+                val frettedAnchor = if (fretted.isEmpty()) null else fretted.average().toFloat()
+                val avgFret = frettedAnchor ?: 0f
                 val openCount = current.count { it.writtenFret == 0 }
-                val lowPositionOpenBonus = if (fretted.isEmpty() || fretted.max() <= 4) 0.8f * openCount else 0f
-                val staticCost = 1.6f * span + 0.35f * avgFret - lowPositionOpenBonus
-                results += SliceState(current.toList(), avgFret, staticCost)
+                val lowPositionOpenBonus = if (fretted.isNotEmpty() && fretted.max() <= 4) 0.8f * openCount else 0f
+
+                var woundHighFretPenalty = 0f
+                for (p in current) {
+                    if (p.stringIdx <= 1 && p.writtenFret > 14) {
+                        woundHighFretPenalty += 0.9f * (p.writtenFret - 14)
+                    }
+                }
+
+                val chordAffinityBonus = if (activeChord != null &&
+                    current.all { ((it.note.midiPitch % 12) + 12) % 12 in activeChord.pitchClasses } &&
+                    (fretted.isEmpty() || fretted.max() <= 5 || span <= 3)
+                ) {
+                    0.45f
+                } else {
+                    0f
+                }
+
+                val staticCost = 1.6f * span +
+                    0.35f * avgFret +
+                    woundHighFretPenalty -
+                    lowPositionOpenBonus -
+                    chordAffinityBonus
+                results += SliceState(current.toList(), frettedAnchor, staticCost)
                 return
             }
 
@@ -192,7 +267,7 @@ class ViterbiTabMapper : TabMapper {
                 fallback += pick
             }
             val fretted = fallback.map { it.writtenFret }.filter { it > 0 }
-            val avg = if (fretted.isEmpty()) 0f else fretted.average().toFloat()
+            val avg = if (fretted.isEmpty()) null else fretted.average().toFloat()
             results += SliceState(fallback, avg, 20f)
         }
         return results.sortedBy { it.staticCost }.take(topK)
@@ -200,15 +275,35 @@ class ViterbiTabMapper : TabMapper {
 
     private fun transitionCost(
         prev: SliceState,
+        prevEffAnchor: Float?,
         cur: SliceState,
         prevTick: Int,
         curTick: Int
     ): Float {
-        var cost = 1.2f * abs(cur.anchorFret - prev.anchorFret)
+        var cost = when {
+            cur.frettedAnchor != null && prevEffAnchor != null ->
+                1.2f * abs(cur.frettedAnchor - prevEffAnchor)
+            cur.frettedAnchor == null && (prevEffAnchor == null || prevEffAnchor <= 4f) ->
+                -0.8f * cur.placed.size
+            cur.frettedAnchor == null && prevEffAnchor != null && prevEffAnchor >= 7f -> {
+                val baseOpenCost = 1.1f * (prevEffAnchor - 4f)
+                val sameStringLift = if (cur.placed.any { c -> prev.placed.any { p -> p.stringIdx == c.stringIdx && p.writtenFret >= 7 } }) {
+                    4.5f
+                } else {
+                    0f
+                }
+                baseOpenCost + sameStringLift
+            }
+            else -> 0f
+        }
 
         if (prev.placed.size == 1 && cur.placed.size == 1) {
             val stringJump = abs(cur.placed[0].stringIdx - prev.placed[0].stringIdx)
-            if (stringJump > 1) cost += (stringJump - 1) * 1.1f
+            if (stringJump > 1) {
+                cost += (stringJump - 1) * 1.1f
+            } else if (abs(cur.placed[0].writtenFret - prev.placed[0].writtenFret) <= 4) {
+                cost -= 0.3f
+            }
         }
 
         for (p in prev.placed) {

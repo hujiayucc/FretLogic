@@ -587,6 +587,10 @@
     <string name="transcribe_stem_low_memory_warn">裝置可用記憶體較低，建議裁剪 30–60 秒片段後再開啟伴奏分離。</string>
     <string name="transcribe_stem_downloading">正在下載並校驗… %1$d%%</string>
     <string name="transcribe_detect_chords">自動標記小節和弦</string>
+    <string name="transcribe_playing_style">演奏風格</string>
+    <string name="transcribe_style_auto">自動</string>
+    <string name="transcribe_style_fingerstyle">指彈</string>
+    <string name="transcribe_style_strumming">刷弦彈唱</string>
     <string name="transcribe_draft_badge">AI 扒譜草稿 · 即時重算</string>
     <string name="transcribe_sync_play">雙軌同步播</string>
     <string name="transcribe_sync_pause">暫停</string>

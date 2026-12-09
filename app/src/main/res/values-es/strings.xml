@@ -615,6 +615,10 @@
     <string name="transcribe_stem_low_memory_warn">Memoria disponible baja. Recorta un fragmento de 30–60s antes de separar pistas.</string>
     <string name="transcribe_stem_downloading">Descargando y verificando… %1$d%%</string>
     <string name="transcribe_detect_chords">Detectar acordes por compás</string>
+    <string name="transcribe_playing_style">Estilo de interpretación</string>
+    <string name="transcribe_style_auto">Automático</string>
+    <string name="transcribe_style_fingerstyle">Fingerstyle</string>
+    <string name="transcribe_style_strumming">Rasgueo</string>
     <string name="transcribe_draft_badge">Borrador de audio IA · Recálculo en vivo</string>
     <string name="transcribe_sync_play">Reproducir doble pista</string>
     <string name="transcribe_sync_pause">Pausar</string>

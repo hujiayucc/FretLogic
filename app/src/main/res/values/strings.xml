@@ -601,6 +601,10 @@
     <string name="transcribe_stem_low_memory_warn">Available memory is low. Consider clipping a 30–60s segment before stem separation.</string>
     <string name="transcribe_stem_downloading">Downloading &amp; verifying… %1$d%%</string>
     <string name="transcribe_detect_chords">Detect measure chords</string>
+    <string name="transcribe_playing_style">Playing style</string>
+    <string name="transcribe_style_auto">Auto</string>
+    <string name="transcribe_style_fingerstyle">Fingerstyle</string>
+    <string name="transcribe_style_strumming">Strumming</string>
     <string name="transcribe_draft_badge">AI Audio Draft · Live Recompute</string>
     <string name="transcribe_sync_play">Sync Play</string>
     <string name="transcribe_sync_pause">Pause</string>

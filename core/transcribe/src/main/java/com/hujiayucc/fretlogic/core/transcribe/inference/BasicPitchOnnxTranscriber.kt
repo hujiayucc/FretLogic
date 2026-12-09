@@ -25,7 +25,8 @@ class BasicPitchOnnxTranscriber(
     private val assetModelPath: String = "models/basic_pitch_nmp.onnx",
     private val modelFile: java.io.File? = null,
     private val tensorNames: BasicPitchTensorNames = BasicPitchTensorNames(),
-    private val energyToleranceFrames: Int = 11
+    private val energyToleranceFrames: Int = 11,
+    private val guitarMode: Boolean = true
 ) : NoteTranscriber, Closeable {
 
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
@@ -101,8 +102,38 @@ class BasicPitchOnnxTranscriber(
             onProgress((w + 1).toFloat() / totalWindows.toFloat())
         }
 
-        val fullNotes = BasicPitchPostProcessor.unwrapOutput(noteWindows, pcm22050.size)
-        val fullOnsets = BasicPitchPostProcessor.unwrapOutput(onsetWindows, pcm22050.size)
+        val frameDurationSec = if (guitarMode) {
+            BasicPitchConstants.FRAME_DURATION_SEC
+        } else {
+            BasicPitchConstants.UNWRAPPED_FRAME_DURATION_SEC
+        }
+        val fullNotes = if (guitarMode) {
+            BasicPitchPostProcessor.unwrapOutputCrossfaded(noteWindows, pcm22050.size)
+        } else {
+            BasicPitchPostProcessor.unwrapOutput(noteWindows, pcm22050.size)
+        }
+        val fullOnsets = if (guitarMode) {
+            BasicPitchPostProcessor.unwrapOutputCrossfaded(onsetWindows, pcm22050.size)
+        } else {
+            BasicPitchPostProcessor.unwrapOutput(onsetWindows, pcm22050.size)
+        }
+        val fullContours = if (!contourWindows.isNullOrEmpty()) {
+            if (guitarMode) {
+                BasicPitchPostProcessor.unwrapOutputCrossfaded(
+                    windows = contourWindows,
+                    originalSampleCount = pcm22050.size,
+                    nBins = BasicPitchConstants.N_FREQ_BINS_CONTOURS
+                )
+            } else {
+                BasicPitchPostProcessor.unwrapOutput(
+                    windows = contourWindows,
+                    originalSampleCount = pcm22050.size,
+                    nBins = BasicPitchConstants.N_FREQ_BINS_CONTOURS
+                )
+            }
+        } else {
+            null
+        }
         val decoded = BasicPitchPostProcessor.decodeNotes(
             frames = fullNotes,
             onsets = fullOnsets,
@@ -110,15 +141,13 @@ class BasicPitchOnnxTranscriber(
             frameThreshold = frameThreshold,
             minNoteDurationMs = minNoteDurationMs,
             energyToleranceFrames = energyToleranceFrames,
-            melodiaTrick = true
+            melodiaTrick = true,
+            guitarMode = guitarMode,
+            frameDurationSec = frameDurationSec,
+            contours = if (guitarMode) fullContours else null
         )
-        return if (!contourWindows.isNullOrEmpty()) {
-            val fullContours = BasicPitchPostProcessor.unwrapOutput(
-                windows = contourWindows,
-                originalSampleCount = pcm22050.size,
-                nBins = BasicPitchConstants.N_FREQ_BINS_CONTOURS
-            )
-            BasicPitchPostProcessor.attachPitchBends(decoded, fullContours)
+        return if (fullContours != null) {
+            BasicPitchPostProcessor.attachPitchBends(decoded, fullContours, frameDurationSec)
         } else {
             decoded
         }

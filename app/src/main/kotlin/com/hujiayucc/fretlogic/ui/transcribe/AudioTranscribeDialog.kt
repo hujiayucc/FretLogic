@@ -57,6 +57,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.transcribe.api.GridSubdivision
+import com.hujiayucc.fretlogic.core.transcribe.api.PlayingStyle
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
 import com.hujiayucc.fretlogic.core.transcribe.decode.MicAudioRecorder
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.TapTempoTracker
@@ -105,6 +106,7 @@ fun AudioTranscribeDialog(
     var clipEndText by remember { mutableStateOf("") }
     var timeSignature by remember { mutableStateOf(4 to 4) }
     var subdivision by remember { mutableStateOf(GridSubdivision.SIXTEENTH) }
+    var playingStyle by remember { mutableStateOf(PlayingStyle.AUTO) }
     var detectChords by remember { mutableStateOf(true) }
     var enableStemSeparation by remember { mutableStateOf(false) }
 
@@ -251,7 +253,8 @@ fun AudioTranscribeDialog(
                     timeSignatureNum = timeSignature.first,
                     timeSignatureDen = timeSignature.second,
                     subdivision = subdivision,
-                    detectChords = detectChords
+                    detectChords = detectChords,
+                    playingStyle = playingStyle
                 )
                 val decoded = path?.let { File(it) }
                     ?.takeIf(File::isFile)
@@ -423,6 +426,28 @@ fun AudioTranscribeDialog(
                             onClick = { timeSignature = ts },
                             enabled = !busy,
                             label = { Text("${ts.first}/${ts.second}") }
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.transcribe_playing_style),
+                    style = MaterialTheme.typography.labelMedium
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        PlayingStyle.AUTO to R.string.transcribe_style_auto,
+                        PlayingStyle.FINGERSTYLE to R.string.transcribe_style_fingerstyle,
+                        PlayingStyle.STRUMMING to R.string.transcribe_style_strumming
+                    ).forEach { (style, labelRes) ->
+                        FilterChip(
+                            selected = playingStyle == style,
+                            onClick = { playingStyle = style },
+                            enabled = !busy,
+                            label = { Text(stringResource(labelRes)) }
                         )
                     }
                 }
@@ -679,7 +704,8 @@ fun AudioTranscribeDialog(
                         subdivision = subdivision,
                         detectChords = detectChords,
                         clipStartSec = parsedClipStart,
-                        clipEndSec = parsedClipEnd
+                        clipEndSec = parsedClipEnd,
+                        playingStyle = playingStyle
                     )
                     val request = OneTimeWorkRequestBuilder<AudioTranscribeWorker>()
                         .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)

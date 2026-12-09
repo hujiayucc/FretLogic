@@ -24,29 +24,93 @@ internal object GoldenSampleFixtures {
         val id: String,
         val tuning: Tuning,
         val capo: Int = 0,
+        val trueBpm: Double,
+        val groundTruthScore: TablatureScore? = null,
         val render44100Mono: () -> FloatArray
     )
 
     private val standard = TuningCatalog.get(TuningPresetId.STANDARD)
     private val halfStepDown = TuningCatalog.get(TuningPresetId.HALF_STEP_DOWN)
 
-    fun allCases(): List<GoldenCase> = listOf(
-        GoldenCase("01_single_note_scale", standard) {
-            // C major 1-octave scale ascending & descending on strings 5..1 at 100 BPM
-            val notes = listOf(
-                TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(5, 3))),
-                TablatureScoreEvent(1, 4, 4, "PICK", listOf(TablatureNoteEvent(4, 0))),
-                TablatureScoreEvent(1, 8, 4, "PICK", listOf(TablatureNoteEvent(4, 2))),
-                TablatureScoreEvent(1, 12, 4, "PICK", listOf(TablatureNoteEvent(4, 3))),
-                TablatureScoreEvent(2, 0, 4, "PICK", listOf(TablatureNoteEvent(3, 0))),
-                TablatureScoreEvent(2, 4, 4, "PICK", listOf(TablatureNoteEvent(3, 2))),
-                TablatureScoreEvent(2, 8, 4, "PICK", listOf(TablatureNoteEvent(2, 0))),
-                TablatureScoreEvent(2, 12, 4, "PICK", listOf(TablatureNoteEvent(2, 1)))
+    private val scaleScore = TablatureScore(
+        bpm = 100,
+        timeSignatureNumerator = 4,
+        beatUnit = 4,
+        beatsPerBar = 4f,
+        ticksPerBeat = 4,
+        measureTicks = 16,
+        measureCount = 2,
+        events = listOf(
+            TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(5, 3))),
+            TablatureScoreEvent(1, 4, 4, "PICK", listOf(TablatureNoteEvent(4, 0))),
+            TablatureScoreEvent(1, 8, 4, "PICK", listOf(TablatureNoteEvent(4, 2))),
+            TablatureScoreEvent(1, 12, 4, "PICK", listOf(TablatureNoteEvent(4, 3))),
+            TablatureScoreEvent(2, 0, 4, "PICK", listOf(TablatureNoteEvent(3, 0))),
+            TablatureScoreEvent(2, 4, 4, "PICK", listOf(TablatureNoteEvent(3, 2))),
+            TablatureScoreEvent(2, 8, 4, "PICK", listOf(TablatureNoteEvent(2, 0))),
+            TablatureScoreEvent(2, 12, 4, "PICK", listOf(TablatureNoteEvent(2, 1)))
+        )
+    )
+
+    private val fingerstyleSustainScore = TablatureScore(
+        bpm = 88,
+        timeSignatureNumerator = 4,
+        beatUnit = 4,
+        beatsPerBar = 4f,
+        ticksPerBeat = 4,
+        measureTicks = 16,
+        measureCount = 2,
+        events = listOf(
+            TablatureScoreEvent(
+                1, 0, 16, "CHORD",
+                listOf(
+                    TablatureNoteEvent(5, 3, "LET_RING", 0.92f, durationTicks = 16),
+                    TablatureNoteEvent(2, 1, "PICK", 0.85f, durationTicks = 4)
+                )
+            ),
+            TablatureScoreEvent(1, 4, 4, "PICK", listOf(TablatureNoteEvent(1, 0, "PICK", 0.88f, durationTicks = 4))),
+            TablatureScoreEvent(1, 8, 4, "PICK", listOf(TablatureNoteEvent(1, 3, "PICK", 0.90f, durationTicks = 4))),
+            TablatureScoreEvent(1, 12, 4, "PICK", listOf(TablatureNoteEvent(2, 1, "PICK", 0.85f, durationTicks = 4))),
+            TablatureScoreEvent(
+                2, 0, 16, "CHORD",
+                listOf(
+                    TablatureNoteEvent(6, 3, "LET_RING", 0.92f, durationTicks = 16),
+                    TablatureNoteEvent(3, 0, "PICK", 0.85f, durationTicks = 8)
+                )
+            ),
+            TablatureScoreEvent(2, 8, 8, "PICK", listOf(TablatureNoteEvent(2, 0, "PICK", 0.86f, durationTicks = 8)))
+        )
+    )
+
+    private val halfStepDownScore = TablatureScore(
+        bpm = 96,
+        timeSignatureNumerator = 4,
+        beatUnit = 4,
+        beatsPerBar = 4f,
+        ticksPerBeat = 4,
+        measureTicks = 16,
+        measureCount = 2,
+        events = listOf(
+            TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(6, 0, "PICK", 0.90f))),
+            TablatureScoreEvent(1, 4, 4, "PICK", listOf(TablatureNoteEvent(5, 2, "PICK", 0.88f))),
+            TablatureScoreEvent(1, 8, 4, "PICK", listOf(TablatureNoteEvent(4, 2, "PICK", 0.88f))),
+            TablatureScoreEvent(1, 12, 4, "PICK", listOf(TablatureNoteEvent(3, 1, "PICK", 0.86f))),
+            TablatureScoreEvent(
+                2, 0, 16, "CHORD",
+                listOf(
+                    TablatureNoteEvent(6, 0, "PICK", 0.90f, durationTicks = 16),
+                    TablatureNoteEvent(4, 2, "PICK", 0.85f, durationTicks = 16),
+                    TablatureNoteEvent(2, 0, "PICK", 0.85f, durationTicks = 16)
+                )
             )
-            val score = TablatureScore(100, 4, 4, 4f, 4, 16, 2, notes)
-            renderTablatureMono44100(score, standard, 0)
+        )
+    )
+
+    fun allCases(): List<GoldenCase> = listOf(
+        GoldenCase("01_single_note_scale", standard, trueBpm = 100.0, groundTruthScore = scaleScore) {
+            renderTablatureMono44100(scaleScore, standard, 0)
         },
-        GoldenCase("02_arpeggio_cgamf", standard) {
+        GoldenCase("02_arpeggio_cgamf", standard, trueBpm = 90.0) {
             val voicings = listOf("C", "G", "Am", "F").map { symbol ->
                 VoicingGenerator.generate(ChordParser.parse(symbol)!!, standard, 0, 1).first()
             }
@@ -60,7 +124,7 @@ internal object GoldenSampleFixtures {
                 maxVoices = 12
             )
         },
-        GoldenCase("03_strum_cgamf", standard) {
+        GoldenCase("03_strum_cgamf", standard, trueBpm = 100.0) {
             val voicings = listOf("C", "G", "Am", "F").map { symbol ->
                 VoicingGenerator.generate(ChordParser.parse(symbol)!!, standard, 0, 1).first()
             }
@@ -74,48 +138,11 @@ internal object GoldenSampleFixtures {
                 maxVoices = 12
             )
         },
-        GoldenCase("04_fingerstyle_sustain", standard) {
-            // Bass root sustain over treble melody
-            val events = listOf(
-                TablatureScoreEvent(
-                    1, 0, 16, "CHORD",
-                    listOf(
-                        TablatureNoteEvent(5, 3, "LET_RING", 0.92f, durationTicks = 16),
-                        TablatureNoteEvent(2, 1, "PICK", 0.85f, durationTicks = 4)
-                    )
-                ),
-                TablatureScoreEvent(1, 4, 4, "PICK", listOf(TablatureNoteEvent(1, 0, "PICK", 0.88f, durationTicks = 4))),
-                TablatureScoreEvent(1, 8, 4, "PICK", listOf(TablatureNoteEvent(1, 3, "PICK", 0.90f, durationTicks = 4))),
-                TablatureScoreEvent(1, 12, 4, "PICK", listOf(TablatureNoteEvent(2, 1, "PICK", 0.85f, durationTicks = 4))),
-                TablatureScoreEvent(
-                    2, 0, 16, "CHORD",
-                    listOf(
-                        TablatureNoteEvent(6, 3, "LET_RING", 0.92f, durationTicks = 16),
-                        TablatureNoteEvent(3, 0, "PICK", 0.85f, durationTicks = 8)
-                    )
-                ),
-                TablatureScoreEvent(2, 8, 8, "PICK", listOf(TablatureNoteEvent(2, 0, "PICK", 0.86f, durationTicks = 8)))
-            )
-            val score = TablatureScore(88, 4, 4, 4f, 4, 16, 2, events)
-            renderTablatureMono44100(score, standard, 0)
+        GoldenCase("04_fingerstyle_sustain", standard, trueBpm = 88.0, groundTruthScore = fingerstyleSustainScore) {
+            renderTablatureMono44100(fingerstyleSustainScore, standard, 0)
         },
-        GoldenCase("05_half_step_down", halfStepDown) {
-            val events = listOf(
-                TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(6, 0, "PICK", 0.90f))),
-                TablatureScoreEvent(1, 4, 4, "PICK", listOf(TablatureNoteEvent(5, 2, "PICK", 0.88f))),
-                TablatureScoreEvent(1, 8, 4, "PICK", listOf(TablatureNoteEvent(4, 2, "PICK", 0.88f))),
-                TablatureScoreEvent(1, 12, 4, "PICK", listOf(TablatureNoteEvent(3, 1, "PICK", 0.86f))),
-                TablatureScoreEvent(
-                    2, 0, 16, "CHORD",
-                    listOf(
-                        TablatureNoteEvent(6, 0, "PICK", 0.90f, durationTicks = 16),
-                        TablatureNoteEvent(4, 2, "PICK", 0.85f, durationTicks = 16),
-                        TablatureNoteEvent(2, 0, "PICK", 0.85f, durationTicks = 16)
-                    )
-                )
-            )
-            val score = TablatureScore(96, 4, 4, 4f, 4, 16, 2, events)
-            renderTablatureMono44100(score, halfStepDown, 0)
+        GoldenCase("05_half_step_down", halfStepDown, trueBpm = 96.0, groundTruthScore = halfStepDownScore) {
+            renderTablatureMono44100(halfStepDownScore, halfStepDown, 0)
         }
     )
 

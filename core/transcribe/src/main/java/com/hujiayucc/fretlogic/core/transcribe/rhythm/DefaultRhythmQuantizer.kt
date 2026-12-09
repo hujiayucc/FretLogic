@@ -12,54 +12,117 @@ import kotlin.math.roundToInt
 
 class DefaultRhythmQuantizer : RhythmQuantizer {
 
-    override fun estimateBpmAndOffset(notes: List<RawNoteEvent>): Pair<Float, Double> {
-        if (notes.size < 2) return 100f to (notes.firstOrNull()?.startTimeSec ?: 0.0)
+    override fun estimateBpmAndOffset(
+        notes: List<RawNoteEvent>,
+        audioOnsetFlux: FloatArray,
+        fluxHopSec: Double
+    ): Pair<Float, Double> {
+        if (notes.size < 2 && audioOnsetFlux.isEmpty()) {
+            return 100f to (notes.firstOrNull()?.startTimeSec ?: 0.0)
+        }
 
-        val hopSec = 0.010
-        val maxTime = notes.maxOf { it.startTimeSec } + 0.5
-        val len = (maxTime / hopSec).toInt().coerceIn(100, 60_000)
+        val hopSec = if (audioOnsetFlux.isNotEmpty() && fluxHopSec > 0.0) fluxHopSec else 0.010
+        val maxNoteTime = notes.maxOfOrNull { it.startTimeSec } ?: 0.0
+        val noteLen = ((maxNoteTime + 0.5) / hopSec).toInt() + 10
+        val len = max(audioOnsetFlux.size, noteLen).coerceIn(100, 60_000)
         val env = DoubleArray(len)
+
+        val fluxLimit = minOf(audioOnsetFlux.size, len)
+        for (i in 0 until fluxLimit) {
+            env[i] += 0.55 * audioOnsetFlux[i].toDouble()
+        }
         for (n in notes) {
             val idx = (n.startTimeSec / hopSec).roundToInt().coerceIn(0, len - 1)
-            env[idx] += n.confidence.toDouble()
+            val w = n.confidence.toDouble()
+            env[idx] += w
+            if (idx > 0) env[idx - 1] += 0.5 * w
+            if (idx + 1 < len) env[idx + 1] += 0.5 * w
+        }
+
+        var meanEnv = 0.0
+        for (v in env) meanEnv += v
+        meanEnv /= len
+        val centered = DoubleArray(len) { i -> env[i] - meanEnv }
+
+        fun normAcf(lag: Int): Double {
+            if (lag <= 0 || lag >= len - 10) return 0.0
+            val count = len - lag
+            var sum = 0.0
+            for (i in 0 until count) {
+                sum += centered[i] * centered[i + lag]
+            }
+            return sum / count
         }
 
         var bestBpm = 100f
         var bestScore = Double.NEGATIVE_INFINITY
-        for (bpm in 60..180) {
+        for (bpmX2 in 110..380) {
+            val bpm = bpmX2 * 0.5
             val lag = (60.0 / bpm / hopSec).roundToInt()
-            if (lag <= 0 || lag >= len) continue
-            var corr = 0.0
-            for (i in 0 until (len - lag)) {
-                corr += env[i] * env[i + lag]
-            }
-            val prior = exp(-0.5 * ((bpm - 105.0) / 45.0) * ((bpm - 105.0) / 45.0))
-            val score = corr * (0.85 + 0.15 * prior)
+            val c1 = normAcf(lag)
+            val c2 = normAcf(lag * 2)
+            val c4 = normAcf(lag * 4)
+            val cHalf = normAcf(max(1, (lag * 0.5).roundToInt()))
+            val comb = 1.00 * c1 + 0.62 * c2 + 0.38 * c4 + 0.22 * cHalf
+            val prior = exp(-0.5 * ((bpm - 98.0) / 34.0) * ((bpm - 98.0) / 34.0))
+            val score = comb * (0.72 + 0.28 * prior)
             if (score > bestScore) {
                 bestScore = score
-                bestBpm = bpm.toFloat()
+                bestBpm = bpm.roundToInt().toFloat()
             }
         }
 
-        val beatSec = 60.0 / bestBpm
-        val subStep = beatSec / 2.0
+        val beatSec = 60.0 / bestBpm.toDouble()
+        val subSec = beatSec / 2.0
+        val firstOnset = notes.minOfOrNull { it.startTimeSec } ?: 0.0
+        val fluxDurationSec = audioOnsetFlux.size * hopSec
+
         var bestOffset = 0.0
-        var minError = Double.POSITIVE_INFINITY
+        var bestPhaseScore = Double.NEGATIVE_INFINITY
         var cand = 0.0
         while (cand < beatSec) {
-            var err = 0.0
+            var align = 0.0
             for (n in notes) {
-                val rel = (n.startTimeSec - cand) / subStep
-                val dist = abs(rel - rel.roundToInt())
-                err += dist * n.confidence
+                val dt = n.startTimeSec - cand
+                if (dt < -0.035) {
+                    align -= 0.35 * n.confidence
+                }
+                val beatPhase = dt / beatSec
+                val beatDist = abs(beatPhase - beatPhase.roundToInt()) * beatSec
+                val subPhase = dt / subSec
+                val subDist = abs(subPhase - subPhase.roundToInt()) * subSec
+                val beatGauss = exp(-(beatDist / 0.035) * (beatDist / 0.035))
+                val subGauss = exp(-(subDist / 0.030) * (subDist / 0.030))
+                align += n.confidence * (1.0 * beatGauss + 0.45 * subGauss)
             }
-            if (err < minError) {
-                minError = err
+            if (audioOnsetFlux.isNotEmpty()) {
+                var t = cand
+                var bCount = 0
+                var fluxSum = 0.0
+                while (t < fluxDurationSec && bCount < 64) {
+                    val bi = (t / hopSec).roundToInt()
+                    if (bi in audioOnsetFlux.indices) {
+                        fluxSum += audioOnsetFlux[bi].toDouble()
+                    }
+                    t += beatSec
+                    bCount++
+                }
+                if (bCount > 0) {
+                    align += 0.8 * (fluxSum / bCount)
+                }
+            }
+            if (align > bestPhaseScore) {
+                bestPhaseScore = align
                 bestOffset = cand
             }
-            cand += 0.005
+            cand += 0.002
         }
-        return bestBpm to bestOffset
+
+        val minSnap = max(0.0, firstOnset - 0.030)
+        while (bestOffset - beatSec >= minSnap) {
+            bestOffset -= beatSec
+        }
+        return bestBpm to bestOffset.coerceAtLeast(0.0)
     }
 
     override fun quantize(
@@ -78,7 +141,7 @@ class DefaultRhythmQuantizer : RhythmQuantizer {
         data class GlobalNote(
             val midiPitch: Int,
             val startTick: Int,
-            val durationTicks: Int,
+            var durationTicks: Int,
             val velocity: Float
         )
 
@@ -96,6 +159,22 @@ class DefaultRhythmQuantizer : RhythmQuantizer {
                     durationTicks = max(durTicks, prev?.durationTicks ?: 1),
                     velocity = velocity
                 )
+            }
+        }
+
+        // Monophonic sustain spill trim: trim slight <= 2-tick overhang into next single note
+        val byStartTick = dedup.values.groupBy { it.startTick }.toSortedMap()
+        val orderedGroups = byStartTick.values.toList()
+        for (i in 0 until orderedGroups.size - 1) {
+            val curGroup = orderedGroups[i]
+            val nextGroup = orderedGroups[i + 1]
+            if (curGroup.size == 1 && nextGroup.size == 1) {
+                val a = curGroup[0]
+                val b = nextGroup[0]
+                val overhang = (a.startTick + a.durationTicks) - b.startTick
+                if (overhang in 1..2) {
+                    a.durationTicks = max(1, b.startTick - a.startTick)
+                }
             }
         }
 

@@ -64,6 +64,15 @@ class MediaCodecAudioDecoder(
                     totalSamples += toKeep.size
                 }
             }
+            val flushed = resampler?.flush()
+            if (flushed != null && flushed.isNotEmpty()) {
+                val remaining = maxTargetSamples - totalSamples
+                if (remaining > 0) {
+                    val toKeep = if (flushed.size > remaining) flushed.copyOf(remaining) else flushed
+                    chunks += toKeep
+                    totalSamples += toKeep.size
+                }
+            }
         } finally {
             resampler?.close()
         }
@@ -125,6 +134,18 @@ class MediaCodecAudioDecoder(
                     val keep = minOf(count, remaining)
                     leftChunks += if (leftOut.size == keep) leftOut else leftOut.copyOf(keep)
                     rightChunks += if (rightOut.size == keep) rightOut else rightOut.copyOf(keep)
+                    totalSamples += keep
+                }
+            }
+            val flushedL = leftResampler?.flush()
+            val flushedR = rightResampler?.flush()
+            if (flushedL != null && flushedR != null) {
+                val count = minOf(flushedL.size, flushedR.size)
+                val remaining = maxTargetSamples - totalSamples
+                val keep = minOf(count, remaining)
+                if (keep > 0) {
+                    leftChunks += if (flushedL.size == keep) flushedL else flushedL.copyOf(keep)
+                    rightChunks += if (flushedR.size == keep) flushedR else flushedR.copyOf(keep)
                     totalSamples += keep
                 }
             }

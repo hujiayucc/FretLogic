@@ -46,7 +46,7 @@ class GoldenAlignmentTest {
         }
 
         val cases = GoldenSampleFixtures.allCases()
-        BasicPitchOnnxTranscriber(modelFile = modelFile).use { transcriber ->
+        BasicPitchOnnxTranscriber(modelFile = modelFile, guitarMode = false).use { transcriber ->
             val cleaner = DefaultGuitarNoteCleaner()
             val quantizer = DefaultRhythmQuantizer()
             val mapper = ViterbiTabMapper()

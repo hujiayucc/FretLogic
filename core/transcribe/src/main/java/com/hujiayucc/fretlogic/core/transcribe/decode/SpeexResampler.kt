@@ -23,6 +23,13 @@ class SpeexResampler(
         return nativeProcess(handle, monoChunk, length, inSampleRate, outSampleRate)
     }
 
+    fun flush(): FloatArray {
+        if (handle == 0L) return FloatArray(0)
+        val latency = nativeGetInputLatency(handle)
+        if (latency <= 0) return FloatArray(0)
+        return nativeProcess(handle, FloatArray(latency), latency, inSampleRate, outSampleRate)
+    }
+
     override fun close() {
         if (handle != 0L) {
             nativeDestroy(handle)
@@ -31,6 +38,7 @@ class SpeexResampler(
     }
 
     private external fun nativeCreate(inRate: Int, outRate: Int, quality: Int): Long
+    private external fun nativeGetInputLatency(handle: Long): Int
     private external fun nativeProcess(
         handle: Long,
         input: FloatArray,

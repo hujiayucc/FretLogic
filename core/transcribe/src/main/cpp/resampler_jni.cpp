@@ -28,7 +28,21 @@ Java_com_hujiayucc_fretlogic_core_transcribe_decode_SpeexResampler_nativeCreate(
     if (err != RESAMPLER_ERR_SUCCESS || state == nullptr) {
         return 0L;
     }
+    speex_resampler_skip_zeros(state);
     return reinterpret_cast<jlong>(state);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_hujiayucc_fretlogic_core_transcribe_decode_SpeexResampler_nativeGetInputLatency(
+    JNIEnv* /*env*/,
+    jobject /*thiz*/,
+    jlong handle
+) {
+    auto* state = reinterpret_cast<SpeexResamplerState*>(handle);
+    if (state == nullptr) {
+        return 0;
+    }
+    return static_cast<jint>(speex_resampler_get_input_latency(state));
 }
 
 JNIEXPORT jfloatArray JNICALL

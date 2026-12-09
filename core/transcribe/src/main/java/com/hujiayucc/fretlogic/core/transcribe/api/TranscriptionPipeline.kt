@@ -1,5 +1,7 @@
 package com.hujiayucc.fretlogic.core.transcribe.api
 
+import com.hujiayucc.fretlogic.core.transcribe.decode.AudioSignalConditioner
+import com.hujiayucc.fretlogic.core.transcribe.rhythm.AcousticOnsetAnalyzer
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.WaveformEnvelopeExtractor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -73,10 +75,17 @@ class TranscriptionPipeline(
                 mono22050
             }
 
+            val minPlayableMidi = config.tuningMidi.min() + config.capoFret
+            val conditionedPcm = AudioSignalConditioner.condition(
+                pcm = pcmForModel,
+                sampleRate = 22050,
+                minPlayableMidi = minPlayableMidi
+            )
+
             var lastInferProgress = -1f
             send(TranscriptionStage.Transcribing(0f))
             val rawNotes = transcriber.transcribe(
-                pcm22050 = pcmForModel,
+                pcm22050 = conditionedPcm,
                 onsetThreshold = config.onsetThreshold,
                 frameThreshold = config.frameThreshold,
                 minNoteDurationMs = config.minNoteDurationMs
@@ -90,7 +99,13 @@ class TranscriptionPipeline(
             currentCoroutineContext().ensureActive()
             send(TranscriptionStage.Transcribing(1f))
 
-            val (estimatedBpm, suggestedOffset) = quantizer.estimateBpmAndOffset(rawNotes)
+            val audioOnsetFlux = AcousticOnsetAnalyzer.extractOnsetFlux(conditionedPcm)
+            val cleanedForTempo = cleaner.clean(rawNotes, config)
+            val (estimatedBpm, suggestedOffset) = quantizer.estimateBpmAndOffset(
+                notes = cleanedForTempo.ifEmpty { rawNotes },
+                audioOnsetFlux = audioOnsetFlux,
+                fluxHopSec = 0.010
+            )
             val raw = RawTranscription(
                 cacheId = UUID.randomUUID().toString(),
                 sourceUri = sourceUri,
@@ -100,7 +115,7 @@ class TranscriptionPipeline(
                 notes = rawNotes,
                 clipStartSec = config.clipStartSec ?: 0.0,
                 clipEndSec = config.clipEndSec,
-                introWaveformPeaks = WaveformEnvelopeExtractor.extractIntroPeaks(pcmForModel),
+                introWaveformPeaks = WaveformEnvelopeExtractor.extractIntroPeaks(conditionedPcm),
                 introWaveformBinSec = 0.01
             )
             cache?.save(raw)

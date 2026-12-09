@@ -587,6 +587,10 @@
     <string name="transcribe_stem_low_memory_warn">사용 가능한 메모리가 부족합니다. 트랙 분리 전 30–60초 구간으로 자르는 것을 권장합니다.</string>
     <string name="transcribe_stem_downloading">다운로드 및 검증 중… %1$d%%</string>
     <string name="transcribe_detect_chords">마디 코드 자동 감지</string>
+    <string name="transcribe_playing_style">연주 스타일</string>
+    <string name="transcribe_style_auto">자동</string>
+    <string name="transcribe_style_fingerstyle">핑거스타일</string>
+    <string name="transcribe_style_strumming">스트로크</string>
     <string name="transcribe_draft_badge">AI 오디오 초안 · 실시간 재계산</string>
     <string name="transcribe_sync_play">듀얼 트랙 재생</string>
     <string name="transcribe_sync_pause">일시정지</string>

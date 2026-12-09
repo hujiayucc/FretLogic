@@ -95,6 +95,11 @@ class HtdemucsGuitarSeparator(
                 }
                 pos += len
             }
+            val flushed = resampler.flush()
+            if (flushed.isNotEmpty()) {
+                chunks += flushed
+                total += flushed.size
+            }
             FloatArray(total).also { merged ->
                 var dst = 0
                 for (c in chunks) {

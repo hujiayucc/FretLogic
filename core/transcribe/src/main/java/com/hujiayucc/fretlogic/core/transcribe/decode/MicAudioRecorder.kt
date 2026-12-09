@@ -29,14 +29,32 @@ class MicAudioRecorder {
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(4096)
 
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            sampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            minBuf * 2
+        val sources = intArrayOf(
+            MediaRecorder.AudioSource.UNPROCESSED,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.MIC
         )
-        check(recorder.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord init failed" }
+        var recorder: AudioRecord? = null
+        for (source in sources) {
+            val candidate = try {
+                AudioRecord(
+                    source,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    minBuf * 2
+                )
+            } catch (_: Exception) {
+                null
+            }
+            if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                recorder = candidate
+                break
+            } else {
+                candidate?.release()
+            }
+        }
+        val activeRecorder = checkNotNull(recorder) { "AudioRecord init failed" }
 
         outputFile.parentFile?.mkdirs()
         var totalPcmBytes = 0L
@@ -47,9 +65,9 @@ class MicAudioRecorder {
             raf.setLength(0)
             raf.write(ByteArray(44))
             try {
-                recorder.startRecording()
+                activeRecorder.startRecording()
                 while (isActive) {
-                    val read = recorder.read(shortBuf, 0, shortBuf.size)
+                    val read = activeRecorder.read(shortBuf, 0, shortBuf.size)
                     if (read > 0) {
                         var peak = 0
                         for (i in 0 until read) {
@@ -64,8 +82,8 @@ class MicAudioRecorder {
                     }
                 }
             } finally {
-                try { recorder.stop() } catch (_: Exception) {}
-                recorder.release()
+                try { activeRecorder.stop() } catch (_: Exception) {}
+                activeRecorder.release()
                 writeWavHeader(raf, sampleRate, totalPcmBytes)
             }
         }

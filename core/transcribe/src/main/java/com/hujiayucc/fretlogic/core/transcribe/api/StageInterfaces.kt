@@ -50,7 +50,12 @@ interface GuitarNoteCleaner {
 }
 
 interface RhythmQuantizer {
-    fun estimateBpmAndOffset(notes: List<RawNoteEvent>): Pair<Float, Double>
+    fun estimateBpmAndOffset(
+        notes: List<RawNoteEvent>,
+        audioOnsetFlux: FloatArray = FloatArray(0),
+        fluxHopSec: Double = 0.010
+    ): Pair<Float, Double>
+
     fun quantize(
         notes: List<RawNoteEvent>,
         bpm: Float,

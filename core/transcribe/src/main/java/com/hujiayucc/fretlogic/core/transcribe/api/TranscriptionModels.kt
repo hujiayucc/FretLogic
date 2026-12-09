@@ -11,6 +11,13 @@ enum class GridSubdivision(val stepsPerQuarter: Int) {
 }
 
 @Serializable
+enum class PlayingStyle {
+    AUTO,
+    FINGERSTYLE,
+    STRUMMING
+}
+
+@Serializable
 data class TranscriptionConfig(
     val tuningMidi: List<Int> = listOf(40, 45, 50, 55, 59, 64),
     val capoFret: Int = 0,
@@ -27,7 +34,8 @@ data class TranscriptionConfig(
     val detectChords: Boolean = false,
     val clipStartSec: Double? = null,
     val clipEndSec: Double? = null,
-    val cleanerMinConfidence: Float = 0f
+    val cleanerMinConfidence: Float = 0f,
+    val playingStyle: PlayingStyle = PlayingStyle.AUTO
 ) {
     init {
         require(tuningMidi.isNotEmpty()) { "tuningMidi must not be empty" }
@@ -59,7 +67,9 @@ data class RawNoteEvent(
     val startTimeSec: Double,
     val endTimeSec: Double,
     val confidence: Float,
-    val pitchBendCents: List<Float> = emptyList()
+    val pitchBendCents: List<Float> = emptyList(),
+    val onsetStrength: Float = 0f,
+    val isOnsetAnchored: Boolean = true
 )
 
 @Serializable
