@@ -192,8 +192,17 @@
     <string name="score_chord_delete">刪除和弦標記</string>
     <string name="score_notation_style">記譜方式</string>
     <string name="score_notation_tab">六線譜</string>
-    <string name="score_notation_solfege">簡譜數字（唱名）</string>
+    <string name="score_notation_numbered">簡譜</string>
     <string name="score_notation_rhythm">節奏譜</string>
+    <string name="score_numbered_notation_header">1=%1$s（%2$s）· ♩=%3$d · %4$d/%5$d</string>
+    <string name="score_numbered_notation_mark_button">簡譜符號</string>
+    <string name="score_numbered_notation_mark_title">簡譜記號</string>
+    <string name="score_numbered_notation_mark_kind">符號</string>
+    <string name="score_numbered_notation_mark_beat">位置</string>
+    <string name="score_numbered_notation_mark_end_of_measure">小節末</string>
+    <string name="score_numbered_notation_mark_value">速度（40–240 BPM）</string>
+    <string name="score_numbered_notation_mark_delete">刪除記號</string>
+    <string name="score_numbered_notation_mark_invalid">簡譜記號無效。</string>
     <string name="score_add_measure">新增小節</string>
     <string name="score_multi_select">多選小節</string>
     <plurals name="score_multi_selected_count">

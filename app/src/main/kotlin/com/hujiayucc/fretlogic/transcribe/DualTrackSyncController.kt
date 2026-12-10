@@ -200,10 +200,14 @@ class DualTrackSyncController(
         recomputeJob = scope.launch {
             try {
                 delay(16)
-                val updated = withContext(Dispatchers.Default) {
+                val recomputed = withContext(Dispatchers.Default) {
                     pipeline.recomputeFromRaw(raw, newConfig).score
                 }
                 if (!recomputeGeneration.isCurrent(version) || cachedRaw !== raw) return@launch
+                val previous = _state.value.score
+                val updated = if (previous != null && previous.numberedNotationMarks.isNotEmpty()) {
+                    recomputed.withNumberedNotationMarksFrom(previous)
+                } else recomputed
                 currentConfig = newConfig
                 val tabTime = (currentAudioPositionMs() / 1000.0 - newConfig.gridOffsetSec).coerceAtLeast(0.0)
                 _state.value = _state.value.copy(score = updated, config = newConfig, currentTabTimeSec = tabTime)

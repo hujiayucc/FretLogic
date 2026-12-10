@@ -192,8 +192,17 @@
     <string name="score_chord_delete">コード記号を削除</string>
     <string name="score_notation_style">記譜形式</string>
     <string name="score_notation_tab">6 線 TAB 譜</string>
-    <string name="score_notation_solfege">数字譜（階名）</string>
+    <string name="score_notation_numbered">数字譜</string>
     <string name="score_notation_rhythm">リズム譜</string>
+    <string name="score_numbered_notation_header">1=%1$s（%2$s）· ♩=%3$d · %4$d/%5$d</string>
+    <string name="score_numbered_notation_mark_button">数字譜の記号</string>
+    <string name="score_numbered_notation_mark_title">数字譜の記号</string>
+    <string name="score_numbered_notation_mark_kind">記号</string>
+    <string name="score_numbered_notation_mark_beat">位置</string>
+    <string name="score_numbered_notation_mark_end_of_measure">小節末</string>
+    <string name="score_numbered_notation_mark_value">テンポ（40–240 BPM）</string>
+    <string name="score_numbered_notation_mark_delete">記号を削除</string>
+    <string name="score_numbered_notation_mark_invalid">数字譜の記号が無効です。</string>
     <string name="score_add_measure">小節を追加</string>
     <string name="score_multi_select">複数小節を選択</string>
     <plurals name="score_multi_selected_count">

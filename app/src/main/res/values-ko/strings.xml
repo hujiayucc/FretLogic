@@ -192,8 +192,17 @@
     <string name="score_chord_delete">코드 표기 삭제</string>
     <string name="score_notation_style">기보 방식</string>
     <string name="score_notation_tab">6선 타브 악보</string>
-    <string name="score_notation_solfege">숫자 악보(계이름)</string>
+    <string name="score_notation_numbered">숫자보</string>
     <string name="score_notation_rhythm">리듬 전용</string>
+    <string name="score_numbered_notation_header">1=%1$s (%2$s) · ♩=%3$d · %4$d/%5$d</string>
+    <string name="score_numbered_notation_mark_button">숫자보 기호</string>
+    <string name="score_numbered_notation_mark_title">숫자보 기호</string>
+    <string name="score_numbered_notation_mark_kind">기호</string>
+    <string name="score_numbered_notation_mark_beat">위치</string>
+    <string name="score_numbered_notation_mark_end_of_measure">마디 끝</string>
+    <string name="score_numbered_notation_mark_value">템포(40–240 BPM)</string>
+    <string name="score_numbered_notation_mark_delete">기호 삭제</string>
+    <string name="score_numbered_notation_mark_invalid">숫자보 기호가 올바르지 않습니다.</string>
     <string name="score_add_measure">마디 추가</string>
     <string name="score_multi_select">마디 선택</string>
     <plurals name="score_multi_selected_count">

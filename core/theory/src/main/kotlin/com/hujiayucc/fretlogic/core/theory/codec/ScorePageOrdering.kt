@@ -115,7 +115,7 @@ object ScorePageOrdering {
                 }
             }
 
-            // 4. Isolated single page integer in extreme bottom / top corner (never multi-token Jianpu bar rows)
+            // 4. Isolated single page integer in extreme bottom / top corner (never multi-token numbered-notation bar rows)
             if (!insideAnyStaff && !copyrightOrHeaderNoise.containsMatchIn(norm)) {
                 val extremeBottom = cy >= maxOf(h * 0.87f, (lastStaffBottom ?: (h * 0.85f)))
                 val extremeTopCorner = cy <= h * 0.08f && (cxRatio <= 0.18f || cxRatio >= 0.82f)

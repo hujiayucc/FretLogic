@@ -9,6 +9,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationTuplet
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import kotlin.math.roundToInt
@@ -184,6 +187,9 @@ internal fun DrawScope.drawConnectedSweepArrow(
 internal class PrintedMeasure(
     val number: Int,
     val events: List<TablatureScoreEvent>,
+    val numberedNotationColumns: Map<Int, List<NumberedNotationGlyph>>,
+    val numberedNotationTuplets: List<NumberedNotationTuplet>,
+    val numberedNotationMarks: List<NumberedNotationScoreMark>,
     val chordMarks: List<TablatureChordMark>,
     val ticks: FloatArray,
     val displayTicks: FloatArray,
@@ -257,6 +263,9 @@ internal fun justifyMeasureRow(
             return@mapIndexed PrintedMeasure(
                 number = measure.number,
                 events = measure.events,
+                numberedNotationColumns = measure.numberedNotationColumns,
+                numberedNotationTuplets = measure.numberedNotationTuplets,
+                numberedNotationMarks = measure.numberedNotationMarks,
                 chordMarks = measure.chordMarks,
                 ticks = FloatArray(measureTicks) { t -> (t + 0.5f) * expandedWidth / measureTicks },
                 displayTicks = measure.displayTicks.copyOf(),
@@ -303,6 +312,9 @@ internal fun justifyMeasureRow(
         PrintedMeasure(
             number = measure.number,
             events = measure.events,
+            numberedNotationColumns = measure.numberedNotationColumns,
+            numberedNotationTuplets = measure.numberedNotationTuplets,
+            numberedNotationMarks = measure.numberedNotationMarks,
             chordMarks = measure.chordMarks,
             ticks = updatedTicks,
             displayTicks = updatedDisplayTicks,
@@ -339,7 +351,7 @@ private fun durationFraction(durationTicks: Int, ticksPerBeat: Int): String {
     return "$numerator/$denominator"
 }
 
-enum class TablatureNotationMode { TAB, SOLFEGE, RHYTHM }
+enum class TablatureNotationMode { TAB, NUMBERED_NOTATION, RHYTHM }
 
 internal fun mapBarTapToTimelineX(localX: Float, contentWidth: Float, barWidth: Float): Float =
     localX.coerceIn(0f, contentWidth.coerceAtLeast(0f)) / contentWidth.coerceAtLeast(1f) * barWidth
@@ -383,20 +395,48 @@ internal fun mapContentXToTick(
     return (lastTick + ratio * (totalTicks - 1 - lastTick)).roundToInt().coerceIn(lastTick, totalTicks - 1)
 }
 
-internal fun eventBottomLabel(
-    event: TablatureScoreEvent,
-    ticksPerBeat: Int,
-    notationMode: TablatureNotationMode,
-    bottomNoteLabel: ((measure: Int, tick: Int, note: TablatureNoteEvent) -> String)?
-): String = when (notationMode) {
-    TablatureNotationMode.TAB -> ""
-    TablatureNotationMode.SOLFEGE -> event.notes.sortedBy { it.stringNumber }
-        .mapNotNull { note -> bottomNoteLabel?.invoke(event.measure, event.startTick, note) }
-        .distinct()
-        .joinToString(" · ")
-    TablatureNotationMode.RHYTHM -> event.notes.map { note ->
+internal fun eventRhythmLabel(event: TablatureScoreEvent, ticksPerBeat: Int): String =
+    event.notes.map { note ->
         durationFraction(note.durationTicks ?: event.durationTicks, ticksPerBeat)
     }.distinct().joinToString(" · ")
+
+internal fun NumberedNotationScoreMark.displayLabel(): String = when (kind) {
+    NumberedNotationMarkKind.REPEAT_START -> "||:"
+    NumberedNotationMarkKind.REPEAT_END -> ":||"
+    NumberedNotationMarkKind.FIRST_ENDING -> "1."
+    NumberedNotationMarkKind.SECOND_ENDING -> "2."
+    NumberedNotationMarkKind.FINAL_BARLINE -> "│┃"
+    NumberedNotationMarkKind.DC -> "D.C."
+    NumberedNotationMarkKind.DS -> "D.S."
+    NumberedNotationMarkKind.SEGNO -> "𝄋"
+    NumberedNotationMarkKind.FINE -> "Fine"
+    NumberedNotationMarkKind.CODA -> "⊕"
+    NumberedNotationMarkKind.TO_CODA -> "To ⊕"
+    NumberedNotationMarkKind.DYNAMIC_PP -> "pp"
+    NumberedNotationMarkKind.DYNAMIC_P -> "p"
+    NumberedNotationMarkKind.DYNAMIC_MP -> "mp"
+    NumberedNotationMarkKind.DYNAMIC_MF -> "mf"
+    NumberedNotationMarkKind.DYNAMIC_F -> "f"
+    NumberedNotationMarkKind.DYNAMIC_FF -> "ff"
+    NumberedNotationMarkKind.SFZ -> "sfz"
+    NumberedNotationMarkKind.CRESCENDO -> "<"
+    NumberedNotationMarkKind.DIMINUENDO -> ">"
+    NumberedNotationMarkKind.TEMPO -> "♩=${value.ifEmpty { "?" }}"
+    NumberedNotationMarkKind.RITARDANDO -> "rit."
+    NumberedNotationMarkKind.ACCELERANDO -> "accel."
+    NumberedNotationMarkKind.A_TEMPO -> "a tempo"
+    NumberedNotationMarkKind.FERMATA -> "𝄐"
+    NumberedNotationMarkKind.BREATH -> "∨"
+    NumberedNotationMarkKind.ACCENT -> "＞"
+    NumberedNotationMarkKind.STACCATO -> "▼"
+    NumberedNotationMarkKind.TENUTO -> "—"
+    NumberedNotationMarkKind.UPPER_MORDENT -> "𝆠"
+    NumberedNotationMarkKind.LOWER_MORDENT -> "𝆡"
+    NumberedNotationMarkKind.TURN -> "∽"
+    NumberedNotationMarkKind.GRACE_BEFORE -> "♪ →"
+    NumberedNotationMarkKind.GRACE_AFTER -> "← ♪"
+    NumberedNotationMarkKind.SLUR_START -> "⌒ →"
+    NumberedNotationMarkKind.SLUR_END -> "← ⌒"
 }
 
 /** Fit complete measures within the viewport, always breaking at a source system or page end. */

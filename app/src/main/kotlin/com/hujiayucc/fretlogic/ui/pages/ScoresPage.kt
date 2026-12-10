@@ -46,6 +46,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureMeasureClipboard
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
@@ -109,7 +110,7 @@ internal fun ScoresPage(
     val notationModes = TablatureNotationMode.entries
     val notationModeOptions = listOf(
         stringResource(R.string.score_notation_tab),
-        stringResource(R.string.score_notation_solfege),
+        stringResource(R.string.score_notation_numbered),
         stringResource(R.string.score_notation_rhythm)
     )
     var importing by rememberSaveable { mutableStateOf(false) }
@@ -122,10 +123,14 @@ internal fun ScoresPage(
     var pendingDeleteMultiMeasures by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var editingCell by remember { mutableStateOf<TablatureCellPosition?>(null) }
     var editingChordPosition by remember { mutableStateOf<TablatureChordPosition?>(null) }
+    var editingNumberedNotationMarkMeasure by remember { mutableIntStateOf(0) }
+    var editingNumberedNotationMark by remember { mutableStateOf<NumberedNotationScoreMark?>(null) }
     var editingProgressionBarIndex by rememberSaveable { mutableIntStateOf(-1) }
     var addingProgressionChord by rememberSaveable { mutableStateOf(false) }
     var notationModeIndex by rememberSaveable { mutableIntStateOf(0) }
     val notationMode = notationModes[notationModeIndex.coerceIn(notationModes.indices)]
+    // session.keyRoot and the MIDI values rendered below both represent sounding pitch.
+    val scoreKeyRoot = session.keyRoot
     val quickChords = remember(session.keyRoot, session.mode, scoreCapo) {
         val effectiveKey = if (scoreCapo > 0) {
             PitchSpelling.canonicalMajorKeySpelling(session.keyRoot.pitchClass + -scoreCapo)
@@ -146,20 +151,17 @@ internal fun ScoresPage(
             }.toMap()
         }
     }
-    val solfegeNoteLabel: (Int, Int, TablatureNoteEvent) -> String = { measure, tick, note ->
-        val openMidi = tuning.openMidiNotes.getOrNull(tuning.stringCount - note.stringNumber)
-        val midiNote = if (note.chordReference) {
-            val mark = tab?.effectiveChordMarkFor(measure, tick)
-            val string = mark?.let { referenceChordVoicings[it.chordSymbol] }
-                ?.strings?.getOrNull(tuning.stringCount - note.stringNumber)
-            string?.midiNote
-        } else {
-            openMidi?.plus(scoreCapo + note.fret)
-        }
-        when {
-            midiNote != null -> numberedSolfege(midiNote, session.keyRoot.pitchClass.value, session.mode)
-            note.chordReference -> "×"
-            else -> note.fret.toString()
+    val numberedNotationMidiNote: (Int, Int, TablatureNoteEvent) -> Int? = remember(
+        tab?.chordMarks, tuning, scoreCapo, referenceChordVoicings
+    ) {
+        { measure, tick, note ->
+            val stringIndex = tuning.stringCount - note.stringNumber
+            if (note.chordReference) {
+                val mark = tab?.effectiveChordMarkFor(measure, tick)
+                referenceChordVoicings[mark?.chordSymbol]?.strings?.getOrNull(stringIndex)?.midiNote
+            } else {
+                tuning.openMidiNotes.getOrNull(stringIndex)?.plus(scoreCapo + note.fret)
+            }
         }
     }
     var bpm by rememberSaveable { mutableIntStateOf(session.tablatureScore?.bpm ?: if (chords != null) session.scoreBpm else prefs.bpm) }
@@ -445,6 +447,8 @@ internal fun ScoresPage(
     }
 
     fun clearScore() {
+        editingNumberedNotationMarkMeasure = 0
+        editingNumberedNotationMark = null
         syncController.detachDraft()
         audio.setScoreVolume(1f)
         if (scorePlaying) audio.stop()
@@ -470,6 +474,8 @@ internal fun ScoresPage(
         val score = session.tablatureScore ?: tab ?: return
         editingCell = null
         editingChordPosition = null
+        editingNumberedNotationMarkMeasure = 0
+        editingNumberedNotationMark = null
         val seed = (initialMeasure ?: selectedMeasureForActions.takeIf { it in 1..score.measureCount } ?: 1)
             .coerceIn(1, score.measureCount)
         session.scoreMultiSelectMode = true
@@ -562,6 +568,8 @@ internal fun ScoresPage(
             exitMultiSelect()
             editingCell = null
             editingChordPosition = null
+            editingNumberedNotationMarkMeasure = 0
+            editingNumberedNotationMark = null
             exportMenuOpen = false
             pendingDeleteMeasure = 0
             pendingDeleteMultiMeasures = emptySet()
@@ -716,6 +724,32 @@ internal fun ScoresPage(
         val score = session.tablatureScore ?: tab ?: return
         applyTablatureUpdate(score.withoutChordMark(measure, tick), selectedMeasure = measure)
         editingChordPosition = null
+    }
+
+    fun saveNumberedNotationMark(mark: NumberedNotationScoreMark) {
+        var score = session.tablatureScore ?: tab ?: return
+        editingNumberedNotationMark?.let { original ->
+            if (original.measure != mark.measure || original.startTick != mark.startTick || original.kind != mark.kind) {
+                score = score.withoutNumberedNotationMark(original.measure, original.startTick, original.kind)
+            }
+        }
+        val updated = score.withNumberedNotationMark(mark).getOrElse {
+            Toast.makeText(context, R.string.score_numbered_notation_mark_invalid, Toast.LENGTH_LONG).show()
+            return
+        }
+        applyTablatureUpdate(updated, selectedMeasure = mark.measure)
+        editingNumberedNotationMarkMeasure = 0
+        editingNumberedNotationMark = null
+    }
+
+    fun deleteNumberedNotationMark(mark: NumberedNotationScoreMark) {
+        val score = session.tablatureScore ?: tab ?: return
+        applyTablatureUpdate(
+            score.withoutNumberedNotationMark(mark.measure, mark.startTick, mark.kind),
+            selectedMeasure = mark.measure
+        )
+        editingNumberedNotationMarkMeasure = 0
+        editingNumberedNotationMark = null
     }
 
     fun auditionNoteOrChord(measure: Int, tick: Int, stringNumber: Int, fret: Int, chordReference: Boolean) {
@@ -906,7 +940,9 @@ internal fun ScoresPage(
                 (imeBottom - staffPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
         )
         Box(Modifier.fillMaxSize()) {
-        TablatureScoreCanvas(tab, tick, stringResource(R.string.view_tab),
+        TablatureScoreCanvas(tab, tick, stringResource(
+            if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) R.string.score_notation_numbered else R.string.view_tab
+        ),
             modifier = (if (connection != null) Modifier.nestedScroll(connection) else Modifier).fillMaxSize(),
             listState = list,
             contentPadding = effectiveStaffPadding,
@@ -914,7 +950,10 @@ internal fun ScoresPage(
             multiSelectEnabled = session.scoreMultiSelectMode,
             selectedMeasureNumbers = session.scoreMultiSelectedMeasures,
             notationMode = notationMode,
-            bottomNoteLabel = solfegeNoteLabel.takeIf { notationMode == TablatureNotationMode.SOLFEGE },
+            numberedNotationMidiNote = numberedNotationMidiNote,
+            numberedNotationTonicPitchClass = scoreKeyRoot.pitchClass.value,
+            numberedNotationMode = session.mode,
+            numberedNotationPreferFlats = PitchSpelling.prefersFlats(scoreKeyRoot, session.mode),
             onSelectBar = { index ->
                 selectedMeasureForActions = index + 1
                 selectBar(index)
@@ -972,6 +1011,25 @@ internal fun ScoresPage(
                             },
                             onClearLoop = { syncController.setAbLoop(null, null) },
                             onConfigRecompute = syncController::recompute
+                        )
+                    }
+                    if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) {
+                        Text(
+                            stringResource(
+                                R.string.score_numbered_notation_header,
+                                scoreKeyRoot.displayName(),
+                                when (session.mode) {
+                                    ScaleMode.MAJOR -> stringResource(R.string.label_mode_major)
+                                    ScaleMode.NATURAL_MINOR -> stringResource(R.string.label_mode_minor)
+                                    ScaleMode.HARMONIC_MINOR -> stringResource(R.string.label_mode_harmonic)
+                                    ScaleMode.DORIAN -> stringResource(R.string.label_mode_dorian)
+                                    ScaleMode.MIXOLYDIAN -> stringResource(R.string.label_mode_mixolydian)
+                                },
+                                bpm,
+                                tab.timeSignatureNumerator,
+                                tab.beatUnit
+                            ),
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                     FlowRow(
@@ -1047,6 +1105,12 @@ internal fun ScoresPage(
                     canPlayFromMeasure = session.tablatureScore != null && tabHasNotes && tuning.stringCount == 6,
                     canDeleteMeasure = session.tablatureScore != null,
                     onEditChord = { editingChordPosition = it },
+                    onEditNumberedNotationMark = if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) {
+                        { mark ->
+                            editingNumberedNotationMark = mark
+                            editingNumberedNotationMarkMeasure = measure
+                        }
+                    } else null,
                     onEnterMultiSelect = ::enterMultiSelect,
                     onPasteAfter = ::pasteMeasuresAfter,
                     onPasteReplace = ::pasteMeasuresReplace,
@@ -1341,6 +1405,20 @@ internal fun ScoresPage(
             onDelete = ::deleteChordMark,
             onSave = ::saveChordMark,
             onDismiss = { editingChordPosition = null }
+        )
+    }
+    val numberedNotationScore = session.tablatureScore ?: tab
+    if (pageActive && editingNumberedNotationMarkMeasure in 1..(numberedNotationScore?.measureCount ?: 0) && numberedNotationScore != null) {
+        NumberedNotationMarkEditorDialog(
+            score = numberedNotationScore,
+            measure = editingNumberedNotationMarkMeasure,
+            originalMark = editingNumberedNotationMark,
+            onSave = ::saveNumberedNotationMark,
+            onDelete = ::deleteNumberedNotationMark,
+            onDismiss = {
+                editingNumberedNotationMarkMeasure = 0
+                editingNumberedNotationMark = null
+            }
         )
     }
 }

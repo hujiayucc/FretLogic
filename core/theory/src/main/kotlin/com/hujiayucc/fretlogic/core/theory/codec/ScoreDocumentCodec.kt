@@ -106,6 +106,16 @@ object ScoreDocumentCodec {
                 }
             }
         }
+        if (tab.numberedNotationMarks.isNotEmpty()) putJsonArray("numberedNotationMarks") {
+            tab.numberedNotationMarks.forEach { mark ->
+                addJsonObject {
+                    put("measure", mark.measure)
+                    put("startTick", mark.startTick)
+                    put("kind", mark.kind.name)
+                    if (mark.value.isNotEmpty()) put("value", mark.value)
+                }
+            }
+        }
         putJsonArray("events") {
             tab.events.forEach { event ->
                 addJsonObject {
@@ -200,6 +210,19 @@ object ScoreDocumentCodec {
                 require(chordMarks.map { it.measure to it.startTick }.distinct().size == chordMarks.size) {
                     "Duplicate chord mark on the same beat"
                 }
+                val numberedNotationMarks = (root["numberedNotationMarks"] as? JsonArray).orEmpty().map { element ->
+                    val obj = element.jsonObject
+                    val measure = obj.int("measure") ?: error("Missing numbered-notation mark measure")
+                    val startTick = obj.int("startTick") ?: error("Missing numbered-notation mark startTick")
+                    val kindName = obj.string("kind") ?: error("Missing numbered-notation mark kind")
+                    val kind = runCatching { NumberedNotationMarkKind.valueOf(kindName) }
+                        .getOrElse { error("Unsupported numbered-notation mark kind: $kindName") }
+                    NumberedNotationScoreMark(measure, startTick, kind, obj.string("value").orEmpty())
+                        .validated(measureCount, measureTicks)
+                }.sortedWith(numberedNotationMarkOrder)
+                require(numberedNotationMarks.distinctBy(NumberedNotationScoreMark::position).size == numberedNotationMarks.size) {
+                    "Duplicate numbered-notation mark on the same beat"
+                }
 
                 val events = (root["events"] as? JsonArray).orEmpty().mapNotNull { element ->
                     val obj = element.jsonObject
@@ -237,7 +260,8 @@ object ScoreDocumentCodec {
                     measureCount = measureCount,
                     events = emptyList(),
                     systemEndMeasures = systemEnds,
-                    chordMarks = chordMarks
+                    chordMarks = chordMarks,
+                    numberedNotationMarks = numberedNotationMarks
                 )
                 val validated = baseScore.withEditedEvents(events).getOrThrow()
                 val noteMeasures = validated.events.filter { it.notes.isNotEmpty() }.mapTo(hashSetOf()) { it.measure }

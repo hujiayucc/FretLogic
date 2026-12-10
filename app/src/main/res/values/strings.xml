@@ -197,8 +197,17 @@
     <string name="score_chord_delete">Delete chord mark</string>
     <string name="score_notation_style">Notation</string>
     <string name="score_notation_tab">Six-line TAB</string>
-    <string name="score_notation_solfege">Numbered solfege</string>
+    <string name="score_notation_numbered">Numbered notation</string>
     <string name="score_notation_rhythm">Rhythm only</string>
+    <string name="score_numbered_notation_header">1=%1$s (%2$s) · ♩=%3$d · %4$d/%5$d</string>
+    <string name="score_numbered_notation_mark_button">Numbered notation symbols</string>
+    <string name="score_numbered_notation_mark_title">Numbered notation symbol</string>
+    <string name="score_numbered_notation_mark_kind">Symbol</string>
+    <string name="score_numbered_notation_mark_beat">Position</string>
+    <string name="score_numbered_notation_mark_end_of_measure">End of measure</string>
+    <string name="score_numbered_notation_mark_value">Tempo (40–240 BPM)</string>
+    <string name="score_numbered_notation_mark_delete">Delete mark</string>
+    <string name="score_numbered_notation_mark_invalid">The numbered notation symbol is invalid.</string>
     <string name="score_add_measure">Add measure</string>
     <string name="score_multi_select">Select bars</string>
     <plurals name="score_multi_selected_count">

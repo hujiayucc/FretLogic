@@ -202,8 +202,17 @@
     <string name="score_chord_delete">Eliminar marca de acorde</string>
     <string name="score_notation_style">Notación</string>
     <string name="score_notation_tab">Tablatura de 6 líneas</string>
-    <string name="score_notation_solfege">Cifrado numérico (solfeo)</string>
+    <string name="score_notation_numbered">Notación musical numérica</string>
     <string name="score_notation_rhythm">Solo ritmo</string>
+    <string name="score_numbered_notation_header">1=%1$s (%2$s) · ♩=%3$d · %4$d/%5$d</string>
+    <string name="score_numbered_notation_mark_button">Símbolos de notación numérica</string>
+    <string name="score_numbered_notation_mark_title">Símbolo de notación numérica</string>
+    <string name="score_numbered_notation_mark_kind">Símbolo</string>
+    <string name="score_numbered_notation_mark_beat">Posición</string>
+    <string name="score_numbered_notation_mark_end_of_measure">Final del compás</string>
+    <string name="score_numbered_notation_mark_value">Tempo (40–240 BPM)</string>
+    <string name="score_numbered_notation_mark_delete">Eliminar signo</string>
+    <string name="score_numbered_notation_mark_invalid">El símbolo de notación numérica no es válido.</string>
     <string name="score_add_measure">Añadir compás</string>
     <string name="score_multi_select">Seleccionar compases</string>
     <plurals name="score_multi_selected_count">

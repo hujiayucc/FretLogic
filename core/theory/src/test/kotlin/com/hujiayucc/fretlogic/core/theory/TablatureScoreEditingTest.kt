@@ -4,6 +4,8 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,7 +30,11 @@ class TablatureScoreEditingTest {
                     notes = listOf(TablatureNoteEvent(stringNumber = 1, fret = measure))
                 )
             },
-            systemEndMeasures = listOf(2, 4)
+            systemEndMeasures = listOf(2, 4),
+            numberedNotationMarks = listOf(
+                NumberedNotationScoreMark(2, 4, NumberedNotationMarkKind.REPEAT_START),
+                NumberedNotationScoreMark(3, 8, NumberedNotationMarkKind.DYNAMIC_F)
+            )
         )
 
         val updated = score.withoutMeasure(2).getOrThrow()
@@ -38,6 +44,7 @@ class TablatureScoreEditingTest {
             .filter { it.notes.isNotEmpty() }
             .map { it.measure to it.notes.single().fret })
         assertEquals(listOf(1, 3), updated.systemEndMeasures)
+        assertEquals(listOf(NumberedNotationScoreMark(2, 8, NumberedNotationMarkKind.DYNAMIC_F)), updated.numberedNotationMarks)
         assertEquals(listOf(16, 16, 16), updated.events.groupBy { it.measure }
             .toSortedMap().values.map { measure -> measure.sumOf { it.durationTicks } })
     }
@@ -111,6 +118,44 @@ class TablatureScoreEditingTest {
         val changed = score.withTimeSignature(4, 8).getOrThrow()
         assertEquals(listOf(0, 4), changed.chordMarks.map { it.startTick })
         assertEquals("Am", changed.chordMarks.last().chordSymbol)
+    }
+
+    @Test
+    fun numberedNotationMarksFollowMeasureClipboardAndTimeSignatureChanges() {
+        val score = scoreWithNotes(measureCount = 2, measureTicks = 16, events = emptyList())
+            .withNumberedNotationMark(NumberedNotationScoreMark(1, 0, NumberedNotationMarkKind.FIRST_ENDING)).getOrThrow()
+            .withNumberedNotationMark(NumberedNotationScoreMark(2, 8, NumberedNotationMarkKind.TEMPO, "120")).getOrThrow()
+
+        val clipboard = score.copyMeasures(setOf(2)).getOrThrow()
+        assertEquals(listOf(NumberedNotationScoreMark(0, 8, NumberedNotationMarkKind.TEMPO, "120")), clipboard.slices.single().numberedNotationMarks)
+        val inserted = score.withInsertedMeasuresAfter(0, clipboard).getOrThrow()
+        assertEquals(
+            listOf(
+                NumberedNotationScoreMark(1, 8, NumberedNotationMarkKind.TEMPO, "120"),
+                NumberedNotationScoreMark(2, 0, NumberedNotationMarkKind.FIRST_ENDING),
+                NumberedNotationScoreMark(3, 8, NumberedNotationMarkKind.TEMPO, "120")
+            ),
+            inserted.numberedNotationMarks
+        )
+        val changedMeter = inserted.withTimeSignature(2, 4).getOrThrow()
+        assertEquals(listOf(4, 0, 4), changedMeter.numberedNotationMarks.map { it.startTick })
+    }
+
+    @Test
+    fun deletingTheFirstBeatKeepsMeasureBoundaryNotationMarks() {
+        val score = scoreWithNotes(measureCount = 1, measureTicks = 16, events = emptyList())
+            .withNumberedNotationMark(NumberedNotationScoreMark(1, 0, NumberedNotationMarkKind.REPEAT_START)).getOrThrow()
+            .withNumberedNotationMark(NumberedNotationScoreMark(1, 0, NumberedNotationMarkKind.FINAL_BARLINE)).getOrThrow()
+
+        val updated = score.withoutBeat(1, 0).getOrThrow()
+
+        assertEquals(
+            listOf(
+                NumberedNotationScoreMark(1, 0, NumberedNotationMarkKind.REPEAT_START),
+                NumberedNotationScoreMark(1, 0, NumberedNotationMarkKind.FINAL_BARLINE)
+            ),
+            updated.numberedNotationMarks
+        )
     }
 
     @Test

@@ -79,7 +79,8 @@ data class TablatureChordMark(
 @Serializable
 data class TablatureMeasureSlice(
     val events: List<TablatureScoreEvent>,
-    val chordMarks: List<TablatureChordMark>
+    val chordMarks: List<TablatureChordMark>,
+    val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList()
 )
 
 @Serializable
@@ -102,7 +103,8 @@ data class TablatureScore(
     val events: List<TablatureScoreEvent>,
     /** One-based final measure of each staff system in the source images. */
     val systemEndMeasures: List<Int> = emptyList(),
-    val chordMarks: List<TablatureChordMark> = emptyList()
+    val chordMarks: List<TablatureChordMark> = emptyList(),
+    val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList()
 ) {
     fun beatStartTicks(): List<Int> {
         val ticksPerMeterBeat = ticksPerMeterBeat()
@@ -135,6 +137,25 @@ data class TablatureScore(
     fun withEditedEvents(edited: List<TablatureScoreEvent>): Result<TablatureScore> = runCatching {
         copy(events = completeMeasures(measureCount, measureTicks, edited))
     }
+
+    fun withNumberedNotationMark(mark: NumberedNotationScoreMark): Result<TablatureScore> = runCatching {
+        val normalized = mark.validated(measureCount, measureTicks)
+        copy(
+            numberedNotationMarks = (numberedNotationMarks.filterNot { it.position() == normalized.position() } + normalized)
+                .sortedWith(numberedNotationMarkOrder)
+        )
+    }
+
+    fun withoutNumberedNotationMark(measure: Int, tick: Int, kind: NumberedNotationMarkKind): TablatureScore = copy(
+        numberedNotationMarks = numberedNotationMarks.filterNot {
+            it.measure == measure && it.startTick == tick && it.kind == kind
+        }
+    )
+
+    fun withNumberedNotationMarksFrom(source: TablatureScore): TablatureScore = copy(
+        numberedNotationMarks = source.numberedNotationMarks.filter { it.measure in 1..measureCount }
+            .rescaleNumberedNotationMarks(source.measureTicks, measureTicks)
+    )
 
     fun withNoteDuration(measure: Int, tick: Int, stringNumber: Int, durationTicks: Int): Result<TablatureScore> = runCatching {
         require(measure in 1..measureCount)
@@ -246,13 +267,16 @@ data class TablatureScore(
 
         val eventsByMeasure = events.filter { it.notes.isNotEmpty() }.groupBy { it.measure }
         val marksByMeasure = chordMarks.groupBy { it.measure }
+        val numberedNotationMarksByMeasure = numberedNotationMarks.groupBy { it.measure }
         val rescaledEvents = mutableListOf<TablatureScoreEvent>()
         val rescaledChordMarks = mutableListOf<TablatureChordMark>()
+        val rescaledNumberedNotationMarks = mutableListOf<NumberedNotationScoreMark>()
         for (measure in 1..measureCount) {
-            val (scaledEvents, scaledMarks) = rescaleSingleMeasureContent(
+            val (scaledEvents, scaledMarks, scaledNumberedNotationMarks) = rescaleSingleMeasureContent(
                 targetMeasure = measure,
                 sourceEvents = eventsByMeasure[measure].orEmpty(),
                 sourceMarks = marksByMeasure[measure].orEmpty(),
+                sourceNumberedNotationMarks = numberedNotationMarksByMeasure[measure].orEmpty(),
                 sourceMeasureTicks = measureTicks,
                 sourceBeatUnit = this.beatUnit,
                 targetMeasureTicks = newMeasureTicks,
@@ -260,6 +284,7 @@ data class TablatureScore(
             )
             rescaledEvents += scaledEvents
             rescaledChordMarks += scaledMarks
+            rescaledNumberedNotationMarks += scaledNumberedNotationMarks
         }
         copy(
             timeSignatureNumerator = numerator,
@@ -267,7 +292,8 @@ data class TablatureScore(
             beatsPerBar = newBeatsPerBar,
             measureTicks = newMeasureTicks,
             events = completeMeasures(measureCount, newMeasureTicks, rescaledEvents),
-            chordMarks = rescaledChordMarks
+            chordMarks = rescaledChordMarks,
+            numberedNotationMarks = rescaledNumberedNotationMarks
         )
     }
 
@@ -282,7 +308,8 @@ data class TablatureScore(
                 measureCount = 1,
                 events = completeMeasures(1, measureTicks, emptyList()),
                 systemEndMeasures = systemEndMeasures.takeIf { it.isEmpty() } ?: listOf(1),
-                chordMarks = emptyList()
+                chordMarks = emptyList(),
+                numberedNotationMarks = emptyList()
             )
         }
         val indexMap = keptMeasures.mapIndexed { idx, oldMeasure -> oldMeasure to (idx + 1) }.toMap()
@@ -303,10 +330,14 @@ data class TablatureScore(
         val shiftedChordMarks = chordMarks
             .filter { it.measure in indexMap }
             .map { mark -> mark.copy(measure = indexMap.getValue(mark.measure)) }
+        val shiftedNumberedNotationMarks = numberedNotationMarks
+            .filter { it.measure in indexMap }
+            .map { mark -> mark.copy(measure = indexMap.getValue(mark.measure)) }
         copy(
             measureCount = newMeasureCount,
             systemEndMeasures = shiftedSystemEnds,
             chordMarks = shiftedChordMarks,
+            numberedNotationMarks = shiftedNumberedNotationMarks,
             events = completeMeasures(newMeasureCount, measureTicks, shiftedEvents)
         )
     }
@@ -316,9 +347,11 @@ data class TablatureScore(
         require(measures.all { it in 1..measureCount })
         val remainingEvents = events.filter { it.measure !in measures && it.notes.isNotEmpty() }
         val remainingMarks = chordMarks.filterNot { it.measure in measures }
+        val remainingNumberedNotationMarks = numberedNotationMarks.filterNot { it.measure in measures }
         copy(
             events = completeMeasures(measureCount, measureTicks, remainingEvents),
-            chordMarks = remainingMarks
+            chordMarks = remainingMarks,
+            numberedNotationMarks = remainingNumberedNotationMarks
         )
     }
 
@@ -328,6 +361,7 @@ data class TablatureScore(
         val ordered = measures.sorted()
         val eventsByMeasure = events.filter { it.notes.isNotEmpty() }.groupBy { it.measure }
         val marksByMeasure = chordMarks.groupBy { it.measure }
+        val numberedNotationMarksByMeasure = numberedNotationMarks.groupBy { it.measure }
         val slices = ordered.mapIndexed { index, measureNumber ->
             val barEvents = eventsByMeasure[measureNumber].orEmpty().map { event ->
                 event.copy(measure = 0)
@@ -345,7 +379,10 @@ data class TablatureScore(
                     }
                 }
             }
-            TablatureMeasureSlice(events = barEvents, chordMarks = barMarks)
+            val barNumberedNotationMarks = numberedNotationMarksByMeasure[measureNumber].orEmpty().map { mark ->
+                mark.copy(measure = 0)
+            }
+            TablatureMeasureSlice(events = barEvents, chordMarks = barMarks, numberedNotationMarks = barNumberedNotationMarks)
         }
         TablatureMeasureClipboard(
             measureTicks = measureTicks,
@@ -363,7 +400,7 @@ data class TablatureScore(
         require(clipboard.slices.isNotEmpty())
         val insertCount = clipboard.slices.size
         val newMeasureCount = measureCount + insertCount
-        val (insertedEvents, insertedMarks) = materializeClipboard(
+        val (insertedEvents, insertedMarks, insertedNumberedNotationMarks) = materializeClipboard(
             clipboard = clipboard,
             startMeasure = afterMeasure + 1
         )
@@ -371,6 +408,9 @@ data class TablatureScore(
             if (event.measure > afterMeasure) event.copy(measure = event.measure + insertCount) else event
         }
         val shiftedMarks = chordMarks.map { mark ->
+            if (mark.measure > afterMeasure) mark.copy(measure = mark.measure + insertCount) else mark
+        }
+        val shiftedNumberedNotationMarks = numberedNotationMarks.map { mark ->
             if (mark.measure > afterMeasure) mark.copy(measure = mark.measure + insertCount) else mark
         }
         val updatedSystemEnds = when {
@@ -386,6 +426,8 @@ data class TablatureScore(
             systemEndMeasures = updatedSystemEnds,
             chordMarks = (shiftedMarks + insertedMarks)
                 .sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick }),
+            numberedNotationMarks = (shiftedNumberedNotationMarks + insertedNumberedNotationMarks)
+                .sortedWith(numberedNotationMarkOrder),
             events = completeMeasures(newMeasureCount, measureTicks, shiftedEvents + insertedEvents)
         )
     }
@@ -399,10 +441,11 @@ data class TablatureScore(
         val endMeasure = startMeasure + clipboard.slices.size - 1
         val targetRange = startMeasure..endMeasure
         val newMeasureCount = maxOf(measureCount, endMeasure)
-        val (replacedEvents, replacedMarks) = materializeClipboard(
+        val (replacedEvents, replacedMarks, replacedNumberedNotationMarks) = materializeClipboard(
             clipboard = clipboard,
             startMeasure = startMeasure
         )
+        val keptNumberedNotationMarks = numberedNotationMarks.filterNot { it.measure in targetRange }
         val keptEvents = events.filter { it.measure !in targetRange && it.notes.isNotEmpty() }
         val keptMarks = chordMarks.filterNot { it.measure in targetRange }
         val updatedSystemEnds = if (newMeasureCount > measureCount && systemEndMeasures.isNotEmpty()) {
@@ -415,6 +458,8 @@ data class TablatureScore(
             systemEndMeasures = updatedSystemEnds,
             chordMarks = (keptMarks + replacedMarks)
                 .sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick }),
+            numberedNotationMarks = (keptNumberedNotationMarks + replacedNumberedNotationMarks)
+                .sortedWith(numberedNotationMarkOrder),
             events = completeMeasures(newMeasureCount, measureTicks, keptEvents + replacedEvents)
         )
     }
@@ -422,9 +467,10 @@ data class TablatureScore(
     private fun materializeClipboard(
         clipboard: TablatureMeasureClipboard,
         startMeasure: Int
-    ): Pair<List<TablatureScoreEvent>, List<TablatureChordMark>> {
+    ): Triple<List<TablatureScoreEvent>, List<TablatureChordMark>, List<NumberedNotationScoreMark>> {
         val outEvents = mutableListOf<TablatureScoreEvent>()
         val outMarks = mutableListOf<TablatureChordMark>()
+        val outNumberedNotationMarks = mutableListOf<NumberedNotationScoreMark>()
         val sourceMeasureTicks = clipboard.measureTicks.coerceAtLeast(1)
         clipboard.slices.forEachIndexed { offset, slice ->
             val targetMeasure = startMeasure + offset
@@ -440,11 +486,15 @@ data class TablatureScore(
                 slice.chordMarks.forEach { mark ->
                     outMarks += mark.copy(measure = targetMeasure)
                 }
+                slice.numberedNotationMarks.forEach { mark ->
+                    outNumberedNotationMarks += mark.copy(measure = targetMeasure)
+                }
             } else {
-                val (scaledEvents, scaledMarks) = rescaleSingleMeasureContent(
+                val (scaledEvents, scaledMarks, scaledNumberedNotationMarks) = rescaleSingleMeasureContent(
                     targetMeasure = targetMeasure,
                     sourceEvents = slice.events,
                     sourceMarks = slice.chordMarks,
+                    sourceNumberedNotationMarks = slice.numberedNotationMarks,
                     sourceMeasureTicks = sourceMeasureTicks,
                     sourceBeatUnit = clipboard.beatUnit,
                     targetMeasureTicks = measureTicks,
@@ -452,20 +502,22 @@ data class TablatureScore(
                 )
                 outEvents += scaledEvents
                 outMarks += scaledMarks
+                outNumberedNotationMarks += scaledNumberedNotationMarks
             }
         }
-        return outEvents to outMarks
+        return Triple(outEvents, outMarks, outNumberedNotationMarks)
     }
 
     private fun rescaleSingleMeasureContent(
         targetMeasure: Int,
         sourceEvents: List<TablatureScoreEvent>,
         sourceMarks: List<TablatureChordMark>,
+        sourceNumberedNotationMarks: List<NumberedNotationScoreMark>,
         sourceMeasureTicks: Int,
         sourceBeatUnit: Int,
         targetMeasureTicks: Int,
         targetBeatUnit: Int
-    ): Pair<List<TablatureScoreEvent>, List<TablatureChordMark>> {
+    ): Triple<List<TablatureScoreEvent>, List<TablatureChordMark>, List<NumberedNotationScoreMark>> {
         val lastTickByString = IntArray(7) { -1 }
         val notesAtTicks = mutableMapOf<Int, MutableList<TablatureNoteEvent>>()
         sourceEvents.sortedBy { it.startTick }.forEach { event ->
@@ -511,7 +563,9 @@ data class TablatureScore(
             lastMarkTick = tick
             TablatureChordMark(targetMeasure, tick, mark.chordSymbol)
         }
-        return rescaledEvents to rescaledMarks
+        val rescaledNumberedNotationMarks = sourceNumberedNotationMarks.rescaleNumberedNotationMarks(sourceMeasureTicks, targetMeasureTicks)
+            .map { it.copy(measure = targetMeasure) }
+        return Triple(rescaledEvents, rescaledMarks, rescaledNumberedNotationMarks)
     }
 
     fun withNoteAt(
@@ -554,6 +608,9 @@ data class TablatureScore(
         require(chordMarks.none {
             it.measure == measure && it.startTick == measureTicks - 1
         }) { "The final beat slot has a chord mark" }
+        require(numberedNotationMarks.none {
+            it.measure == measure && it.startTick == measureTicks - 1 && !it.kind.atMeasureBoundary
+        }) { "The final beat slot has a notation mark" }
 
         val shiftedEvents = events.filter { it.notes.isNotEmpty() }.map { event ->
             if (event.measure == measure && event.startTick >= tick) {
@@ -574,9 +631,15 @@ data class TablatureScore(
             } else mark
         }.sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick })
             .distinctBy { it.measure to it.startTick }
+        val shiftedNumberedNotationMarks = numberedNotationMarks.map { mark ->
+            if (mark.measure == measure && mark.startTick >= tick && !mark.kind.atMeasureBoundary) {
+                mark.copy(startTick = mark.startTick + 1)
+            } else mark
+        }
         copy(
             events = completeMeasures(measureCount, measureTicks, shiftedEvents),
-            chordMarks = shiftedChordMarks
+            chordMarks = shiftedChordMarks,
+            numberedNotationMarks = shiftedNumberedNotationMarks
         )
     }
 
@@ -598,9 +661,17 @@ data class TablatureScore(
                 mark.copy(startTick = mark.startTick - 1)
             } else mark
         }
+        val shiftedNumberedNotationMarks = numberedNotationMarks.filterNot {
+            it.measure == measure && it.startTick == tick && !it.kind.atMeasureBoundary
+        }.map { mark ->
+            if (mark.measure == measure && mark.startTick > tick && !mark.kind.atMeasureBoundary) {
+                mark.copy(startTick = mark.startTick - 1)
+            } else mark
+        }
         copy(
             events = completeMeasures(measureCount, measureTicks, shiftedEvents),
-            chordMarks = shiftedChordMarks
+            chordMarks = shiftedChordMarks,
+            numberedNotationMarks = shiftedNumberedNotationMarks
         )
     }
 }

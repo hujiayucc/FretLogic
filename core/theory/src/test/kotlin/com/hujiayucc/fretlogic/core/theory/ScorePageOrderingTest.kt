@@ -19,7 +19,7 @@ class ScorePageOrderingTest {
     }
 
     @Test
-    fun sortsUnorderedFractionAndKeywordPagesWhileIgnoringTimeSignaturesAndJianpuRows() {
+    fun sortsUnorderedFractionAndKeywordPagesWhileIgnoringTimeSignaturesAndNumberedNotationRows() {
         val sys = listOf(staffBlock(400f, 500f), staffBlock(1600f, 1700f))
         // Scrambled input order: Page 3, Page 1, Page 2
         val page3 = ScorePageCandidateInput(
@@ -62,9 +62,9 @@ class ScorePageOrderingTest {
     }
 
     @Test
-    fun handlesStandaloneFooterDigitsIgnoringJianpuRowsAndUnnumberedOpeningPage() {
+    fun handlesStandaloneFooterDigitsIgnoringNumberedNotationRowsAndUnnumberedOpeningPage() {
         val sys = listOf(staffBlock(450f, 550f), staffBlock(1500f, 1600f))
-        // Two-page score where page 2 is selected first and Jianpu digits '3','5','2' sit below staff
+        // Two-page score where page 2 is selected first and NumberedNotation digits '3','5','2' sit below staff
         val p2 = ScorePageCandidateInput(
             originalIndex = 0,
             pageWidth = 1654f,

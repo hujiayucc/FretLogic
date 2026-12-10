@@ -8,15 +8,55 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ScoreDocumentCodecTest {
+    @Test
+    fun numberedNotationMarksRoundTripAndRemainOptionalForLegacyScoreDocuments() {
+        val original = TablatureScore(
+            bpm = 96,
+            timeSignatureNumerator = 4,
+            beatUnit = 4,
+            beatsPerBar = 4f,
+            ticksPerBeat = 4,
+            measureTicks = 16,
+            measureCount = 1,
+            events = listOf(TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(1, 0)))),
+            systemEndMeasures = listOf(1),
+            numberedNotationMarks = listOf(
+                NumberedNotationScoreMark(1, 0, NumberedNotationMarkKind.REPEAT_START),
+                NumberedNotationScoreMark(1, 8, NumberedNotationMarkKind.DYNAMIC_MF),
+                NumberedNotationScoreMark(1, 12, NumberedNotationMarkKind.TEMPO, "132")
+            )
+        ).let { it.withEditedEvents(it.events).getOrThrow() }
+        val encoded = ScoreDocumentCodec.encodeTablature(
+            original,
+            "standard",
+            listOf(40, 45, 50, 55, 59, 64),
+            0,
+            96
+        )
+
+        val decoded = ScoreDocumentCodec.decode(encoded).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(original, decoded.score)
+
+        val legacy = JsonObject(Json.parseToJsonElement(encoded).jsonObject - "numberedNotationMarks").toString()
+        val legacyDecoded = ScoreDocumentCodec.decode(legacy).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(emptyList(), legacyDecoded.score.numberedNotationMarks)
+        assertTrue(ScoreDocumentCodec.decode(encoded.replace("\"132\"", "\"999\"")).isFailure)
+    }
+
     @Test
     fun exportedTablatureRoundTripsWithChordMarksDurationsAndReferences() {
         val original = TablatureScore(

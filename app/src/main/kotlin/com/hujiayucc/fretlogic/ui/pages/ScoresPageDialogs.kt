@@ -39,6 +39,8 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
@@ -46,11 +48,11 @@ import com.hujiayucc.fretlogic.core.theory.model.ChordSpec
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
-import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.core.transcribe.mapping.SamePitchStringSwitcher
 import com.hujiayucc.fretlogic.ui.components.ChordDiagramCanvas
 import com.hujiayucc.fretlogic.ui.components.FretLabel
+import com.hujiayucc.fretlogic.ui.components.displayLabel
 import com.hujiayucc.fretlogic.ui.score.tablatureDurationOptions
 import com.hujiayucc.fretlogic.ui.score.tablatureTechniqueOptions
 import com.hujiayucc.fretlogic.ui.shared.OptionMenu
@@ -59,39 +61,6 @@ import java.util.UUID
 internal data class TablatureCellPosition(val measure: Int, val tick: Int, val stringNumber: Int)
 internal data class TablatureChordPosition(val measure: Int, val tick: Int)
 internal val scoreSweepTechniques = setOf("STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN")
-
-internal fun numberedSolfege(midiNote: Int, tonicPitchClass: Int, mode: ScaleMode): String {
-    val scale = when (mode) {
-        ScaleMode.MAJOR -> intArrayOf(0, 2, 4, 5, 7, 9, 11)
-        ScaleMode.NATURAL_MINOR -> intArrayOf(0, 2, 3, 5, 7, 8, 10)
-        ScaleMode.HARMONIC_MINOR -> intArrayOf(0, 2, 3, 5, 7, 8, 11)
-        ScaleMode.DORIAN -> intArrayOf(0, 2, 3, 5, 7, 9, 10)
-        ScaleMode.MIXOLYDIAN -> intArrayOf(0, 2, 4, 5, 7, 9, 10)
-    }
-    val referenceTonic = 48 + tonicPitchClass
-    val rawOffset = midiNote - referenceTonic
-    val octaveShift = rawOffset.floorDiv(12)
-    val interval = rawOffset.mod(12)
-    val exactDegree = scale.indexOf(interval)
-    val degreeLabel = if (exactDegree >= 0) {
-        (exactDegree + 1).toString()
-    } else {
-        val lowerDegree = scale.indices.lastOrNull { scale[it] < interval } ?: scale.lastIndex
-        val upperDegree = scale.indices.firstOrNull { scale[it] > interval } ?: 0
-        val lowerDistance = if (scale[lowerDegree] < interval) {
-            interval - scale[lowerDegree]
-        } else interval + 12 - scale[lowerDegree]
-        val upperDistance = if (scale[upperDegree] > interval) {
-            scale[upperDegree] - interval
-        } else scale[upperDegree] + 12 - interval
-        if (lowerDistance <= upperDistance) "#${lowerDegree + 1}" else "b${upperDegree + 1}"
-    }
-    return when {
-        octaveShift > 0 -> degreeLabel + "'".repeat(octaveShift)
-        octaveShift < 0 -> ",".repeat(-octaveShift) + degreeLabel
-        else -> degreeLabel
-    }
-}
 
 internal fun exportScoreJson(
     tab: TablatureScore?,
@@ -388,9 +357,15 @@ internal fun TablatureCellEditorDialog(
             ?.strings?.getOrNull(tuning.stringCount - selectedString)
             ?.let { state -> state.displayFret(capo)?.toString() ?: "×" }
     }
-    val canInsertBeat = selectedTick < cellScore.measureTicks - 1 && cellScore.events.none {
-        it.measure == cellPosition.measure && it.startTick == cellScore.measureTicks - 1 && it.notes.isNotEmpty()
-    }
+    val finalTick = cellScore.measureTicks - 1
+    val canInsertBeat = selectedTick < finalTick &&
+        cellScore.events.none {
+            it.measure == cellPosition.measure && it.startTick == finalTick && it.notes.isNotEmpty()
+        } &&
+        cellScore.chordMarks.none { it.measure == cellPosition.measure && it.startTick == finalTick } &&
+        cellScore.numberedNotationMarks.none {
+            it.measure == cellPosition.measure && it.startTick == finalTick && !it.kind.atMeasureBoundary
+        }
     val canDeleteBeat = selectedTick < cellScore.measureTicks - 1 || cellScore.events.any {
         it.measure == cellPosition.measure && it.startTick == selectedTick && it.notes.isNotEmpty()
     }
@@ -781,6 +756,91 @@ internal fun TablatureChordMarkEditorDialog(
     )
 }
 
+@Composable
+internal fun NumberedNotationMarkEditorDialog(
+    score: TablatureScore,
+    measure: Int,
+    originalMark: NumberedNotationScoreMark?,
+    onSave: (NumberedNotationScoreMark) -> Unit,
+    onDelete: (NumberedNotationScoreMark) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val kinds = NumberedNotationMarkKind.entries
+    val kindLabels = kinds.map { kind ->
+        NumberedNotationScoreMark(measure, 0, kind, if (kind == NumberedNotationMarkKind.TEMPO) score.bpm.toString() else "")
+            .displayLabel()
+    }
+    val beatTicks = remember(score, measure) { (0 until score.measureTicks).toList() }
+    val beatLabels = beatTicks.map(score::beatPositionLabel)
+    var selectedKindIndex by remember(originalMark) {
+        mutableIntStateOf(kinds.indexOf(originalMark?.kind).coerceAtLeast(0))
+    }
+    var selectedTickIndex by remember(originalMark, beatTicks) {
+        mutableIntStateOf(beatTicks.indexOf(originalMark?.startTick).coerceAtLeast(0))
+    }
+    var tempoValue by remember(originalMark, score.bpm) {
+        mutableStateOf(originalMark?.value?.takeIf(String::isNotBlank) ?: score.bpm.toString())
+    }
+    val selectedKind = kinds[selectedKindIndex.coerceIn(kinds.indices)]
+    val validTempo = tempoValue.toIntOrNull()?.let { it in 40..240 } == true
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.score_numbered_notation_mark_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptionMenu(
+                    "${stringResource(R.string.score_numbered_notation_mark_kind)} · ${kindLabels[selectedKindIndex.coerceIn(kindLabels.indices)]}",
+                    kindLabels
+                ) { selectedKindIndex = it }
+                if (!selectedKind.atMeasureBoundary) {
+                    OptionMenu(
+                        "${stringResource(R.string.score_numbered_notation_mark_beat)} · ${beatLabels[selectedTickIndex.coerceIn(beatLabels.indices)]}",
+                        beatLabels
+                    ) { selectedTickIndex = it }
+                }
+                if (selectedKind == NumberedNotationMarkKind.TEMPO) {
+                    OutlinedTextField(
+                        value = tempoValue,
+                        onValueChange = { value ->
+                            if (value.length <= 3 && value.all(Char::isDigit)) tempoValue = value
+                        },
+                        label = { Text(stringResource(R.string.score_numbered_notation_mark_value)) },
+                        singleLine = true,
+                        isError = tempoValue.isNotBlank() && !validTempo
+                    )
+                }
+                originalMark?.let { mark ->
+                    TextButton(
+                        onClick = { onDelete(mark) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            stringResource(R.string.score_numbered_notation_mark_delete),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = selectedKind != NumberedNotationMarkKind.TEMPO || validTempo,
+                onClick = {
+                    onSave(
+                        NumberedNotationScoreMark(
+                            measure = measure,
+                            startTick = if (selectedKind.atMeasureBoundary) 0 else beatTicks[selectedTickIndex],
+                            kind = selectedKind,
+                            value = if (selectedKind == NumberedNotationMarkKind.TEMPO) tempoValue else ""
+                        )
+                    )
+                }
+            ) { Text(stringResource(R.string.label_apply)) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.label_cancel)) } }
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SelectedMeasureFooter(
@@ -792,6 +852,7 @@ internal fun SelectedMeasureFooter(
     canPlayFromMeasure: Boolean,
     canDeleteMeasure: Boolean,
     onEditChord: (TablatureChordPosition) -> Unit,
+    onEditNumberedNotationMark: ((NumberedNotationScoreMark?) -> Unit)?,
     onEnterMultiSelect: (Int) -> Unit,
     onPasteAfter: (Int) -> Unit,
     onPasteReplace: (Int) -> Unit,
@@ -799,6 +860,7 @@ internal fun SelectedMeasureFooter(
     onRequestDeleteMeasure: (Int) -> Unit
 ) {
     val measureMarks = tab.chordMarksInMeasure(measure)
+    val numberedNotationMarks = tab.numberedNotationMarks.filter { it.measure == measure }
     val openingMark = tab.effectiveChordMarkFor(measure, 0)
     val openingVoicing = openingMark?.let { referenceChordVoicings[it.chordSymbol] }
     val fingeringCompact = openingVoicing?.strings?.joinToString(" ") {
@@ -835,6 +897,32 @@ internal fun SelectedMeasureFooter(
             else -> stringResource(R.string.score_import_tab_measure, measure)
         }
         Text(headerText, style = MaterialTheme.typography.labelMedium)
+        if (onEditNumberedNotationMark != null) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                numberedNotationMarks.forEach { mark ->
+                    val position = if (
+                        mark.kind == NumberedNotationMarkKind.REPEAT_END ||
+                        mark.kind == NumberedNotationMarkKind.FINAL_BARLINE
+                    ) {
+                        stringResource(R.string.score_numbered_notation_mark_end_of_measure)
+                    } else {
+                        tab.beatPositionLabel(mark.startTick)
+                    }
+                    FilterChip(
+                        selected = false,
+                        onClick = { onEditNumberedNotationMark(mark) },
+                        label = { Text("$position · ${mark.displayLabel()}") }
+                    )
+                }
+                AssistChip(
+                    onClick = { onEditNumberedNotationMark(null) },
+                    label = { Text("+ ${stringResource(R.string.score_numbered_notation_mark_button)}") }
+                )
+            }
+        }
         if (measureMarks.isNotEmpty()) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
