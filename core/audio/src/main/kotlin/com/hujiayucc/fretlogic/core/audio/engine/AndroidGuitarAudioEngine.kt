@@ -111,10 +111,10 @@ class AndroidGuitarAudioEngine(
     private val trackLock = Any()
     private class ScoreStart(val barIndex: Int, val barCount: Int, val tickInBar: Int = 0)
     @Volatile private var scoreStart: ScoreStart? = null
-    @Volatile private var activeScoreTrack: AudioTrack? = null
-    @Volatile private var activeScoreRenderer: ScorePcmRenderer? = null
+    private var activeScoreTrack: AudioTrack? = null
+    private var activeScoreRenderer: ScorePcmRenderer? = null
     @Volatile private var scoreOutputVolume: Float = 1.0f
-    @Volatile private var latestScorePlayedFrames: Long = 0L
+    private var latestScorePlayedFrames: Long = 0L
     private var workerThread: Thread? = null
     private var audioFocusRequest: AudioFocusRequest? = null
 
@@ -246,19 +246,20 @@ class AndroidGuitarAudioEngine(
 
     fun currentScoreTimeSec(): Double? {
         if (!running.get()) return null
-        val renderer = activeScoreRenderer ?: return null
-        val played = synchronized(trackLock) {
+        val clock = synchronized(trackLock) {
             val track = activeScoreTrack ?: return null
+            val renderer = activeScoreRenderer ?: return null
             if (track.state != AudioTrack.STATE_INITIALIZED) return null
             val head = track.playbackHeadPosition.toLong() and 0xffffffffL
             val base = latestScorePlayedFrames
-            if (head > 0L && head >= (base and 0xffffffffL)) {
+            val played = if (head > 0L && head >= (base and 0xffffffffL)) {
                 (base and -0x100000000L) or head
             } else {
                 base
             }
+            renderer to played
         }
-        return renderer.scoreTimeSecAtPlayedFrames(played)
+        return clock.first.scoreTimeSecAtPlayedFrames(clock.second)
     }
 
     @Synchronized
@@ -300,7 +301,6 @@ class AndroidGuitarAudioEngine(
         stop()
         if (workerThread?.isAlive == true || (acquireFocus && !requestAudioFocus())) return
         lastScoreUnderruns = 0
-        latestScorePlayedFrames = 0L
         scoreStart = initial
         _playbackPosition.value = PlaybackTick(initial.barIndex, initial.tickInBar, emptySet())
         running.set(true)
@@ -312,13 +312,12 @@ class AndroidGuitarAudioEngine(
                 val requestedRate = qualityMode.config?.sampleRateHz ?: ScorePcmRenderer.SAMPLE_RATE
                 var output = openOutput(requestedRate, stereo = true) ?: return@Thread
                 try { output.setVolume(scoreOutputVolume) } catch (_: Exception) {}
-                if (!registerActiveTrack(output)) {
+                var score = renderer(soundBank, output.sampleRate)
+                if (!registerActiveTrack(output, score)) {
                     releaseAudioTrack(output)
                     return@Thread
                 }
                 track = output
-                var score = renderer(soundBank, output.sampleRate)
-                activeScoreRenderer = score
                 val pcm = ShortArray(framesPerBlock(output.sampleRate) * 2)
                 var position = initial
                 while (running.get()) {
@@ -337,22 +336,19 @@ class AndroidGuitarAudioEngine(
                     if (!running.get()) return@Thread
                     output = openOutput(requestedRate, stereo = true) ?: return@Thread
                     try { output.setVolume(scoreOutputVolume) } catch (_: Exception) {}
-                    if (!registerActiveTrack(output)) {
+                    if (score.sampleRate != output.sampleRate) {
+                        score = renderer(soundBank, output.sampleRate)
+                    }
+                    if (!registerActiveTrack(output, score)) {
                         releaseAudioTrack(output)
                         return@Thread
                     }
                     track = output
-                    if (score.sampleRate != output.sampleRate) {
-                        score = renderer(soundBank, output.sampleRate)
-                        activeScoreRenderer = score
-                    }
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } finally {
                 lastScoreUnderruns = track?.underrunCount ?: 0
-                activeScoreRenderer = null
-                latestScorePlayedFrames = 0L
                 releaseTrackedOutput(track)
                 running.set(false)
                 scoreStart = null
@@ -363,7 +359,12 @@ class AndroidGuitarAudioEngine(
         worker.start()
     }
 
-    private fun streamScore(output: AudioTrack, score: ScorePcmRenderer, pcm: ShortArray, position: ScoreStart) {
+    private fun streamScore(
+        output: AudioTrack,
+        score: ScorePcmRenderer,
+        pcm: ShortArray,
+        position: ScoreStart
+    ) {
         fun current() = running.get() && scoreStart === position
         val ticks = ArrayDeque<TimedTick>()
         var lastHead = 0L
@@ -372,7 +373,11 @@ class AndroidGuitarAudioEngine(
             val head = output.playbackHeadPosition.toLong() and 0xffffffffL
             played += (head - lastHead) and 0xffffffffL
             lastHead = head
-            latestScorePlayedFrames = played
+            synchronized(trackLock) {
+                if (activeScoreTrack === output && activeScoreRenderer === score) {
+                    latestScorePlayedFrames = played
+                }
+            }
             synchronized(timelineLock) {
                 if (current()) {
                     while (ticks.isNotEmpty() && ticks.first().frame <= played) emitTick(ticks.removeFirst().position)
@@ -658,9 +663,11 @@ class AndroidGuitarAudioEngine(
         }
     }
 
-    private fun registerActiveTrack(track: AudioTrack): Boolean = synchronized(trackLock) {
+    private fun registerActiveTrack(track: AudioTrack, scoreRenderer: ScorePcmRenderer? = null): Boolean = synchronized(trackLock) {
         if (!running.get()) return false
         activeScoreTrack = track
+        activeScoreRenderer = scoreRenderer
+        latestScorePlayedFrames = 0L
         true
     }
 
@@ -680,7 +687,11 @@ class AndroidGuitarAudioEngine(
     private fun releaseTrackedOutput(track: AudioTrack?) {
         if (track == null) return
         synchronized(trackLock) {
-            if (activeScoreTrack === track) activeScoreTrack = null
+            if (activeScoreTrack === track) {
+                activeScoreTrack = null
+                activeScoreRenderer = null
+                latestScorePlayedFrames = 0L
+            }
             releaseAudioTrack(track)
         }
     }

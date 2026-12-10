@@ -175,7 +175,7 @@ internal fun WorkbenchNavigation(
     val names = listOf(R.string.tab_chords, R.string.tab_harmony, R.string.tab_transpose, R.string.tab_lab, R.string.tab_scores)
     val glyphs = listOf("♩", "◉", "⇄", "≡", "♫")
     val compact = style == BottomNavigationStyle.COMPACT
-    val pill = style != BottomNavigationStyle.COMPACT
+    val pill = style == BottomNavigationStyle.FLOATING
     val glass = appearance == BottomNavigationAppearance.LIQUID_GLASS
     val flat = appearance == BottomNavigationAppearance.FLAT
     val outline = appearance == BottomNavigationAppearance.OUTLINE

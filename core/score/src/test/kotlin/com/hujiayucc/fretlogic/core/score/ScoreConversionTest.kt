@@ -53,8 +53,8 @@ class ScoreConversionTest {
                 server.accept().use { socket ->
                     socket.soTimeout = 5_000
                     val input = DataInputStream(socket.getInputStream().buffered())
-                    val requestLine = input.readLine()
-                    val headers = generateSequence { input.readLine()?.takeIf(String::isNotEmpty) }
+                    val requestLine = input.readAsciiLine()
+                    val headers = generateSequence { input.readAsciiLine()?.takeIf(String::isNotEmpty) }
                         .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                     val body = """{"object":"list","data":[{"id":"model-z"},{"id":"model-a"},{"id":"model-z"},{"name":"ignored"}]}"""
                     socket.getOutputStream().apply {
@@ -114,8 +114,8 @@ class ScoreConversionTest {
                 server.accept().use { socket ->
                     socket.soTimeout = 5_000
                     val input = DataInputStream(socket.getInputStream().buffered())
-                    val requestLine = input.readLine()
-                    val headers = generateSequence { input.readLine()?.takeIf(String::isNotEmpty) }
+                    val requestLine = input.readAsciiLine()
+                    val headers = generateSequence { input.readAsciiLine()?.takeIf(String::isNotEmpty) }
                         .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                     val body = ByteArray(headers.getValue("content-length").toInt())
                     input.readFully(body)
@@ -209,8 +209,8 @@ class ScoreConversionTest {
             val peer = launch(Dispatchers.IO) {
                 server.accept().use { socket ->
                     val input = DataInputStream(socket.getInputStream().buffered())
-                    input.readLine()
-                    val headers = generateSequence { input.readLine()?.takeIf(String::isNotEmpty) }
+                    input.readAsciiLine()
+                    val headers = generateSequence { input.readAsciiLine()?.takeIf(String::isNotEmpty) }
                         .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                     input.readFully(ByteArray(headers.getValue("content-length").toInt()))
                     val prefix = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"

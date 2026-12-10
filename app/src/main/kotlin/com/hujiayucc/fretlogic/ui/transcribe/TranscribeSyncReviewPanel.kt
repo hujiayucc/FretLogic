@@ -55,9 +55,9 @@ internal fun TranscribeSyncReviewPanel(
     onSetLoopA: () -> Unit,
     onSetLoopB: () -> Unit,
     onClearLoop: () -> Unit,
-    onConfigRecompute: (TranscriptionConfig) -> Unit
+    onConfigRecompute: ((TranscriptionConfig) -> TranscriptionConfig) -> Unit
 ) {
-    val cfg = syncState.config
+    val cfg = syncState.requestedConfig
     val activeBpm = (cfg.manualBpm ?: syncState.estimatedBpm).roundToInt().coerceIn(40, 240)
     val offsetMs = (cfg.gridOffsetSec * 1000.0).roundToInt()
     val tapTempoTracker = remember { TapTempoTracker() }
@@ -180,25 +180,25 @@ internal fun TranscribeSyncReviewPanel(
                     modifier = Modifier.align(Alignment.CenterVertically)
                 )
                 TextButton(
-                    onClick = { onConfigRecompute(cfg.copy(manualBpm = (activeBpm - 1).coerceIn(40, 240).toFloat())) },
+                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm).roundToInt() - 1).coerceIn(40, 240).toFloat()) } },
                     contentPadding = PaddingValues(horizontal = 6.dp)
                 ) { Text("−") }
                 TextButton(
-                    onClick = { onConfigRecompute(cfg.copy(manualBpm = (activeBpm + 1).coerceIn(40, 240).toFloat())) },
+                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm).roundToInt() + 1).coerceIn(40, 240).toFloat()) } },
                     contentPadding = PaddingValues(horizontal = 6.dp)
                 ) { Text("+") }
                 OutlinedButton(
-                    onClick = { onConfigRecompute(cfg.copy(manualBpm = (activeBpm * 0.5f).coerceIn(40f, 240f))) },
+                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm) * 0.5f).coerceIn(40f, 240f)) } },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) { Text(stringResource(R.string.transcribe_half_bpm)) }
                 OutlinedButton(
-                    onClick = { onConfigRecompute(cfg.copy(manualBpm = (activeBpm * 2f).coerceIn(40f, 240f))) },
+                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm) * 2f).coerceIn(40f, 240f)) } },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) { Text(stringResource(R.string.transcribe_double_bpm)) }
                 OutlinedButton(
                     onClick = {
                         tapTempoTracker.tap(SystemClock.elapsedRealtime())?.let { tapped ->
-                            onConfigRecompute(cfg.copy(manualBpm = tapped.toFloat()))
+                            onConfigRecompute { it.copy(manualBpm = tapped.toFloat()) }
                         }
                     },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
@@ -217,21 +217,21 @@ internal fun TranscribeSyncReviewPanel(
                 )
                 TextButton(
                     onClick = {
-                        onConfigRecompute(cfg.copy(gridOffsetSec = (cfg.gridOffsetSec - 0.010).coerceAtLeast(0.0)))
+                        onConfigRecompute { it.copy(gridOffsetSec = (it.gridOffsetSec - 0.010).coerceAtLeast(0.0)) }
                     },
                     contentPadding = PaddingValues(horizontal = 6.dp)
                 ) { Text("-10ms") }
                 FretSlider(
                     value = cfg.gridOffsetSec.toFloat().coerceIn(0f, 1.5f),
                     onValueChange = { nextSec ->
-                        onConfigRecompute(cfg.copy(gridOffsetSec = nextSec.toDouble()))
+                        onConfigRecompute { it.copy(gridOffsetSec = nextSec.toDouble()) }
                     },
                     valueRange = 0f..1.5f,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(
                     onClick = {
-                        onConfigRecompute(cfg.copy(gridOffsetSec = (cfg.gridOffsetSec + 0.010).coerceAtMost(2.0)))
+                        onConfigRecompute { it.copy(gridOffsetSec = (it.gridOffsetSec + 0.010).coerceAtMost(2.0)) }
                     },
                     contentPadding = PaddingValues(horizontal = 6.dp)
                 ) { Text("+10ms") }
@@ -243,7 +243,7 @@ internal fun TranscribeSyncReviewPanel(
                     bpm = activeBpm,
                     gridOffsetSec = cfg.gridOffsetSec,
                     onOffsetChanged = { nextSec ->
-                        onConfigRecompute(cfg.copy(gridOffsetSec = nextSec))
+                        onConfigRecompute { it.copy(gridOffsetSec = nextSec) }
                     }
                 )
                 Text(
@@ -266,7 +266,7 @@ internal fun TranscribeSyncReviewPanel(
                 ).forEach { (sub, label) ->
                     FilterChip(
                         selected = cfg.subdivision == sub,
-                        onClick = { onConfigRecompute(cfg.copy(subdivision = sub)) },
+                        onClick = { onConfigRecompute { it.copy(subdivision = sub) } },
                         label = { Text(label) }
                     )
                 }
@@ -277,7 +277,7 @@ internal fun TranscribeSyncReviewPanel(
                     )
                     Switch(
                         checked = cfg.detectChords,
-                        onCheckedChange = { onConfigRecompute(cfg.copy(detectChords = it)) }
+                        onCheckedChange = { enabled -> onConfigRecompute { it.copy(detectChords = enabled) } }
                     )
                 }
             }
@@ -294,7 +294,7 @@ internal fun TranscribeSyncReviewPanel(
                 ).forEach { (style, labelRes) ->
                     FilterChip(
                         selected = cfg.playingStyle == style,
-                        onClick = { onConfigRecompute(cfg.copy(playingStyle = style)) },
+                        onClick = { onConfigRecompute { it.copy(playingStyle = style) } },
                         label = { Text(stringResource(labelRes)) }
                     )
                 }
@@ -314,7 +314,7 @@ internal fun TranscribeSyncReviewPanel(
                     value = sensitivity,
                     onValueChange = { sens ->
                         val minConf = ((1f - sens.coerceIn(0f, 1f)) * 0.6f)
-                        onConfigRecompute(cfg.copy(cleanerMinConfidence = minConf))
+                        onConfigRecompute { it.copy(cleanerMinConfidence = minConf) }
                     },
                     modifier = Modifier.weight(1f)
                 )

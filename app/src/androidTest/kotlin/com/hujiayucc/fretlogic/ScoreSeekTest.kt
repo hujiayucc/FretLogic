@@ -1,26 +1,22 @@
 package com.hujiayucc.fretlogic
 
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.hujiayucc.fretlogic.core.theory.codec.*
 import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPatternId
 import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
 import com.hujiayucc.fretlogic.ui.pages.ScoresPage
 import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
 class ScoreSeekTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = createScoresActivityComposeRule()
 
     @Test fun tappingDifferentBarsSeeksPlaybackInBothScoreViews() {
         val activity = compose.activity
@@ -40,13 +36,20 @@ class ScoreSeekTest {
         fun tap(start: Int, proportion: Float) = row(start).performTouchInput { click(Offset(width * proportion, height / 2f)) }
         fun play() {
             val label = activity.getString(R.string.label_play)
-            compose.waitUntil(6000) { compose.onAllNodes(hasText(label) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasText(label) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText(label).performClick()
         }
-        fun awaitMovingBar(index: Int) = runBlocking {
-            withTimeoutOrNull(7000) { audio.playbackPosition.first { it?.barIndex == index && it.stepIndex > 0 } }
-                ?: error("Expected moving bar " + index + ", selected=" + session.scoreStartBar +
-                    ", position=" + audio.playbackPosition.value + ", playing=" + audio.isPlaying.value)
+        fun awaitMovingBar(index: Int) {
+            compose.waitUntil(7_000) {
+                audio.playbackPosition.value?.let { it.barIndex == index && it.stepIndex > 0 } == true
+            }
+            val position = audio.playbackPosition.value
+            assertTrue(
+                "Expected moving bar $index, selected=${session.scoreStartBar}, position=$position, playing=${audio.isPlaying.value}",
+                position?.let { it.barIndex == index && it.stepIndex > 0 } == true
+            )
         }
         try {
             compose.runOnUiThread {
@@ -61,7 +64,7 @@ class ScoreSeekTest {
                 session.scoreStartBar = null
                 session.tablatureScore = tab
             }
-            compose.setContent {
+            compose.activity.setContent {
                 FretLogicTheme(prefs.theme, prefs.darkMode, prefs.performance) {
                     Column { ScoresPage(container, TuningCatalog.get(TuningPresetId.STANDARD), null) }
                 }

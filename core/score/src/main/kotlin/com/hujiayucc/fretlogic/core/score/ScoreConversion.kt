@@ -5,6 +5,8 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
+import com.hujiayucc.fretlogic.core.theory.model.Progression
+import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import java.io.IOException
 import java.util.Base64
+import java.util.UUID
 
 sealed interface ScoreSource {
     class Text(val text: String) : ScoreSource
@@ -21,7 +24,11 @@ sealed interface ScoreSource {
 }
 
 sealed interface ConvertedScore {
-    class Chords(val symbols: List<String>, val pageEnds: List<Int> = emptyList()) : ConvertedScore
+    class Chords(
+        val symbols: List<String>,
+        val pageEnds: List<Int> = emptyList(),
+        val progression: Progression? = null
+    ) : ConvertedScore
     class Tab(val preview: TablatureImportPreview) : ConvertedScore
 }
 
@@ -327,7 +334,17 @@ class ScoreConverter(
             page.rests.mapTo(rests) { offset + it }
             offset += page.ends.last()
         }
-        if (chordSheet) return ConvertedScore.Chords(pages.flatMap { it.chords.orEmpty() }, pageEnds)
+        if (chordSheet) {
+            val symbols = pages.flatMap { it.chords.orEmpty() }
+            val chords = pages.flatMap { it.chordSpecs.orEmpty() }
+            val progression = chords.takeIf { it.size == symbols.size }?.let { specs ->
+                Progression(
+                    id = "score_import_${UUID.randomUUID()}",
+                    bars = specs.mapIndexed { index, chord -> ProgressionBar("score_import_bar_$index", chord) }
+                )
+            }
+            return ConvertedScore.Chords(symbols, pageEnds, progression)
+        }
         if (events.isEmpty()) throw ScoreIssue(R.string.ai_issue_no_notes)
         val score = TablatureScore(bpm, meter.first, meter.second, ticks / 8f, 8, ticks, offset, emptyList(), ends)
         return ConvertedScore.Tab(TablatureImportPreview(score.withEditedEvents(events).getOrThrow(), 0, rests, pageEnds))

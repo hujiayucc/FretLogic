@@ -16,13 +16,84 @@ ad=(adb -s "$device")
 
 device_shell() { "${ad[@]}" shell "$@" | tr -d '\r'; }
 fail() { printf '%s\nEvidence: %s\n' "$*" "$output" >&2; exit 1; }
+device_wake() {
+    device_shell cmd statusbar collapse >/dev/null
+    device_shell input keyevent 224
+}
+run_instrumentation() {
+    local duration=$1 log_file=$2
+    shift 2
+    device_wake
+    timeout "$duration" "${ad[@]}" shell am instrument -w "$@" > "$log_file" &
+    local instrumentation_pid=$!
+    (
+        while kill -0 "$instrumentation_pid" 2>/dev/null; do
+            if device_shell dumpsys window 2>/dev/null |
+                rg -q 'mCurrentFocus=Window\{[^}]*NotificationShade'; then
+                device_shell cmd statusbar collapse >/dev/null 2>&1 || true
+            fi
+            sleep 2
+        done
+    ) &
+    local statusbar_watchdog_pid=$!
+    local status=0
+    wait "$instrumentation_pid" || status=$?
+    kill "$statusbar_watchdog_pid" >/dev/null 2>&1 || true
+    wait "$statusbar_watchdog_pid" >/dev/null 2>&1 || true
+    return "$status"
+}
+device_wake
 
 python3 -B scripts/verify_i18n.py | tee "$output/i18n.log"
-./gradlew :core:theory:test testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest > "$output/build.log" 2>&1 ||
+./gradlew :core:theory:test testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest \
+    :core:transcribe:assembleDebugAndroidTest > "$output/build.log" 2>&1 ||
     { tail -40 "$output/build.log"; fail 'Build or unit tests failed'; }
 python3 -B scripts/verify_audio.py | tee "$output/wav.log"
-"${ad[@]}" install -r app/build/outputs/apk/debug/app-debug.apk
+apk_path=$(python3 - "$device" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+device = sys.argv[1]
+abis = subprocess.check_output(
+    ["adb", "-s", device, "shell", "getprop", "ro.product.cpu.abilist"], text=True
+).strip().replace("\r", "").split(",")
+directory = Path("app/build/outputs/apk/debug")
+metadata = json.loads((directory / "output-metadata.json").read_text())
+for abi in abis:
+    for item in metadata["elements"]:
+        if any(f.get("filterType") == "ABI" and f.get("value") == abi for f in item.get("filters", [])):
+            apk = directory / item["outputFile"]
+            if apk.is_file():
+                print(apk)
+                raise SystemExit(0)
+universal = next((item for item in metadata["elements"] if item.get("type") == "UNIVERSAL"), None)
+if universal:
+    apk = directory / universal["outputFile"]
+    if apk.is_file():
+        print(apk)
+        raise SystemExit(0)
+raise SystemExit("No ABI-compatible or universal Debug APK was produced")
+PY
+) || fail 'Could not select a device-compatible Debug APK'
+transcribe_test_apk=$(python3 <<'PY'
+import json
+from pathlib import Path
+
+directory = Path("core/transcribe/build/outputs/apk/androidTest/debug")
+metadata = json.loads((directory / "output-metadata.json").read_text())
+if metadata.get("applicationId") != "com.hujiayucc.fretlogic.core.transcribe.test":
+    raise SystemExit("Unexpected transcribe instrumentation application ID")
+apk = directory / metadata["elements"][0]["outputFile"]
+if not apk.is_file():
+    raise SystemExit(f"Missing transcribe instrumentation APK: {apk}")
+print(apk)
+PY
+) || fail 'Could not locate the transcribe instrumentation APK'
+"${ad[@]}" install -r "$apk_path"
 "${ad[@]}" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+"${ad[@]}" install -r "$transcribe_test_apk"
 
 original_locales=$(device_shell cmd locale get-app-locales "$package" | sed -n 's/.*are \[\(.*\)\]/\1/p' | tr -d ' ')
 original_night=$(device_shell cmd uimode night | sed -n 's/^Night mode: //p')
@@ -67,6 +138,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 launch() {
+    device_wake
     device_shell am start -W --activity-clear-top --activity-single-top -n "$package/.MainActivity" "$@" > "$output/launch.log"
     rg -q '^Status: ok' "$output/launch.log" || fail 'Activity did not start'
 }
@@ -141,15 +213,56 @@ PY
 }
 
 runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+transcribe_runner=com.hujiayucc.fretlogic.core.transcribe.test/androidx.test.runner.AndroidJUnitRunner
+transcribe_test_package=com.hujiayucc.fretlogic.core.transcribe.test
+run_instrumentation 240 "$output/transcribe-instrumentation.log" \
+    -e notAnnotation androidx.test.filters.LargeTest "$transcribe_runner" ||
+    { tail -70 "$output/transcribe-instrumentation.log"; fail 'Transcribe instrumentation did not finish'; }
+rg -q '^OK \([1-9][0-9]* tests?\)' "$output/transcribe-instrumentation.log" ||
+    { tail -70 "$output/transcribe-instrumentation.log"; fail 'Transcribe instrumentation failed'; }
+has_test_fixture() {
+    local test_package=$1 fixture=$2
+    device_shell run-as "$test_package" test -f "cache/device_test/$fixture" ||
+        device_shell run-as "$test_package" test -f "external-cache/device_test/$fixture" ||
+        device_shell test -f "/sdcard/Android/data/$test_package/cache/device_test/$fixture"
+}
+missing_transcribe_fixtures=()
+for fixture in solo_3min.wav long_10min.flac htdemucs_6s_qint8.onnx mix_guitar_drums_60s.wav; do
+    if ! has_test_fixture "$transcribe_test_package" "$fixture"; then
+        missing_transcribe_fixtures+=("$fixture")
+    fi
+done
+if ((${#missing_transcribe_fixtures[@]} == 0)); then
+    run_instrumentation 900 "$output/transcribe-large-tests.log" \
+        -e annotation androidx.test.filters.LargeTest "$transcribe_runner" ||
+        { tail -70 "$output/transcribe-large-tests.log"; fail 'Large transcribe device tests failed'; }
+    rg -q '^OK \(3 tests?\)' "$output/transcribe-large-tests.log" ||
+        { tail -70 "$output/transcribe-large-tests.log"; fail 'Large transcribe device tests did not complete'; }
+else
+    printf 'SKIPPED: missing transcribe device fixtures: %s\n' "${missing_transcribe_fixtures[*]}" > "$output/transcribe-large-tests.log"
+    cat "$output/transcribe-large-tests.log"
+fi
 exported_files() {
     device_shell "find /storage/emulated/0/Download -maxdepth 1 -type f -name 'fretlogic-backup*.json'" | sort
 }
 exported_files > "$output/exports-before.txt"
-timeout 180 "${ad[@]}" shell am instrument -w "$runner" > "$output/instrumentation.log" ||
+run_instrumentation 600 "$output/instrumentation.log" \
+    -e notAnnotation androidx.test.filters.LargeTest "$runner" ||
     { tail -70 "$output/instrumentation.log"; fail 'Instrumentation did not finish'; }
-rg -q '^OK \([0-9]+ tests\)' "$output/instrumentation.log" ||
+rg -q '^OK \([1-9][0-9]* tests?\)' "$output/instrumentation.log" ||
     { tail -85 "$output/instrumentation.log"; fail 'Instrumentation failed'; }
 rg '^OK ' "$output/instrumentation.log"
+if has_test_fixture "$package" solo_3min.wav; then
+    run_instrumentation 900 "$output/large-tests.log" \
+        -e annotation androidx.test.filters.LargeTest "$runner" ||
+        { tail -70 "$output/large-tests.log"; fail 'Large device tests failed'; }
+    rg -q '^OK \(1 tests?\)' "$output/large-tests.log" ||
+        { tail -70 "$output/large-tests.log"; fail 'Large device tests did not complete'; }
+    rg '^OK ' "$output/large-tests.log"
+else
+    printf '%s\n' 'SKIPPED: missing app device fixture cache/device_test/solo_3min.wav' > "$output/large-tests.log"
+    cat "$output/large-tests.log"
+fi
 read -r marker suffix < <(sed -n 's/^SAF_EXPORT //p' "$output/instrumentation.log") || fail 'Missing backup export marker'
 exported_files > "$output/exports-after.txt"
 export_file=$(comm -13 "$output/exports-before.txt" "$output/exports-after.txt")
@@ -183,7 +296,7 @@ sleep 0.6
 capture offline-cold-start
 dump_ui offline-cold-start
 offline_test="$package.WorkbenchUiTest#fivePagesExposeTheirPrimaryControls"
-timeout 75 "${ad[@]}" shell am instrument -w -e class "$offline_test" "$runner" > "$output/offline.log" ||
+run_instrumentation 75 "$output/offline.log" -e class "$offline_test" "$runner" ||
     fail 'Offline navigation timed out'
 rg -q '^OK \(1 test\)' "$output/offline.log" || fail 'Offline navigation failed'
 if [[ $original_chain == chain:disabled ]]; then device_shell cmd connectivity set-chain3-enabled false; fi
@@ -194,7 +307,7 @@ printf '%s\n' 'Capturing themes, appearances, locales and tabs'
 for theme in classic liquid_glass cyber_neon industrial_mono dynamic_monet; do
     for appearance in dark light; do
         for language in en zh-Hans zh-Hant ja es ko system; do
-            for tab in explorer harmony transpose lab; do
+            for tab in explorer harmony transpose lab scores; do
                 name="$theme-$appearance-$language-$tab"
                 args=(--es debug_theme "$theme" --es debug_dark_mode "$appearance" --es debug_lang "$language"
                     --es debug_tab "$tab" --es debug_key G_MAJOR --es debug_chord C --ei debug_capo 0

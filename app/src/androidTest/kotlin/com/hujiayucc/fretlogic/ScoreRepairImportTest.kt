@@ -1,12 +1,8 @@
 package com.hujiayucc.fretlogic
 
-import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
 import android.graphics.BitmapFactory
-import android.content.Intent
-import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
-import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.*
 import com.hujiayucc.fretlogic.core.theory.model.Progression
@@ -74,38 +70,34 @@ class ScoreRepairImportTest {
                 it
             }
         }
-        val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(DebugLaunchConfig.EXTRA_TAB, "scores"))
+        val launch = launchScoresActivity(context, instrumentation)
         fun view(selector: BySelector): UiObject2 {
             device.wait(Until.findObject(selector), 2_000)?.let { return it }
-            for (direction in listOf(Direction.UP, Direction.DOWN)) {
-                repeat(4) {
-                    device.findObject(selector)?.let { return it }
-                    val scroll = device.findObjects(By.pkg(context.packageName).scrollable(true)).maxByOrNull { it.visibleBounds.height() }
-                    if (scroll != null) try {
-                        scroll.scroll(direction, 0.8f)
-                    } catch (_: StaleObjectException) {
-                        // The asynchronous chord preview can replace the scroll node between gestures.
-                    }
+            repeat(10) { attempt ->
+                val direction = if (attempt % 2 == 0) Direction.DOWN else Direction.UP
+                try {
+                    scrollVertically(device, context.packageName, direction, 0.8f)
+                } catch (_: StaleObjectException) {
+                    return@repeat
                 }
+                device.wait(Until.findObject(selector), 500)?.let { return it }
             }
             return requireNotNull(device.wait(Until.findObject(selector), 3_000)) { "Missing $selector" }
         }
         fun click(id: Int) = view(By.text(context.getString(id)).enabled(true)).click()
         try {
-            scenario.onActivity { activity ->
-                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                container.applyPreviewPreferences { it.copy(scoreImportMode = ScoreImportMode.LOCAL) }
-                val open = mutableStateOf(true)
-                activity.setContent {
+            container.applyPreviewPreferences { it.copy(scoreImportMode = ScoreImportMode.LOCAL) }
+            val open = mutableStateOf(true)
+            instrumentation.runOnMainSync {
+                launch.activity.setContent {
                     if (open.value) ScoreImportDialog(container, { open.value = false }, result::set,
                         { error("Unexpected TAB") }, converter)
                 }
             }
             val input = "[C]personal lyrics [G]"
             view(By.clazz("android.widget.EditText")).text = input
-            scenario.onActivity { activity ->
-                androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+            instrumentation.runOnMainSync {
+                androidx.core.view.WindowCompat.getInsetsController(launch.activity.window, launch.activity.window.decorView)
                     .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             }
             click(R.string.ai_repair)
@@ -124,8 +116,8 @@ class ScoreRepairImportTest {
             assertEquals(2, calls.get())
         } finally {
             runBlocking { store.updatePreferences { it.copy(scoreImportMode = original.scoreImportMode) } }
-            scenario.onActivity { container.applyPreviewPreferences { it.copy(scoreImportMode = original.scoreImportMode) } }
-            scenario.close()
+            instrumentation.runOnMainSync { container.applyPreviewPreferences { it.copy(scoreImportMode = original.scoreImportMode) } }
+            launch.close(instrumentation)
         }
     }
 }

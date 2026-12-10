@@ -52,7 +52,6 @@ import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetTextImporter
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
-import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
@@ -85,6 +84,8 @@ private data class BeforeScoreRepair(
 )
 
 private class ScoreImportRetainedState {
+    val document = mutableStateOf<ImportedScoreDocument?>(null)
+    val convertedPreview = mutableStateOf<ChordSheetImportPreview?>(null)
     val sourceText = mutableStateOf("")
     val draft = mutableStateOf("")
     val beforeRepair = mutableStateOf<BeforeScoreRepair?>(null)
@@ -109,7 +110,7 @@ internal fun ScoreImportDialog(
     import: (Progression) -> Unit,
     importTab: (TablatureScore) -> Unit,
     converter: ScoreConverter = container.scoreConverter,
-    onImportTabDraftMeta: ((TablatureDraftMetadata?) -> Unit)? = null
+    onImportDocument: ((ImportedScoreDocument) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val session = container.session
@@ -126,7 +127,7 @@ internal fun ScoreImportDialog(
     var beforeRepair by retained.beforeRepair
     var changedPositions by rememberSaveable(stateSaver = intListSaver) { mutableStateOf<List<Int>>(emptyList()) }
     var converted by rememberSaveable { mutableStateOf(false) }
-    val needsConversion = direct && !converted
+    val needsConversion = direct && !converted && retained.document.value == null
     val needsRepair = repairing && !converted
     var keyIndex by rememberSaveable { mutableIntStateOf(keyRoots.indexOf(session.keyRoot).coerceAtLeast(0)) }
     var modeIndex by rememberSaveable { mutableIntStateOf(session.mode.ordinal) }
@@ -137,7 +138,8 @@ internal fun ScoreImportDialog(
     var error by rememberSaveable { mutableIntStateOf(0) }
     var tablaturePreview by retained.tablaturePreview
     var tablatureEvents by retained.tablatureEvents
-    var importedDraftMeta by remember { mutableStateOf<TablatureDraftMetadata?>(null) }
+    var importedDocument by retained.document
+    var convertedPreview by retained.convertedPreview
     fun closeDialog() {
         retainedHolder.release()
         dismiss()
@@ -148,7 +150,7 @@ internal fun ScoreImportDialog(
     val keyRoot = keyRoots[keyIndex.coerceIn(keyRoots.indices)]
     val mode = ScaleMode.entries[modeIndex.coerceIn(ScaleMode.entries.indices)]
     val chordText = draft
-    val preview = if (needsConversion || chordText.isBlank() || tablaturePreview != null) null
+    val parsedPreview = if (needsConversion || chordText.isBlank() || tablaturePreview != null) null
     else key(chordText, keyRoot, mode, customQualities) {
         val parsed by produceState<ChordSheetImportPreview?>(null) {
             value = withContext(Dispatchers.Default) {
@@ -166,6 +168,7 @@ internal fun ScoreImportDialog(
         }
         parsed
     }
+    val preview = convertedPreview ?: parsedPreview
     var conversion by remember { mutableStateOf<Job?>(null) }
     var stream by remember { mutableStateOf(ScoreStreamOutput()) }
     var aiSettings by rememberSaveable { mutableStateOf(false) }
@@ -179,7 +182,8 @@ internal fun ScoreImportDialog(
         draft = sourceText
         tablaturePreview = null
         tablatureEvents = emptyList()
-        importedDraftMeta = null
+        importedDocument = null
+        convertedPreview = null
         importedPageCount = 1
         error = 0
         issue = null
@@ -207,11 +211,15 @@ internal fun ScoreImportDialog(
 
     val canImport = if (tablaturePreview != null) reviewedTab != null && tablatureEvents.isNotEmpty() else preview != null
     fun commitDraft() {
+        val document = importedDocument
         if (tablaturePreview != null) {
             val score = reviewedTab ?: return
             importTab(score)
-            onImportTabDraftMeta?.invoke(importedDraftMeta)
-        } else import(preview?.progression ?: return)
+            if (document is ImportedScoreDocument.Tablature) onImportDocument?.invoke(document.copy(score = score))
+        } else {
+            import(preview?.progression ?: return)
+            if (document is ImportedScoreDocument.ChordSheet) onImportDocument?.invoke(document)
+        }
         closeDialog()
     }
 
@@ -254,8 +262,14 @@ internal fun ScoreImportDialog(
                     is ConvertedScore.Tab -> showTab(result.preview)
                     is ConvertedScore.Chords -> {
                         var start = 0
-                        draft = result.pageEnds.ifEmpty { listOf(result.symbols.size) }.joinToString("\n\u000c\n") { end ->
+                        val generatedDraft = result.pageEnds.ifEmpty { listOf(result.symbols.size) }.joinToString("\n\u000c\n") { end ->
                             result.symbols.subList(start, end).joinToString(" | ").also { start = end }
+                        }
+                        draft = generatedDraft
+                        convertedPreview = result.progression?.let {
+                            ChordSheetImportPreview(it, it.bars.size, 0, false)
+                        } ?: withContext(Dispatchers.Default) {
+                            ChordSheetTextImporter.parse(generatedDraft, keyRoot, mode, customQualities).getOrNull()
                         }
                     }
                     null -> Unit // The service found no changes. Preserve the user's text and annotations.
@@ -305,9 +319,9 @@ internal fun ScoreImportDialog(
                 resetPreview()
                 if (ScoreDocumentCodec.looksLikeScoreJson(text)) {
                     val decoded = ScoreDocumentCodec.decode(text, customQualities).getOrNull()
+                    importedDocument = decoded
                     when (decoded) {
                         is ImportedScoreDocument.Tablature -> {
-                            importedDraftMeta = decoded.draftMetadata
                             showTab(decoded.preview)
                         }
                         is ImportedScoreDocument.ChordSheet -> Unit
@@ -396,6 +410,7 @@ internal fun ScoreImportDialog(
                                 TextButton({
                                     beforeRepair?.let { original ->
                                         draft = original.text
+                                        convertedPreview = null
                                         tablaturePreview = original.tab
                                         tablatureEvents = original.events
                                     }
@@ -452,6 +467,8 @@ internal fun ScoreImportDialog(
                             OutlinedTextField(
                                 value = if (needsConversion) sourceText else draft,
                                 onValueChange = { value ->
+                                    importedDocument = null
+                                    convertedPreview = null
                                     draft = value.take(maxScoreTextLength)
                                     if (!converted && imageUris.isEmpty()) sourceText = draft
                                     issue = null
@@ -495,7 +512,7 @@ internal fun ScoreImportDialog(
                             TablatureEventEditor(
                                 events = tablatureEvents,
                                 score = original,
-                                maximumFret = (container.preferences.soundBank.maxPlayableFret - container.preferences.capo)
+                                maximumFret = (container.preferences.soundBank.maxPlayableFret - (importedDocument?.instrument?.capo ?: container.preferences.capo))
                                     .coerceAtLeast(0),
                                 onEventChanged = { index, event ->
                                     tablatureEvents = tablatureEvents.toMutableList().also { it[index] = event }

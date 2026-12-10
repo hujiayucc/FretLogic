@@ -1,11 +1,8 @@
 package com.hujiayucc.fretlogic
 
-import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
 import com.hujiayucc.fretlogic.application.AppContainer
 import android.graphics.BitmapFactory
-import android.content.Intent
 import android.view.WindowManager
-import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hujiayucc.fretlogic.ui.score.recognizeScoreBitmapResult
 import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
@@ -45,18 +42,18 @@ class ScorePlaybackTest {
     }
 
     @Test fun strummedChordChangesReachTheFinalBarAndPlayOut() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val tuning = TuningCatalog.get(TuningPresetId.STANDARD)
         val shapes = listOf("C", "Am", "F", "G").map {
             VoicingGenerator.generate(requireNotNull(ChordParser.parse(it)), tuning, 0, 1).single()
         }
         val pattern = PresetCatalog.getRhythmPattern(RhythmPatternId.FOLK_STRUM)
-        val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(DebugLaunchConfig.EXTRA_TAB, "scores"))
+        val launch = launchScoresActivity(context, instrumentation)
         val audio = (context.applicationContext as FretLogicApplication).container.audio
         try {
-            scenario.onActivity {
-                it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            instrumentation.runOnMainSync {
+                launch.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 audio.startScoreProgression(shapes, pattern, 160, false)
                 assertTrue(audio.isPlaying.value)
             }
@@ -66,18 +63,17 @@ class ScorePlaybackTest {
             } }
         } finally {
             audio.stop()
-            scenario.close()
+            launch.close(instrumentation)
         }
     }
 
     @Test fun importedSoloPhotoPlaysWithoutUnderruns() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(DebugLaunchConfig.EXTRA_TAB, "scores"))
+        val launch = launchScoresActivity(context, instrumentation)
         val audio = (context.applicationContext as FretLogicApplication).container.audio
         try {
-            scenario.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            instrumentation.runOnMainSync { launch.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             val image = instrumentation.context.assets.open("solo_fret_tab.jpg").use(BitmapFactory::decodeStream)
             val full = try {
                 runBlocking { requireNotNull(recognizeScoreBitmapResult(context, image).tablature).score }
@@ -86,7 +82,7 @@ class ScorePlaybackTest {
                 systemEndMeasures = full.systemEndMeasures.filter { it <= 4 })
             assertEquals(20, full.measureCount)
             val tuning = TuningCatalog.get(TuningPresetId.STANDARD)
-            scenario.onActivity {
+            instrumentation.runOnMainSync {
                 audio.startTablature(score, tuning, 0, score.bpm, false)
                 assertTrue(audio.isPlaying.value)
             }
@@ -119,7 +115,7 @@ class ScorePlaybackTest {
             }
         } finally {
             audio.stop()
-            scenario.close()
+            launch.close(instrumentation)
         }
     }
 
@@ -128,7 +124,8 @@ class ScorePlaybackTest {
     @Test fun ultraQualityPlaysDenseScoreThroughAudioTrack() = playDenseScore(AudioQualityMode.ULTRA_96K_12V)
 
     private fun playDenseScore(quality: AudioQualityMode) {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val tuning = TuningCatalog.get(TuningPresetId.STANDARD)
         val events = buildList {
             for (bar in 1..6) for (beat in 0..3) {
@@ -140,14 +137,13 @@ class ScorePlaybackTest {
             }
         }
         val score = TablatureScore(144, 4, 4, 4f, 8, 32, 6, events)
-        val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(DebugLaunchConfig.EXTRA_TAB, "scores"))
+        val launch = launchScoresActivity(context, instrumentation)
         val container = (context.applicationContext as FretLogicApplication).container
         val audio = container.audio
         val original = container.preferences.audioQuality
         try {
-            scenario.onActivity {
-                it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            instrumentation.runOnMainSync {
+                launch.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 container.applyPreviewPreferences { p -> p.copy(audioQuality = quality) }
                 audio.qualityMode = quality
                 audio.startTablature(score, tuning, 0, 144, false)
@@ -161,8 +157,8 @@ class ScorePlaybackTest {
             assertEquals("AudioTrack ran out of rendered score samples", 0, audio.lastScoreUnderruns)
         } finally {
             audio.stop()
-            scenario.onActivity { container.applyPreviewPreferences { p -> p.copy(audioQuality = original) } }
-            scenario.close()
+            instrumentation.runOnMainSync { container.applyPreviewPreferences { p -> p.copy(audioQuality = original) } }
+            launch.close(instrumentation)
         }
     }
 
@@ -192,12 +188,11 @@ class ScorePlaybackTest {
         if (InstrumentationRegistry.getArguments().getString("writePcm") == "true") {
             File(context.cacheDir, "score-reference-test.pcm").writeBytes(pcm.array())
         }
-        val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(DebugLaunchConfig.EXTRA_TAB, "scores"))
+        val launch = launchScoresActivity(context, instrumentation)
         val audio = (context.applicationContext as FretLogicApplication).container.audio
         try {
-            scenario.onActivity {
-                it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            instrumentation.runOnMainSync {
+                launch.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 audio.startTablature(score, tuning, 0, 120, false)
                 assertTrue(audio.isPlaying.value)
             }
@@ -207,7 +202,7 @@ class ScorePlaybackTest {
             } }
         } finally {
             audio.stop()
-            scenario.close()
+            launch.close(instrumentation)
         }
     }
     /** Sum power in the DFT bins of both channels using the Goertzel recurrence. */

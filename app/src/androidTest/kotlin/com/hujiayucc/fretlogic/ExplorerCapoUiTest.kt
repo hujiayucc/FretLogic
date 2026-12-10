@@ -56,8 +56,8 @@ class ExplorerCapoUiTest {
             view(By.desc(context.getString(R.string.view_fretboard) + " D"))
             view(By.text(context.getString(R.string.view_tab))).click()
             view(By.desc(context.getString(R.string.view_tab)))
-            view(By.text(context.getString(R.string.label_play))).click()
-            view(By.text(context.getString(R.string.label_stop)))
+            view(By.desc(context.getString(R.string.label_play))).click()
+            view(By.desc(context.getString(R.string.label_stop)))
             instrumentation.runOnMainSync {
                 val voicing = container.session.playingVoicings.single()
                 assertEquals(listOf(null, 3, 2, 0, 1, 0), voicing.relativeFrets())

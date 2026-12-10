@@ -5,6 +5,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
+import com.hujiayucc.fretlogic.core.theory.model.ChordSpec
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
 import java.util.Locale
@@ -28,6 +29,7 @@ internal data class TranscribedPage(
     val bpm: Int?,
     val meter: Pair<Int, Int>?,
     val chords: List<String>? = null,
+    val chordSpecs: List<ChordSpec>? = null,
     val ends: List<Int> = emptyList(),
     val rests: Set<Int> = emptySet(),
     val events: List<TablatureScoreEvent> = emptyList(),
@@ -86,7 +88,16 @@ internal fun readScorePage(root: JsonObject, inputPage: Int, qualities: List<Cho
         if ((root["systems"] ?: JsonNull) != JsonNull) badField("systems")
         val list = root["chords"] as? JsonArray ?: badField("chords")
         if (list.isEmpty()) badField("chords")
-        return TranscribedPage(inputPage, number, null, null, chords = readChordSymbols(list, qualities), firstMeasure = firstMeasure)
+        val specs = readChordSpecs(list, qualities)
+        return TranscribedPage(
+            inputPage,
+            number,
+            null,
+            null,
+            chords = specs.map(ChordSpec::displayName),
+            chordSpecs = specs,
+            firstMeasure = firstMeasure
+        )
     }
     if (kind != "tab") badField("kind")
     if ((root["chords"] ?: JsonNull) != JsonNull) badField("chords")
@@ -116,13 +127,16 @@ internal fun readScorePage(root: JsonObject, inputPage: Int, qualities: List<Cho
     return TranscribedPage(inputPage, number, bpm, meter, ends = ends, rests = rests, events = events, firstMeasure = firstMeasure)
 }
 
-internal fun readChordSymbols(list: JsonArray, qualities: List<ChordQualitySpec>): List<String> {
+internal fun readChordSymbols(list: JsonArray, qualities: List<ChordQualitySpec>): List<String> =
+    readChordSpecs(list, qualities).map(ChordSpec::displayName)
+
+private fun readChordSpecs(list: JsonArray, qualities: List<ChordQualitySpec>): List<ChordSpec> {
     val unsupported = linkedMapOf<String, Int>()
-    val symbols = list.mapIndexed { index, value ->
+    val chords = list.mapIndexed { index, value ->
         val symbol = (value as? JsonPrimitive)?.contentOrNull?.trim() ?: badField("chords[$index]")
         val chord = ChordParser.parse(symbol, qualities)
         if (chord == null) unsupported.putIfAbsent(symbol, index + 1)
-        chord?.displayName() ?: symbol
+        chord
     }
     if (unsupported.size == 1) {
         val (symbol, index) = unsupported.entries.first()
@@ -132,7 +146,7 @@ internal fun readChordSymbols(list: JsonArray, qualities: List<ChordQualitySpec>
         val locations = unsupported.entries.joinToString(" · ") { (symbol, index) -> "#$index ${symbol.take(32)}" }
         throw ScoreIssue(R.string.ai_issue_chords, unsupported.size, locations)
     }
-    return symbols
+    return chords.mapNotNull { it }
 }
 
 internal fun readMeasureNotes(notes: JsonArray, measure: Int, barPath: String): List<TablatureScoreEvent> {

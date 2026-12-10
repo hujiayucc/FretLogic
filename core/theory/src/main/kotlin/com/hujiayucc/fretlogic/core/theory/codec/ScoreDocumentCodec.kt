@@ -6,6 +6,7 @@ import com.hujiayucc.fretlogic.core.theory.model.Progression
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -25,20 +26,29 @@ data class TablatureDraftMetadata(
     val transcribeCacheId: String? = null
 )
 
+data class ScoreInstrument(
+    val tuningId: String? = null,
+    val openMidiNotes: List<Int>? = null,
+    val capo: Int? = null
+)
+
 sealed interface ImportedScoreDocument {
+    val instrument: ScoreInstrument
     val bpm: Int
 
     data class Tablature(
         val score: TablatureScore,
         val preview: TablatureImportPreview,
-        val draftMetadata: TablatureDraftMetadata? = null
+        val draftMetadata: TablatureDraftMetadata? = null,
+        override val instrument: ScoreInstrument = ScoreInstrument()
     ) : ImportedScoreDocument {
         override val bpm: Int get() = score.bpm
     }
 
     data class ChordSheet(
         val progression: Progression,
-        override val bpm: Int
+        override val bpm: Int,
+        override val instrument: ScoreInstrument = ScoreInstrument()
     ) : ImportedScoreDocument
 }
 
@@ -145,6 +155,19 @@ object ScoreDocumentCodec {
         require(root.string("format") == "fretlogic-score") { "Unsupported score format" }
         require(root.int("schemaVersion") == 1) { "Unsupported score schema version" }
         val bpm = root.int("bpm") ?: error("Missing bpm")
+        val instrument = ScoreInstrument(
+            tuningId = root.optional("tuningId")?.let {
+                require(it is JsonPrimitive && it.isString && it.content.isNotBlank())
+                it.content
+            },
+            openMidiNotes = root.optional("openMidiNotes")?.let {
+                require(it is JsonArray && it.isNotEmpty())
+                it.map { note -> requireNotNull((note as? JsonPrimitive)?.intOrNull).also { require(it in 12..108) } }
+            },
+            capo = root.optional("capo")?.let {
+                requireNotNull((it as? JsonPrimitive)?.intOrNull).also { require(it in 0..11) }
+            }
+        )
         when (root.string("kind")) {
             "tablature" -> {
                 require(bpm in 40..240) { "Tempo out of range" }
@@ -235,17 +258,20 @@ object ScoreDocumentCodec {
                         confirmedRestMeasures = rests,
                         pageEndMeasures = listOf(validated.measureCount)
                     ),
-                    draftMetadata = draftMeta
+                    draftMetadata = draftMeta,
+                    instrument = instrument
                 )
             }
             "chordProgression" -> {
                 val progressionElement = root["progression"] ?: error("Missing progression")
                 val progression = JsonProgressionCodec.decode(json.encodeToString(progressionElement)).getOrThrow()
-                ImportedScoreDocument.ChordSheet(progression, bpm.coerceIn(40, 200))
+                ImportedScoreDocument.ChordSheet(progression, bpm.coerceIn(40, 200), instrument)
             }
             else -> error("Unsupported score document kind")
         }
     }
+
+    private fun JsonObject.optional(key: String) = get(key)?.takeUnless { it == JsonNull }
 
     private fun JsonObject.string(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.int(key: String): Int? = (get(key) as? JsonPrimitive)?.intOrNull

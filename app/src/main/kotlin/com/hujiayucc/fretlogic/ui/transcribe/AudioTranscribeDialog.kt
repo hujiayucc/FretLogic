@@ -551,9 +551,15 @@ fun AudioTranscribeDialog(
                         TextButton(
                             enabled = !busy,
                             onClick = {
-                                stemModelManager.clearDefaultModel()
-                                stemModelRefreshKey++
-                                enableStemSeparation = false
+                                stemTransferJob = scope.launch {
+                                    try {
+                                        stemModelManager.clearDefaultModel()
+                                        stemModelRefreshKey++
+                                        enableStemSeparation = false
+                                    } finally {
+                                        stemTransferJob = null
+                                    }
+                                }
                             }
                         ) {
                             Text(

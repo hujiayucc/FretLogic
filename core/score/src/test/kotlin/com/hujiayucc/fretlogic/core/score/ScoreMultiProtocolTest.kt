@@ -170,8 +170,8 @@ class ScoreMultiProtocolTest {
                 server.accept().use { socket ->
                     socket.soTimeout = 5_000
                     val input = DataInputStream(socket.getInputStream().buffered())
-                    val requestLine = input.readLine()
-                    val headers = generateSequence { input.readLine()?.takeIf(String::isNotEmpty) }
+                    val requestLine = input.readAsciiLine()
+                    val headers = generateSequence { input.readAsciiLine()?.takeIf(String::isNotEmpty) }
                         .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                     val bodyBytes = ByteArray(headers.getValue("content-length").toInt())
                     input.readFully(bodyBytes)
@@ -309,8 +309,8 @@ class ScoreMultiProtocolTest {
                 server.accept().use { socket ->
                     socket.soTimeout = 5_000
                     val input = DataInputStream(socket.getInputStream().buffered())
-                    val requestLine = input.readLine()
-                    val headers = generateSequence { input.readLine()?.takeIf(String::isNotEmpty) }
+                    val requestLine = input.readAsciiLine()
+                    val headers = generateSequence { input.readAsciiLine()?.takeIf(String::isNotEmpty) }
                         .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                     val bodyBytes = ByteArray(headers.getValue("content-length").toInt())
                     input.readFully(bodyBytes)
@@ -423,8 +423,8 @@ class ScoreMultiProtocolTest {
             val captured = async(Dispatchers.IO) {
                 server.accept().use { socket ->
                     val input = DataInputStream(socket.getInputStream().buffered())
-                    val line = input.readLine()
-                    val headers = generateSequence { input.readLine()?.takeIf(String::isNotEmpty) }
+                    val line = input.readAsciiLine()
+                    val headers = generateSequence { input.readAsciiLine()?.takeIf(String::isNotEmpty) }
                         .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                     val body = """{"data":[{"id":"claude-sonnet-4-5"},{"id":"claude-3-7-sonnet"}]}"""
                     socket.getOutputStream().apply {
@@ -454,8 +454,8 @@ class ScoreMultiProtocolTest {
             val captured = async(Dispatchers.IO) {
                 server.accept().use { socket ->
                     val input = DataInputStream(socket.getInputStream().buffered())
-                    val line = input.readLine()
-                    val headers = generateSequence { input.readLine()?.takeIf(String::isNotEmpty) }
+                    val line = input.readAsciiLine()
+                    val headers = generateSequence { input.readAsciiLine()?.takeIf(String::isNotEmpty) }
                         .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
                     val body = """{"models":[
                         {"name":"models/gemini-2.5-pro","supportedGenerationMethods":["generateContent"]},

@@ -164,16 +164,18 @@ class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
         maxVoices: Int
     ): List<RawNoteEvent> {
         val dropped = BooleanArray(sorted.size)
+        val activeIndices = mutableListOf<Int>()
+        var nextCandidate = 0
         for (i in sorted.indices) {
             if (dropped[i]) continue
-            val t = sorted[i].startTimeSec
-            val activeIndices = mutableListOf<Int>()
-            for (j in sorted.indices) {
-                if (dropped[j]) continue
-                val n = sorted[j]
-                if (n.startTimeSec <= t + 0.015 && n.endTimeSec > t + 0.015) {
-                    activeIndices += j
-                }
+            val probeTime = sorted[i].startTimeSec + 0.015
+            while (nextCandidate < sorted.size && sorted[nextCandidate].startTimeSec <= probeTime) {
+                activeIndices += nextCandidate
+                nextCandidate++
+            }
+
+            activeIndices.removeAll { index ->
+                dropped[index] || sorted[index].endTimeSec <= probeTime
             }
             if (activeIndices.size > maxVoices) {
                 val lowestIdx = activeIndices.minBy { sorted[it].midiPitch }

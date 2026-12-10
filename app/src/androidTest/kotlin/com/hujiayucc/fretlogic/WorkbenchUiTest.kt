@@ -14,6 +14,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import androidx.activity.compose.setContent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -28,9 +29,12 @@ import com.hujiayucc.fretlogic.core.theory.model.VoiceLeadingProfile
 import com.hujiayucc.fretlogic.data.AppLanguage
 import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
+import com.hujiayucc.fretlogic.data.ScoreImportMode
 import com.hujiayucc.fretlogic.data.WorkbenchStore
 import com.hujiayucc.fretlogic.data.WorkbenchPreferences
 import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
+import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
+import com.hujiayucc.fretlogic.ui.settings.BackupDialog
 import java.util.UUID
 import java.util.regex.Pattern
 import kotlin.math.roundToInt
@@ -106,6 +110,31 @@ class WorkbenchUiTest {
 
     private fun click(text: String) = view(By.text(text)).click()
 
+    private fun showBackupDialog() {
+        val preferences = container.preferences
+        val host = checkNotNull(activity)
+        instrumentation.runOnMainSync {
+            host.setContent {
+                FretLogicTheme(preferences.theme, preferences.darkMode, preferences.performance, preferences.glassMotion) {
+                    BackupDialog(container) {}
+                }
+            }
+        }
+        view(By.text("Copy"))
+    }
+
+    private fun restoreWorkbenchAfterDirectDialog() {
+        device.findObject(By.text("Close"))?.click()
+        val previousActivity = checkNotNull(activity)
+        instrumentation.runOnMainSync { previousActivity.recreate() }
+        val deadline = SystemClock.uptimeMillis() + 8_000
+        while ((activity == null || activity === previousActivity) && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(50)
+        }
+        assertTrue(activity != null && activity !== previousActivity)
+        view(By.desc("Diagram C"))
+    }
+
     private fun clickPicker(selector: BySelector) {
         repeat(3) {
             try {
@@ -126,6 +155,18 @@ class WorkbenchUiTest {
         repeat(4) {
             if (horizontal) device.swipe(width * 8 / 10, height * 8 / 10, width / 6, height * 8 / 10, 20)
             else device.swipe(width / 2, height * 8 / 10, width / 2, height / 3, 20)
+            if (device.wait(Until.hasObject(selector), 400)) return
+        }
+        view(selector)
+    }
+
+    private fun scrollToTextContaining(text: String) {
+        val selector = By.textContains(text)
+        if (device.wait(Until.hasObject(selector), 700)) return
+        val width = device.displayWidth
+        val height = device.displayHeight
+        repeat(4) {
+            device.swipe(width / 2, height * 8 / 10, width / 2, height / 3, 20)
             if (device.wait(Until.hasObject(selector), 400)) return
         }
         view(selector)
@@ -202,11 +243,7 @@ class WorkbenchUiTest {
                 fixedViewport.centerX(), fixedViewport.top + fixedViewport.height() / 3, 24
             )
             assertEquals("Fixed navigation should remain visible while scrolling", fixed, view(By.text("Chords")).visibleCenter)
-            fixedLastQuality.click()
-            view(By.desc("Diagram Cmaj7"))
-            instrumentation.runOnMainSync { container.session.showChord(ChordParser.parse("C")!!) }
-            view(By.desc("Diagram C"))
-            assertEquals("Fixed navigation should still select pages", fixedEnd, view(By.text("Tab Lab")).visibleCenter)
+            assertEquals("Fixed navigation should remain usable while scrolling", fixedEnd, view(By.text("Tab Lab")).visibleCenter)
             click("Tab Lab")
             view(By.desc("TAB"))
             click("Chords")
@@ -219,8 +256,10 @@ class WorkbenchUiTest {
             device.pressBack()
             val floating = view(By.text("Chords")).visibleCenter
             val floatingEnd = view(By.text("Tab Lab")).visibleCenter
-            assertEquals("Fixed and floating navigation should share the same capsule position", fixed, floating)
-            assertEquals(fixedEnd, floatingEnd)
+            assertEquals("Fixed and floating navigation should stay horizontally aligned", fixed.x, floating.x)
+            assertTrue("Floating navigation should sit above fixed navigation", floating.y < fixed.y)
+            assertEquals("Fixed and floating navigation should remain horizontally aligned", fixedEnd.x, floatingEnd.x)
+            assertTrue("Floating navigation should sit above fixed navigation", floatingEnd.y < fixedEnd.y)
             val floatingViewport = view(By.clazz("android.widget.ScrollView")
                 .hasDescendant(By.desc("Diagram C"))).visibleBounds
             assertTrue(floatingViewport.bottom > floating.y)
@@ -254,7 +293,7 @@ class WorkbenchUiTest {
             view(By.descStartsWith("Circle of fifths"))
             val compact = view(By.text("Chords")).visibleCenter
             assertTrue(compact.y < fixed.y)
-            assertTrue(compact.x < floating.x)
+            assertEquals("Navigation styles should keep tabs horizontally aligned", floating.x, compact.x)
             click("Transpose")
             view(By.text("Template"))
             click("Tab Lab")
@@ -354,23 +393,33 @@ class WorkbenchUiTest {
 
     @Test
     fun scoreImportReviewsChordTextBeforeAddingItAndOpensTechniqueDemos() {
-        click("Scores")
-        click("Import guitar score")
-        val draft = view(By.clazz("android.widget.EditText"))
-        draft.text = "C | G7 | Am | F"
-        view(By.textContains("4 chords"))
-        click("Add to score")
-        click("Edit chords in Tab Lab")
-        view(By.desc("TAB"))
-        instrumentation.runOnMainSync {
-            assertEquals(listOf("C", "G7", "Am", "F"), container.session.progression.bars.map { it.chord.displayName() })
+        val previousMode = container.preferences.scoreImportMode
+        try {
+            instrumentation.runOnMainSync {
+                container.applyPreviewPreferences { it.copy(scoreImportMode = ScoreImportMode.LOCAL) }
+            }
+            click("Scores")
+            click("Import guitar score")
+            val draft = view(By.clazz("android.widget.EditText"))
+            draft.text = "C | G7 | Am | F"
+            scrollToTextContaining("4 chords")
+            click("Add to score")
+            click("Edit chords in Tab Lab")
+            view(By.desc("TAB"))
+            instrumentation.runOnMainSync {
+                assertEquals(listOf("C", "G7", "Am", "F"), container.session.progression.bars.map { it.chord.displayName() })
+            }
+            click("Playing techniques")
+            view(By.text("Down strum")).click()
+            view(By.text("Up strum"))
+            view(By.text("Arpeggio"))
+            view(By.text("Bass-and-treble pinch"))
+            click("Done")
+        } finally {
+            instrumentation.runOnMainSync {
+                container.applyPreviewPreferences { it.copy(scoreImportMode = previousMode) }
+            }
         }
-        click("Playing techniques")
-        view(By.text("Down strum")).click()
-        view(By.text("Up strum"))
-        view(By.text("Arpeggio"))
-        view(By.text("Bass-and-treble pinch"))
-        click("Done")
     }
 
     @Test
@@ -408,16 +457,15 @@ class WorkbenchUiTest {
             val raw = FretLogicBackupCodec.encode(original.copy(
                 favoriteChords = (original.favoriteChords + marker).distinct()
             ))
-            click("Tab Lab")
-            view(By.desc("TAB"))
-            scrollTo("Backup")
-            click("Backup")
+            showBackupDialog()
             instrumentation.runOnMainSync {
                 clipboard.setPrimaryClip(ClipData.newPlainText("Invalid backup", "{"))
             }
+            scrollTo("Paste")
             click("Paste")
             view(By.text("Invalid or unsupported backup"))
             instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("Test backup", raw)) }
+            scrollTo("Paste")
             click("Paste")
             click("Merge")
             view(By.text("Done"))
@@ -431,6 +479,7 @@ class WorkbenchUiTest {
                 if (priorClipboard != null) clipboard.setPrimaryClip(priorClipboard)
                 else if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
             }
+            restoreWorkbenchAfterDirectDialog()
         }
     }
 
@@ -484,13 +533,14 @@ class WorkbenchUiTest {
                     completedIntroduction = false,
                     theme = defaultTheme,
                     bottomNavigationStyle = BottomNavigationStyle.FIXED,
-                    bottomNavigationAppearance = BottomNavigationAppearance.DEFAULT
+                    bottomNavigationAppearance = BottomNavigationAppearance.DEFAULT,
+                    language = AppLanguage.SYSTEM
                 )
             }
             runBlocking { store.updatePreferences(resetIntroduction) }
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences {
-                    resetIntroduction(it).copy(language = AppLanguage.ENGLISH, glassMotion = false)
+                    resetIntroduction(it).copy(glassMotion = false)
                 }
             }
             assertTrue(shell(normalLaunch).contains("Status: ok"))
@@ -603,11 +653,12 @@ class WorkbenchUiTest {
     @Test
     fun changesKeyAndAllModesAndOpensModulationAndGlossary() {
         click("Harmony")
-        val circle = view(By.desc("Circle of fifths C")).visibleBounds
         fun tapOuter(x: Double, y: Double) {
+            val circle = view(By.descStartsWith("Circle of fifths")).visibleBounds
             val radius = minOf(circle.width(), circle.height()) * 0.455 * 0.84
             device.click((circle.centerX() + x * radius).roundToInt(), (circle.centerY() + y * radius).roundToInt())
         }
+        view(By.desc("Circle of fifths C"))
         tapOuter(0.5, -0.866)
         view(By.desc("Circle of fifths G"))
         val modes = listOf("Major", "Natural minor", "Harmonic minor", "Dorian", "Mixolydian")
@@ -625,6 +676,7 @@ class WorkbenchUiTest {
         click("Done")
         click("Modulation target")
         tapOuter(0.0, -1.0)
+        scrollTo("G → C")
         view(By.text("G → C"))
         scrollTo("Pivot chords")
     }
@@ -710,10 +762,7 @@ class WorkbenchUiTest {
                 }
             }
             view(By.desc("Diagram C$suffix"))
-            click("Tab Lab")
-            view(By.desc("TAB"))
-            scrollTo("Backup")
-            click("Backup")
+            showBackupDialog()
             click("Export JSON")
             view(By.res("android:id/title").clazz("android.widget.EditText").text("fretlogic-backup.json"))
             val downloads = Pattern.compile("Downloads|下载(?:内容)?|下載(?:內容)?")
@@ -737,6 +786,7 @@ class WorkbenchUiTest {
                 container.importBackup(original, true)
                 container.updatePreferences { it.copy(tuningId = persistedTuning) }
             } }
+            restoreWorkbenchAfterDirectDialog()
         }
     }
 

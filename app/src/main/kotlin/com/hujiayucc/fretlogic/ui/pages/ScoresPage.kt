@@ -30,6 +30,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.workbench.TablatureEditSnapshot
@@ -37,6 +40,7 @@ import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.util.PitchSpelling
+import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureMeasureClipboard
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
@@ -47,6 +51,8 @@ import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.registry.PresetCatalog
+import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
+import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.audio.playback.WavExporter
@@ -66,14 +72,16 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScoresPage(
-    container: AppContainer, tuning: Tuning, navigationScroll: FloatingNavigationScroll?,
+    container: AppContainer, workbenchTuning: Tuning, navigationScroll: FloatingNavigationScroll?,
     staffPadding: PaddingValues = PaddingValues(0.dp),
     onReady: () -> Unit = {}
 ) {
     val session = container.session
     val prefs = container.preferences
+    val tuning = session.scoreTuning ?: workbenchTuning
+    val scoreCapo = session.scoreCapo ?: prefs.capo
     val pageActive = LocalWorkbenchPageActive.current
-    val maximumFret = (prefs.soundBank.maxPlayableFret - prefs.capo).coerceAtLeast(0)
+    val maximumFret = (prefs.soundBank.maxPlayableFret - scoreCapo).coerceAtLeast(0)
     val audio = container.audio
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -118,9 +126,9 @@ internal fun ScoresPage(
     var addingProgressionChord by rememberSaveable { mutableStateOf(false) }
     var notationModeIndex by rememberSaveable { mutableIntStateOf(0) }
     val notationMode = notationModes[notationModeIndex.coerceIn(notationModes.indices)]
-    val quickChords = remember(session.keyRoot, session.mode, prefs.capo) {
-        val effectiveKey = if (prefs.capo > 0) {
-            PitchSpelling.canonicalMajorKeySpelling(session.keyRoot.pitchClass + -prefs.capo)
+    val quickChords = remember(session.keyRoot, session.mode, scoreCapo) {
+        val effectiveKey = if (scoreCapo > 0) {
+            PitchSpelling.canonicalMajorKeySpelling(session.keyRoot.pitchClass + -scoreCapo)
         } else session.keyRoot
         (listOf("I", "ii", "iii", "IV", "V", "vi", "V7")
             .mapNotNull { ChordParser.parseRomanNumeral(it, effectiveKey, session.mode)?.displayName() } +
@@ -128,12 +136,12 @@ internal fun ScoresPage(
             .distinct()
     }
     val referenceChordVoicings by produceState<Map<String, ChordVoicing>>(
-        emptyMap(), tab?.chordMarks, tuning, prefs.capo, container.library.customChordQualities
+        emptyMap(), tab?.chordMarks, tuning, scoreCapo, container.library.customChordQualities
     ) {
         value = calculate {
             tab?.chordMarks.orEmpty().map { it.chordSymbol }.distinct().mapNotNull { symbol ->
                 val chord = ChordParser.parse(symbol, container.library.customChordQualities) ?: return@mapNotNull null
-                VoicingGenerator.generateShapeOnCapo(chord, tuning, prefs.capo, limit = 1).firstOrNull()
+                VoicingGenerator.generateShapeOnCapo(chord, tuning, scoreCapo, limit = 1).firstOrNull()
                     ?.let { symbol to it }
             }.toMap()
         }
@@ -146,7 +154,7 @@ internal fun ScoresPage(
                 ?.strings?.getOrNull(tuning.stringCount - note.stringNumber)
             string?.midiNote
         } else {
-            openMidi?.plus(prefs.capo + note.fret)
+            openMidi?.plus(scoreCapo + note.fret)
         }
         when {
             midiNote != null -> numberedSolfege(midiNote, session.keyRoot.pitchClass.value, session.mode)
@@ -154,13 +162,14 @@ internal fun ScoresPage(
             else -> note.fret.toString()
         }
     }
-    var bpm by rememberSaveable { mutableIntStateOf(tab?.bpm ?: prefs.bpm) }
+    var bpm by rememberSaveable { mutableIntStateOf(session.tablatureScore?.bpm ?: if (chords != null) session.scoreBpm else prefs.bpm) }
     LaunchedEffect(bpm) { session.scoreBpm = bpm }
     LaunchedEffect(prefs.bpm, session.tablatureScore, chords) {
         if (session.tablatureScore == null && chords == null) bpm = prefs.bpm
     }
     val currentTuning by rememberUpdatedState(tuning)
-    val currentCapo by rememberUpdatedState(prefs.capo)
+    val currentCapo by rememberUpdatedState(scoreCapo)
+    val currentResources by rememberUpdatedState(resources)
     val syncController = remember(context) {
         DualTrackSyncController(
             context = context,
@@ -193,31 +202,53 @@ internal fun ScoresPage(
                 session.tablatureScore = updatedScore
                 session.transcribeConfig = updatedConfig
                 bpm = updatedScore.bpm
-            }
+            },
+            onError = { Toast.makeText(context, currentResources.getString(R.string.transcribe_error_generic), Toast.LENGTH_LONG).show() }
         )
     }
-    DisposableEffect(syncController) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, syncController) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) syncController.stopPlayback()
+        }
+        lifecycle.addObserver(observer)
         onDispose {
-            audio.setScoreVolume(1f)
+            lifecycle.removeObserver(observer)
             syncController.release()
+            audio.setScoreVolume(1f)
+        }
+    }
+    LaunchedEffect(session.transcribeCacheId) {
+        val cacheId = session.transcribeCacheId ?: return@LaunchedEffect
+        val loaded = TranscribePipelineFactory.createRawCache(context).load(cacheId)
+        if (session.transcribeCacheId != cacheId) return@LaunchedEffect
+        session.transcribeRaw = loaded
+        if (loaded == null) {
+            session.transcribeCacheId = null
+            session.transcribeConfig = null
+            session.isAiAudioDraft = false
+        } else if (session.transcribeConfig == null) {
+            val score = session.tablatureScore ?: return@LaunchedEffect
+            session.transcribeConfig = TranscriptionConfig(
+                tuningMidi = currentTuning.openMidiNotes,
+                capoFret = currentCapo,
+                maxFret = prefs.soundBank.maxPlayableFret.coerceIn(12, 24),
+                manualBpm = score.bpm.toFloat(),
+                gridOffsetSec = loaded.suggestedOffsetSec,
+                timeSignatureNum = score.timeSignatureNumerator,
+                timeSignatureDen = score.beatUnit,
+                detectChords = score.chordMarks.isNotEmpty()
+            )
         }
     }
     val syncState by syncController.state.collectAsState()
-    LaunchedEffect(session.transcribeRaw, session.transcribeConfig, session.tablatureScore) {
+    LaunchedEffect(session.transcribeRaw, session.transcribeConfig, session.tablatureScore, tuning, scoreCapo) {
         val raw = session.transcribeRaw
         val cfg = session.transcribeConfig
         val score = session.tablatureScore
-        if (raw != null && cfg != null && score != null && syncState.attachedCacheId != raw.cacheId) {
-            syncController.attachDraft(raw, cfg, score)
-        }
-    }
-    LaunchedEffect(tuning.openMidiNotes, prefs.capo, session.isAiAudioDraft) {
-        val raw = session.transcribeRaw
-        val cfg = session.transcribeConfig
-        if (session.isAiAudioDraft && raw != null && cfg != null &&
-            (cfg.tuningMidi != tuning.openMidiNotes || cfg.capoFret != prefs.capo)
-        ) {
-            syncController.recompute(cfg.copy(tuningMidi = tuning.openMidiNotes, capoFret = prefs.capo))
+        if (raw != null && cfg != null && score != null) {
+            if (syncController.state.value.attachedCacheId != raw.cacheId) syncController.attachDraft(raw, cfg, score)
+            syncController.recompute { it.copy(tuningMidi = tuning.openMidiNotes, capoFret = scoreCapo) }
         }
     }
     val playing by audio.isPlaying.collectAsState()
@@ -226,11 +257,11 @@ internal fun ScoresPage(
     val tick = playbackPosition.takeIf { scorePlaying }
     val selectedBar = tick?.takeUnless { it.isCountIn }?.barIndex ?: session.scoreStartBar
     val tabHasNotes = tab?.events?.any { it.notes.isNotEmpty() } == true
-    val voicings by produceState(emptyList(), chords, tuning, prefs.capo) {
+    val voicings by produceState(emptyList(), chords, tuning, scoreCapo) {
         value = emptyList()
         value = calculate {
             val shapes = chords?.bars.orEmpty().map { it.chord }.distinct().associateWith {
-                VoicingGenerator.generateShapeOnCapo(it, tuning, prefs.capo, 1).firstOrNull()
+                VoicingGenerator.generateShapeOnCapo(it, tuning, scoreCapo, 1).firstOrNull()
             }
             chords?.bars.orEmpty().map { shapes[it.chord] ?: return@calculate emptyList() }
         }
@@ -247,7 +278,7 @@ internal fun ScoresPage(
             val bpmToExport = bpm
             val sampleRate = prefs.audioQuality.config?.sampleRateHz ?: ScorePcmRenderer.SAMPLE_RATE
             val soundBank = prefs.soundBank
-            val capo = prefs.capo
+            val capo = scoreCapo
             val countIn = prefs.countIn
             val metronome = prefs.metronome
             val rhythm = PresetCatalog.getRhythmPattern(prefs.rhythm)
@@ -309,7 +340,7 @@ internal fun ScoresPage(
                     transcribeCacheId = session.transcribeCacheId
                 )
             } else null
-            val content = exportScoreJson(tab, chords, tuning, prefs.capo, bpm, draftMeta)
+            val content = exportScoreJson(tab, chords, tuning, scoreCapo, bpm, draftMeta)
             exporting = true
             scope.launch {
                 try {
@@ -331,7 +362,7 @@ internal fun ScoresPage(
 
     fun playFrom(index: Int, countIn: Boolean) {
         session.playbackPage = WorkbenchPage.SCORES
-        if (tab != null) audio.startTablature(tab, tuning, prefs.capo, bpm, prefs.loop, index, countIn)
+        if (tab != null) audio.startTablature(tab, tuning, scoreCapo, bpm, prefs.loop, index, countIn)
         else audio.startScoreProgression(voicings, PresetCatalog.getRhythmPattern(prefs.rhythm), bpm, prefs.loop, index, countIn)
     }
 
@@ -351,6 +382,8 @@ internal fun ScoresPage(
             session.scoreTabUndoStack = (session.scoreTabUndoStack + TablatureEditSnapshot(session.tablatureScore, selectedMeasureForActions)).takeLast(30)
         }
         if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
+        syncController.updateEditedScore(updated)
+        session.transcribeConfig = syncController.state.value.config.takeIf { session.transcribeRaw != null } ?: session.transcribeConfig
         session.tablatureScore = updated
         val normalizedMeasure = selectedMeasure.takeIf { it in 1..updated.measureCount }
             ?: selectedMeasureForActions.takeIf { it in 1..updated.measureCount }
@@ -374,6 +407,7 @@ internal fun ScoresPage(
             val snapshot = session.scoreTabUndoStack.lastOrNull() ?: return
             session.scoreTabUndoStack = session.scoreTabUndoStack.dropLast(1)
             if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
+            snapshot.score?.let(syncController::updateEditedScore)
             session.tablatureScore = snapshot.score
             val count = snapshot.score?.measureCount ?: blankTab.measureCount
             val restoredMeasure = snapshot.selectedMeasure.coerceIn(0, count)
@@ -397,7 +431,10 @@ internal fun ScoresPage(
         if (scorePlaying) audio.stop()
         session.tablatureScore?.let { current ->
             if (current.bpm != clamped) {
-                session.tablatureScore = current.copy(bpm = clamped)
+                val updated = current.copy(bpm = clamped)
+                syncController.updateEditedScore(updated)
+                if (session.transcribeRaw != null) session.transcribeConfig = syncController.state.value.config
+                session.tablatureScore = updated
             }
         }
     }
@@ -408,9 +445,11 @@ internal fun ScoresPage(
     }
 
     fun clearScore() {
-        syncController.stopPlayback()
+        syncController.detachDraft()
         audio.setScoreVolume(1f)
         if (scorePlaying) audio.stop()
+        session.scoreTuning = null
+        session.scoreCapo = null
         session.scoreStartBar = null
         session.scoreProgression = null
         session.tablatureScore = null
@@ -533,7 +572,9 @@ internal fun ScoresPage(
     BackHandler(enabled = pageActive && session.scoreMultiSelectMode) { exitMultiSelect() }
 
     fun appendMeasure() {
-        val score = tab ?: return
+        val score = session.tablatureScore
+            ?: blankTab.takeIf { session.scoreProgression == null }
+            ?: return
         val newCount = score.measureCount + 1
         val systemEnds = score.systemEndMeasures.filter { it < score.measureCount } + newCount
         val updated = score.copy(
@@ -555,12 +596,7 @@ internal fun ScoresPage(
         val raw = session.transcribeRaw
         val cfg = session.transcribeConfig
         if (session.isAiAudioDraft && raw != null && cfg != null) {
-            syncController.recompute(
-                cfg.copy(
-                    timeSignatureNum = numerator,
-                    timeSignatureDen = beatUnit
-                )
-            )
+            syncController.recompute { it.copy(timeSignatureNum = numerator, timeSignatureDen = beatUnit) }
             return
         }
         val score = session.tablatureScore ?: tab ?: return
@@ -692,7 +728,7 @@ internal fun ScoresPage(
                 return
             }
             val chord = ChordParser.parse(mark.chordSymbol, container.library.customChordQualities) ?: return
-            val capo = prefs.capo
+            val capo = scoreCapo
             scope.launch {
                 val voicing = calculate {
                     VoicingGenerator.generateShapeOnCapo(chord, tuning, capo, limit = 1).firstOrNull()
@@ -702,7 +738,7 @@ internal fun ScoresPage(
             return
         }
         val openMidi = tuning.openMidiNotes.getOrNull(tuning.stringCount - stringNumber) ?: return
-        audio.playNote(openMidi + prefs.capo + fret)
+        audio.playNote(openMidi + scoreCapo + fret)
     }
 
     val controls: @Composable () -> Unit = {
@@ -723,6 +759,22 @@ internal fun ScoresPage(
                     if (scorePlaying) audio.stop() else playFrom(session.scoreStartBar ?: 0, prefs.countIn)
                 }, enabled = scorePlaying || (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) {
                     Text(stringResource(if (scorePlaying) R.string.label_stop else R.string.label_play), maxLines = 1)
+                }
+                val availableTunings = TuningCatalog.builtInTunings + container.library.customTunings
+                OptionMenu(tuningName(tuning), availableTunings.map { tuningName(it) }) { index ->
+                    val selected = availableTunings[index]
+                    if (selected != tuning) {
+                        syncController.stopPlayback()
+                        if (scorePlaying) audio.stop()
+                        session.scoreTuning = selected
+                    }
+                }
+                OptionMenu("${stringResource(R.string.label_capo)} $scoreCapo", capoOptions) { capo ->
+                    if (capo != scoreCapo) {
+                        syncController.stopPlayback()
+                        if (scorePlaying) audio.stop()
+                        session.scoreCapo = capo
+                    }
                 }
                 val canUndo = if (tab != null) session.scoreTabUndoStack.isNotEmpty()
                     else session.scoreChordUndoStack.isNotEmpty()
@@ -936,13 +988,6 @@ internal fun ScoresPage(
                                 changeTimeSignature(numerator, beatUnit)
                             }
                         }
-                        val capoLabel = stringResource(R.string.label_capo)
-                        OptionMenu("$capoLabel ${prefs.capo}", capoOptions) { capo ->
-                            if (capo != prefs.capo) {
-                                if (scorePlaying) audio.stop()
-                                container.updatePreferences { it.copy(capo = capo) }
-                            }
-                        }
                         OptionMenu(
                             "${stringResource(R.string.score_notation_style)} · ${notationModeOptions[notationModeIndex.coerceIn(notationModeOptions.indices)]}",
                             notationModeOptions
@@ -996,7 +1041,7 @@ internal fun ScoresPage(
                 SelectedMeasureFooter(
                     tab = tab,
                     measure = measure,
-                    capo = prefs.capo,
+                    capo = scoreCapo,
                     referenceChordVoicings = referenceChordVoicings,
                     hasClipboard = session.scoreMeasureClipboard != null,
                     canPlayFromMeasure = session.tablatureScore != null && tabHasNotes && tuning.stringCount == 6,
@@ -1106,9 +1151,11 @@ internal fun ScoresPage(
         }
     }
     if (importing) ScoreImportDialog(container, { importing = false }, { progression ->
-        syncController.stopPlayback()
+        syncController.detachDraft()
         audio.setScoreVolume(1f)
         audio.stop()
+        session.scoreTuning = null
+        session.scoreCapo = null
         session.scoreStartBar = null
         session.tablatureScore = null
         session.scoreProgression = progression
@@ -1123,9 +1170,11 @@ internal fun ScoresPage(
         session.scoreChordUndoStack = emptyList()
         bpm = prefs.bpm
     }, { score ->
-        syncController.stopPlayback()
+        syncController.detachDraft()
         audio.setScoreVolume(1f)
         audio.stop()
+        session.scoreTuning = null
+        session.scoreCapo = null
         session.scoreStartBar = null
         session.scoreProgression = null
         session.tablatureScore = score
@@ -1139,29 +1188,22 @@ internal fun ScoresPage(
         session.scoreTabUndoStack = emptyList()
         session.scoreChordUndoStack = emptyList()
         bpm = score.bpm
-    }, onImportTabDraftMeta = { meta ->
-        val cacheId = meta?.transcribeCacheId?.takeIf(String::isNotBlank)
-        if (meta?.isAiDraft == true && cacheId != null) {
-            scope.launch {
-                val loadedRaw = TranscribePipelineFactory.createRawCache(context).load(cacheId)
-                val activeScore = session.tablatureScore
-                if (loadedRaw != null && activeScore != null) {
-                    val restoredCfg = com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig(
-                        tuningMidi = tuning.openMidiNotes,
-                        capoFret = prefs.capo,
-                        maxFret = prefs.soundBank.maxPlayableFret.coerceIn(12, 24),
-                        manualBpm = activeScore.bpm.toFloat(),
-                        gridOffsetSec = loadedRaw.suggestedOffsetSec,
-                        timeSignatureNum = activeScore.timeSignatureNumerator,
-                        timeSignatureDen = activeScore.beatUnit,
-                        detectChords = activeScore.chordMarks.isNotEmpty()
-                    )
-                    session.transcribeCacheId = cacheId
-                    session.transcribeConfig = restoredCfg
-                    session.transcribeRaw = loadedRaw
-                    session.isAiAudioDraft = true
-                    syncController.attachDraft(loadedRaw, restoredCfg, activeScore)
-                }
+    }, onImportDocument = { document ->
+        val instrument = document.instrument
+        val existing = instrument.tuningId?.let(TuningCatalog::findById)
+        session.scoreTuning = instrument.openMidiNotes?.let { notes ->
+            existing?.takeIf { it.openMidiNotes == notes }
+                ?: TuningCatalog.all().firstOrNull { it.openMidiNotes == notes }
+                ?: Tuning(instrument.tuningId ?: "imported", openMidiNotes = notes)
+        } ?: existing
+        session.scoreCapo = instrument.capo
+        bpm = document.bpm
+        if (document is ImportedScoreDocument.Tablature) {
+            val meta = document.draftMetadata
+            val cacheId = meta?.transcribeCacheId?.takeIf(String::isNotBlank)
+            if (meta?.isAiDraft == true && cacheId != null) {
+                session.transcribeCacheId = cacheId
+                session.isAiAudioDraft = true
             }
         }
     })
@@ -1171,9 +1213,11 @@ internal fun ScoresPage(
             defaultBpm = prefs.bpm,
             key = "${session.keyRoot.displayName()} ${session.mode.name}",
             onCreated = { score ->
-                syncController.stopPlayback()
+                syncController.detachDraft()
                 audio.setScoreVolume(1f)
                 audio.stop()
+                session.scoreTuning = null
+                session.scoreCapo = null
                 session.scoreStartBar = null
                 session.scoreProgression = null
                 session.tablatureScore = score
@@ -1196,16 +1240,17 @@ internal fun ScoresPage(
         AudioTranscribeDialog(
             tuningId = tuning.id,
             tuningMidi = tuning.openMidiNotes,
-            capoFret = prefs.capo,
+            capoFret = scoreCapo,
             maxPlayableFret = prefs.soundBank.maxPlayableFret,
             onDismiss = { transcribingAudio = false },
             onDraftReady = { score, cacheId, usedConfig ->
-                syncController.stopPlayback()
+                syncController.detachDraft()
                 audio.setScoreVolume(1f)
                 audio.stop()
                 session.scoreStartBar = 0
                 session.scoreProgression = null
                 session.tablatureScore = score
+                session.transcribeRaw = null
                 session.transcribeCacheId = cacheId
                 session.transcribeConfig = usedConfig
                 session.isAiAudioDraft = true
@@ -1216,13 +1261,6 @@ internal fun ScoresPage(
                 session.scoreChordUndoStack = emptyList()
                 bpm = score.bpm
                 transcribingAudio = false
-                scope.launch {
-                    val loadedRaw = TranscribePipelineFactory.createRawCache(context).load(cacheId)
-                    session.transcribeRaw = loadedRaw
-                    if (loadedRaw != null) {
-                        syncController.attachDraft(loadedRaw, usedConfig, score)
-                    }
-                }
             }
         )
     }
@@ -1257,7 +1295,7 @@ internal fun ScoresPage(
             quickChords = quickChords,
             customChordQualities = container.library.customChordQualities,
             tuning = tuning,
-            capo = prefs.capo,
+            capo = scoreCapo,
             leftHanded = prefs.leftHanded,
             currentStartBar = session.scoreStartBar,
             onAuditionVoicing = { audio.playVoicing(it, StrumMode.DOWN, bpm) },
@@ -1277,7 +1315,7 @@ internal fun ScoresPage(
             cellScore = cellScore,
             maximumFret = maximumFret,
             tuning = tuning,
-            capo = prefs.capo,
+            capo = scoreCapo,
             referenceChordVoicings = referenceChordVoicings,
             onAudition = ::auditionNoteOrChord,
             onInsertBeat = ::insertBeat,
@@ -1296,7 +1334,7 @@ internal fun ScoresPage(
             quickChords = quickChords,
             customChordQualities = container.library.customChordQualities,
             tuning = tuning,
-            capo = prefs.capo,
+            capo = scoreCapo,
             leftHanded = prefs.leftHanded,
             onAuditionVoicing = { audio.playVoicing(it, StrumMode.DOWN, bpm) },
             onAuditionNote = audio::playNote,

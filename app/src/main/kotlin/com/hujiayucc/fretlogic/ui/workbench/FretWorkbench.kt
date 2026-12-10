@@ -70,7 +70,7 @@ internal fun FretWorkbench(
     val navigationStyle = prefs.bottomNavigationStyle
     val navigationAppearance = prefs.bottomNavigationAppearance
     val floatingNavigation = navigationStyle == BottomNavigationStyle.FLOATING
-    val pillNavigation = navigationStyle != BottomNavigationStyle.COMPACT
+    val pillNavigation = navigationStyle == BottomNavigationStyle.FLOATING
     val density = LocalDensity.current
     val systemNavigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val contentBottomPadding = navigationClearance(navigationStyle) + systemNavigationInset

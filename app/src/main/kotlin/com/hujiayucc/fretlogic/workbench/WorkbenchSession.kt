@@ -39,6 +39,8 @@ internal class WorkbenchSession {
     var labAvailableVoicings by mutableStateOf<List<ChordVoicing>>(emptyList())
     var tablatureScore by mutableStateOf<TablatureScore?>(null)
     var scoreProgression by mutableStateOf<Progression?>(null)
+    var scoreTuning by mutableStateOf<Tuning?>(null)
+    var scoreCapo by mutableStateOf<Int?>(null)
     var scoreStartBar by mutableStateOf<Int?>(null)
     var scoreBpm by mutableIntStateOf(96)
     var scoreMultiSelectMode by mutableStateOf(false)

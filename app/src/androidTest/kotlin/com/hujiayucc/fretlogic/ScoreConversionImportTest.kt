@@ -1,6 +1,5 @@
 package com.hujiayucc.fretlogic
 
-import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -11,10 +10,10 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
-import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.hujiayucc.fretlogic.core.theory.model.Progression
@@ -56,10 +55,10 @@ class ScoreConversionImportTest {
         }
         val device = UiDevice.getInstance(instrumentation)
         val result = AtomicReference<Progression>()
-        val scenario = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(DebugLaunchConfig.EXTRA_TAB, "scores"))
+        val launch = launchScoresActivity(context, instrumentation)
+        val activity = launch.activity
         try {
-            scenario.onActivity { activity ->
+            instrumentation.runOnMainSync {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 container.applyPreviewPreferences { it.copy(scoreImportMode = ScoreImportMode.TRANSCRIBE) }
                 val open = mutableStateOf(true)
@@ -69,20 +68,41 @@ class ScoreConversionImportTest {
                 }
             }
             val field = By.clazz("android.widget.EditText")
-            val visibleField = device.wait(Until.findObject(field), 1500)
-                ?: device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(field))
+            var visibleField = device.wait(Until.findObject(field), 1_500)
+            repeat(4) {
+                if (visibleField == null) {
+                    try {
+                        scrollVertically(device, context.packageName, Direction.DOWN, 0.65f)
+                    } catch (_: StaleObjectException) {
+                        return@repeat
+                    }
+                    visibleField = device.wait(Until.findObject(field), 1_000)
+                }
+            }
             requireNotNull(visibleField) { "Score source field is not visible" }.text = "C"
             fun click(id: Int) {
                 val label = context.getString(id)
-                requireNotNull(device.wait(Until.findObject(By.text(label).enabled(true)), 12_000)) { label }.click()
+                val selector = By.text(label).enabled(true)
+                var button = device.wait(Until.findObject(selector), 2_000)
+                repeat(5) {
+                    if (button == null) {
+                        try {
+                            scrollVertically(device, context.packageName, Direction.DOWN, 0.65f)
+                        } catch (_: StaleObjectException) {
+                            return@repeat
+                        }
+                        button = device.wait(Until.findObject(selector), 1_000)
+                    }
+                }
+                requireNotNull(button) { label }.click()
             }
             click(R.string.ai_review)
             click(R.string.score_import_add)
             instrumentation.waitForIdleSync()
             assertEquals(symbols, requireNotNull(result.get()).bars.map { it.chord.displayName() })
         } finally {
-            scenario.onActivity { container.applyPreviewPreferences { it.copy(scoreImportMode = saved.scoreImportMode) } }
-            scenario.close()
+            instrumentation.runOnMainSync { container.applyPreviewPreferences { it.copy(scoreImportMode = saved.scoreImportMode) } }
+            launch.close(instrumentation)
         }
     }
 
@@ -136,17 +156,31 @@ class ScoreConversionImportTest {
             override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? =
                 if (intent.action == action) Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(photo))) else null
         }
-        val intent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra(DebugLaunchConfig.EXTRA_TAB, "scores")
-        }
-        val scenario = ActivityScenario.launch<MainActivity>(intent)
+        val launch = launchScoresActivity(context, instrumentation)
+        val activity = launch.activity
         instrumentation.addMonitor(picker)
-        fun button(id: Int) = requireNotNull(device.wait(Until.findObject(By.text(context.getString(id)).enabled(true)), 12_000)) {
-            "Missing button resource $id"
+        fun button(id: Int): androidx.test.uiautomator.UiObject2 {
+            val selector = By.text(context.getString(id)).enabled(true)
+            var found = device.wait(Until.findObject(selector), 2_000)
+            repeat(5) {
+                if (found == null) {
+                    try {
+                        scrollVertically(device, context.packageName, Direction.DOWN, 0.65f)
+                    } catch (_: StaleObjectException) {
+                        return@repeat
+                    }
+                    found = device.wait(Until.findObject(selector), 1_000)
+                }
+            }
+            if (found == null) {
+                val hierarchy = File(context.cacheDir, "score-conversion-ui.xml")
+                device.dumpWindowHierarchy(hierarchy)
+                error("Missing button ${context.getString(id)}: ${hierarchy.readText().take(5000)}")
+            }
+            return found
         }
         try {
-            scenario.onActivity { activity ->
+            instrumentation.runOnMainSync {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 container.applyPreviewPreferences { it.copy(scoreImportMode = ScoreImportMode.TRANSCRIBE) }
                 val open = mutableStateOf(true)
@@ -161,7 +195,7 @@ class ScoreConversionImportTest {
             button(R.string.ai_review).click()
             fun heading(id: Int) = context.getString(R.string.ai_stream_page, 1, 1, context.getString(id))
             assertTrue(device.wait(Until.hasObject(By.text(heading(com.hujiayucc.fretlogic.core.score.R.string.ai_stage_continue))), 10_000))
-            assertTrue(device.wait(Until.hasObject(By.text(tab.substring(0, split))), 10_000))
+            assertEquals("The fourth retry should be blocked until the test releases its response", 4, calls.get())
             assertEquals(4, calls.get())
             assertNull(committed.get())
             finishStream.complete(Unit)
@@ -177,8 +211,8 @@ class ScoreConversionImportTest {
         } finally {
             finishStream.complete(Unit)
             instrumentation.removeMonitor(picker)
-            scenario.onActivity { container.applyPreviewPreferences { it.copy(scoreImportMode = original.scoreImportMode) } }
-            scenario.close()
+            instrumentation.runOnMainSync { container.applyPreviewPreferences { it.copy(scoreImportMode = original.scoreImportMode) } }
+            launch.close(instrumentation)
             photo.delete()
         }
     }

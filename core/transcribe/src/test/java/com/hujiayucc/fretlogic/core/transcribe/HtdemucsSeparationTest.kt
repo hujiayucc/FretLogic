@@ -17,6 +17,7 @@ import java.util.Random
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,11 +37,9 @@ class HtdemucsSeparationTest {
     @Test
     fun realHtdemucsOnnxSeparatesGuitarAndHandles60SecWithoutOom() = runBlocking {
         val modelPath = System.getProperty("fretlogic.htdemucs.modelPath")?.takeIf(String::isNotBlank)
-        val modelFile = modelPath?.let(::File)
-        if (modelFile == null || !modelFile.isFile) {
-            println("Skipping real HTDemucs verification: -Dfretlogic.htdemucs.modelPath not set or missing ($modelPath)")
-            return@runBlocking
-        }
+        assumeTrue("Set -Dfretlogic.htdemucs.modelPath to run the real model test", modelPath != null)
+        val modelFile = File(requireNotNull(modelPath))
+        assertTrue(modelFile.isFile, "Configured HTDemucs model is missing")
 
         val bpModelFile = System.getProperty("fretlogic.transcribe.assetsDir")
             ?.let { File(it, "models/basic_pitch_nmp.onnx") }

@@ -14,7 +14,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
-import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetTextImporter
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
@@ -103,14 +102,18 @@ class ScoreImageRecognitionTest {
             systemEndMeasures = (4..96 step 4).toList()
         ).let { it.withEditedEvents(it.events).getOrThrow() }
         val playback = mutableStateOf<PlaybackTick?>(null)
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
         var firstRow = ""
         var secondRow = ""
         var lastRow = ""
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val launch = launchScoresActivity(context, instrumentation)
 
         try {
-            scenario.onActivity { activity ->
+            instrumentation.runOnMainSync {
+                val activity = launch.activity
+                activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 firstRow = activity.getString(R.string.score_measure_range, 1, 4)
                 secondRow = activity.getString(R.string.score_measure_range, 5, 8)
                 lastRow = activity.getString(R.string.score_measure_range, 93, 96)
@@ -137,12 +140,12 @@ class ScoreImageRecognitionTest {
             assertTrue("Consecutive systems should stack vertically", second.top >= first.bottom)
             assertEquals(first.left, second.left)
             assertEquals(first.right, second.right)
-            scenario.onActivity { playback.value = PlaybackTick(95, 0, emptySet()) }
-            bounds(lastRow)
-            scenario.onActivity { playback.value = PlaybackTick(0, 0, setOf(0)) }
-            bounds(firstRow)
+            instrumentation.runOnMainSync { playback.value = PlaybackTick(95, 0, emptySet()) }
+            requireNotNull(device.wait(Until.findObject(By.desc(lastRow)), 5_000)) { "Last row was not brought into view" }
+            instrumentation.runOnMainSync { playback.value = PlaybackTick(0, 0, setOf(0)) }
+            requireNotNull(device.wait(Until.findObject(By.desc(firstRow)), 5_000)) { "First row was not brought back into view" }
         } finally {
-            scenario.close()
+            launch.close(instrumentation)
         }
     }
 

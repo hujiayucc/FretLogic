@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.core.theory
 
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
+import com.hujiayucc.fretlogic.core.theory.codec.ScoreInstrument
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
@@ -58,6 +59,17 @@ class ScoreDocumentCodecTest {
         val decoded = ScoreDocumentCodec.decode(encoded).getOrThrow() as ImportedScoreDocument.Tablature
         assertEquals(original, decoded.score)
         assertEquals(112, decoded.bpm)
+        assertEquals(ScoreInstrument("standard", listOf(40, 45, 50, 55, 59, 64), 2), decoded.instrument)
+
+        val alternate = encoded.replace("[40,45,50,55,59,64]", "[38,45,50,55,59,64]")
+            .replace("\"capo\":2", "\"capo\":5")
+        val alternateDoc = ScoreDocumentCodec.decode(alternate).getOrThrow()
+        assertEquals(ScoreInstrument("standard", listOf(38, 45, 50, 55, 59, 64), 5), alternateDoc.instrument)
+        assertTrue(ScoreDocumentCodec.decode(alternate.replace("\"capo\":5", "\"capo\":12")).isFailure)
+        assertTrue(ScoreDocumentCodec.decode(alternate.replace("[38,45,50,55,59,64]", "[]")).isFailure)
+
+        val legacy = encoded.replace("\"capo\":2,\"tuningId\":\"standard\",\"openMidiNotes\":[40,45,50,55,59,64],", "")
+        assertEquals(ScoreInstrument(), ScoreDocumentCodec.decode(legacy).getOrThrow().instrument)
 
         val duplicateMarkJson = encoded.replace("\"startTick\":6", "\"startTick\":0")
         assertTrue(ScoreDocumentCodec.decode(duplicateMarkJson).isFailure)
@@ -83,6 +95,7 @@ class ScoreDocumentCodecTest {
         val decoded = ScoreDocumentCodec.decode(encoded).getOrThrow() as ImportedScoreDocument.ChordSheet
         assertEquals(progression.bars.map { it.chord }, decoded.progression.bars.map { it.chord })
         assertEquals(104, decoded.bpm)
+        assertEquals(ScoreInstrument("standard", listOf(40, 45, 50, 55, 59, 64), 0), decoded.instrument)
 
         assertFalse(ScoreDocumentCodec.looksLikeScoreJson("C | G | Am | F"))
         assertFalse(ScoreDocumentCodec.looksLikeScoreJson("""{"kind":"tab"}"""))

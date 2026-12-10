@@ -271,7 +271,9 @@ class TablaturePixelAnalyzerTest {
 
         // Measure 2 (300..440): continuous vertical wavy strum roll crossing strings 1..6
         val rollPts = listOf(360 to 124, 364 to 142, 356 to 160, 364 to 178, 356 to 196, 360 to 214)
-        rollPts.zipWithNext { (x0, y0), (x1, y1) -> canvas.drawLine(x0, y0, x1, y1, 15) }
+        for ((start, end) in rollPts.zipWithNext()) {
+            canvas.drawLine(start.first, start.second, end.first, end.second, 15)
+        }
 
         // Trailing strum legend box (456..580): 4 tall vertical arrow shafts inside lines 1..6 (88% height, not barlines)
         for (ax in listOf(480, 505, 530, 555)) {
