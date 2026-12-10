@@ -39,7 +39,7 @@
 </table>
 
 <p align="center">
-  <sub>▶ 69초 오디오 포함 전체 데모 보기(원곡 + 기타 합성 듀얼 트랙 동기): <a href="https://fretlogic.hujiayucc.cn/#demo">공식 사이트 플레이어</a> · <a href="websize/videos/audio-to-tab-dark.mp4">다크 MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">라이트 MP4</a></sub>
+  <sub>▶ 69초 오디오 포함 전체 데모 보기(원곡 + 기타 합성 듀얼 트랙 동기): <a href="https://fretlogic.hujiayucc.cn/#demo">공식 사이트 플레이어</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">다크 MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">라이트 MP4</a></sub>
 </p>
 
 <details>

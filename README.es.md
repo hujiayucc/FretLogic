@@ -39,7 +39,7 @@
 </table>
 
 <p align="center">
-  <sub>▶ Ver demo completo de 69 s con audio (pista original + guitarra sintetizada): <a href="https://fretlogic.hujiayucc.cn/#demo">Reproductor del sitio oficial</a> · <a href="websize/videos/audio-to-tab-dark.mp4">MP4 Oscuro</a> · <a href="websize/videos/audio-to-tab-light.mp4">MP4 Claro</a></sub>
+  <sub>▶ Ver demo completo de 69 s con audio (pista original + guitarra sintetizada): <a href="https://fretlogic.hujiayucc.cn/#demo">Reproductor del sitio oficial</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">MP4 Oscuro</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">MP4 Claro</a></sub>
 </p>
 
 <details>

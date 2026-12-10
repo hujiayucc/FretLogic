@@ -39,7 +39,7 @@
 </table>
 
 <p align="center">
-  <sub>▶ Watch full 69s dual-track Audio-to-TAB &amp; guitar-synth demo with audio: <a href="https://fretlogic.hujiayucc.cn/#demo">Official Website Player</a> · <a href="websize/videos/audio-to-tab-dark.mp4">Dark MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">Light MP4</a></sub>
+  <sub>▶ Watch full 69s dual-track Audio-to-TAB &amp; guitar-synth demo with audio: <a href="https://fretlogic.hujiayucc.cn/#demo">Official Website Player</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">Dark MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">Light MP4</a></sub>
 </p>
 
 <details>

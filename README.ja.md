@@ -39,7 +39,7 @@
 </table>
 
 <p align="center">
-  <sub>▶ 音声付きフルデモ（69秒・原曲＋ギター合成デュアルトラック同期）：<a href="https://fretlogic.hujiayucc.cn/#demo">公式サイトで再生</a> · <a href="websize/videos/audio-to-tab-dark.mp4">ダーク MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">ライト MP4</a></sub>
+  <sub>▶ 音声付きフルデモ（69秒・原曲＋ギター合成デュアルトラック同期）：<a href="https://fretlogic.hujiayucc.cn/#demo">公式サイトで再生</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">ダーク MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">ライト MP4</a></sub>
 </p>
 
 <details>

@@ -39,7 +39,7 @@
 </table>
 
 <p align="center">
-  <sub>▶ 觀看 69 秒完整有聲實機演示（原曲 + 吉他合成雙軌同步）：<a href="https://fretlogic.hujiayucc.cn/#demo">官網線上試聽</a> · <a href="websize/videos/audio-to-tab-dark.mp4">深色 MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">淺色 MP4</a></sub>
+  <sub>▶ 觀看 69 秒完整有聲實機演示（原曲 + 吉他合成雙軌同步）：<a href="https://fretlogic.hujiayucc.cn/#demo">官網線上試聽</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">深色 MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">淺色 MP4</a></sub>
 </p>
 
 <details>
