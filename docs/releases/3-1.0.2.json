@@ -1,0 +1,92 @@
+{
+  "en": {
+    "feat": [
+      "**score** Add full numbered notation (Jianpu) support alongside Six-line TAB and rhythm-only views, including `1=Key` headers, octave dots, rhythm lines/tuplets, notation marks (repeats, endings, dynamics, tempo, ornaments, grace notes, slurs), JSON import/export persistence, and mark preservation across measure edits and Audio-to-TAB live recompute",
+      "**transcribe** Add playing style presets (`Auto` / `Fingerstyle` / `Strumming`) in the Audio-to-TAB dialog and live-recompute sync review panel for tailored rhythm and fingering output",
+      "**transcribe** Upgrade Audio-to-TAB accuracy end-to-end with tuning-aware DSP signal conditioning, acoustic onset analysis, refined Basic Pitch decoding and guitar note cleaning, rhythm quantization, chroma chord detection, and Viterbi string/fret mapping"
+    ],
+    "fix": [
+      "**transcribe** Harden HTDemucs stem model downloads with validated HTTP Range resume (`206`/`416`), automatic recovery from mismatched partial files, atomic imports, and serialized model writes",
+      "**transcribe** Prevent stale Audio-to-TAB live-recompute overwrites with request generation guards and improve dual-track audio/synth clock synchronization and playback error handling",
+      "**score** Preserve instrument tuning and capo metadata across score JSON imports, stabilize AI score import previews and audio track playback synchronization, and fix non-floating bottom navigation bar styling"
+    ],
+    "other": [
+      "**docs** Refresh the 6-language READMEs and showcase website with updated TAB/Audio-to-TAB captures and dual-track demo previews, and update contributing and engineering guides"
+    ]
+  },
+  "zh-Hans": {
+    "feat": [
+      "**score** 新增完整的简谱视图与编辑支持（与六线谱、仅节奏模式并列），支持 `1=调号` 谱头、高低音点、减时线/增时线/连音、各类记号（反复、跳房子、力度、速度、装饰音、倚音、连音线）、JSON 导入导出持久化，并在小节编辑与音频转谱实时重算中保留记号",
+      "**transcribe** 在音频转谱弹窗与双轨同步校对面板中新增演奏风格预设（`自动` / `指弹` / `扫弦`），针对不同弹法优化节奏与指法输出",
+      "**transcribe** 全面升级音频转谱精度：新增调弦感知 DSP 信号调理与声学起音分析，并优化 Basic Pitch 解码、吉他音符清洗、节奏量化、色度特征和弦检测及 Viterbi 弦品指法映射"
+    ],
+    "fix": [
+      "**transcribe** 加固 HTDemucs 分轨模型下载：校验 HTTP Range 断点续传（`206`/`416`）、自动从不匹配的分片中恢复、支持原子导入与串行写入保护",
+      "**transcribe** 为音频转谱实时重算增加请求代次防覆盖保护，优化双轨原声/合成器时钟同步与播放异常处理",
+      "**score** 在乐谱 JSON 导入时完整保留调弦与变调夹信息，提升 AI 导谱预览与音频轨道播放同步稳定性，并修复非悬浮底部导航栏样式"
+    ],
+    "other": [
+      "**docs** 刷新 6 国语言 README 与官方展示网站，更新六线谱与音频转谱截图及双轨演示预览，并同步更新贡献与工程指南"
+    ]
+  },
+  "zh-Hant": {
+    "feat": [
+      "**score** 新增完整的簡譜檢視與編輯支援（與六線譜、僅節奏模式並列），支援 `1=調號` 譜頭、高低音點、減時線/增時線/連音、各類記號（反覆、跳房子、力度、速度、裝飾音、倚音、圓滑線）、JSON 匯入匯出持久化，並在小節編輯與音訊轉譜即時重算中保留記號",
+      "**transcribe** 在音訊轉譜對話框與雙軌同步校對面板中新增演奏風格預設（`自動` / `指彈` / `掃弦`），針對不同彈法最佳化節奏與指法輸出",
+      "**transcribe** 全面升級音訊轉譜精度：新增調弦感知 DSP 訊號調理與聲學起音分析，並最佳化 Basic Pitch 解碼、吉他音符清洗、節奏量化、色度特徵和弦偵測及 Viterbi 弦品指法映射"
+    ],
+    "fix": [
+      "**transcribe** 加固 HTDemucs 分軌模型下載：校驗 HTTP Range 斷點續傳（`206`/`416`）、自動從不相符的分片中恢復、支援原子匯入與序列寫入保護",
+      "**transcribe** 為音訊轉譜即時重算加入請求代次防覆蓋保護，最佳化雙軌原聲/合成器時脈同步與播放異常處理",
+      "**score** 在樂譜 JSON 匯入時完整保留調弦與移調夾資訊，提升 AI 匯譜預覽與音訊軌播放同步穩定性，並修復非懸浮底部導覽列樣式"
+    ],
+    "other": [
+      "**docs** 更新 6 國語言 README 與官方展示網站，換新六線譜與音訊轉譜截圖及雙軌示範預覽，並同步更新貢獻與工程指南"
+    ]
+  },
+  "ja": {
+    "feat": [
+      "**score** 6線TAB譜・リズム表示に加えて完全な数字譜（簡譜）表示・編集機能を追加。`1=調` ヘッダー、オクターブ点、音価線・連符、各種音楽記号（反復・括弧・強弱・テンポ・装飾音・前/後打音・スラー）、JSON 入出力の永続化、小節編集および音声→TABリアルタイム再計算時の記号保持に対応",
+      "**transcribe** 音声→TABダイアログとデュアルトラック同期レビューパネルに奏法プリセット（`自動` / `フィンガースタイル` / `ストローク`）を追加し、奏法に応じたリズムと運指生成を最適化",
+      "**transcribe** チューニング対応 DSP 信号コンディショニング、音響オンセット解析、Basic Pitch デコード・ギターノート整理・リズム量子化・クロマ和音検出・Viterbi 運指マッピングの改善により、音声→TAB変換精度を大幅に向上"
+    ],
+    "fix": [
+      "**transcribe** HTDemucs ステムモデルのダウンロードを強化し、HTTP Range レジューム検証（`206`/`416`）、不整合パートファイルの自動リカバリ、アトミックインポート、書き込みの直列化に対応",
+      "**transcribe** 音声→TABのリアルタイム再計算にリクエスト世代ガードを導入して古い結果の上書きを防止し、デュアルトラックの音声・シンセ時計同期と再生エラー処理を改善",
+      "**score** スコア JSON インポート時にチューニングとカポ情報を保持するよう修正し、AI 譜面インポートのプレビューおよびオーディオ再生同期の安定性を向上、非フローティング下部ナビゲーションのスタイルを修正"
+    ],
+    "other": [
+      "**docs** 6言語の README と公式紹介サイトを刷新し、最新のTAB・音声→TABスクリーンショットとデュアルトラックデモを追加、コントリビューションガイドおよび開発ガイドを更新"
+    ]
+  },
+  "es": {
+    "feat": [
+      "**score** Añade soporte completo para notación cifrada (Jianpu) junto a la tablatura de 6 cuerdas y el modo rítmico, incluyendo encabezado `1=Tonalidad`, puntos de octava, líneas rítmicas/tresillos, marcas musicales (repeticiones, casillas, dinámicas, tempo, adornos, apoyaturas, ligaduras), persistencia en JSON y conservación de marcas al editar compases o recalcular audio a tablatura",
+      "**transcribe** Añade preajustes de estilo de interpretación (`Automático` / `Fingerstyle` / `Rasgueo`) en el diálogo de transcripción y en el panel de revisión sincronizada para adaptar ritmo y digitación",
+      "**transcribe** Mejora integralmente la precisión de audio a tablatura con acondicionamiento DSP sensible a la afinación, análisis acústico de ataques y mejoras en la decodificación Basic Pitch, limpieza de notas de guitarra, cuantización rítmica, detección de acordes por croma y mapeo Viterbi de cuerdas y trastes"
+    ],
+    "fix": [
+      "**transcribe** Refuerza la descarga del modelo HTDemucs con reanudación HTTP Range validada (`206`/`416`), recuperación automática ante archivos parciales inconsistentes, importación atómica y escrituras serializadas",
+      "**transcribe** Evita sobrescrituras de recálculos obsoletos en audio a tablatura mediante control de generación de solicitudes y mejora la sincronización de reloj y el manejo de errores en la reproducción de doble pista",
+      "**score** Conserva los metadatos de afinación y cejilla al importar partituras JSON, estabiliza las vistas previas de importación con IA y la sincronización de reproducción de audio, y corrige el estilo de la barra de navegación inferior no flotante"
+    ],
+    "other": [
+      "**docs** Renueva los README en 6 idiomas y el sitio web oficial con capturas actualizadas de tablatura/audio a tablatura y demostraciones de doble pista, además de actualizar las guías de contribución e ingeniería"
+    ]
+  },
+  "ko": {
+    "feat": [
+      "**score** 6선 타브 악보 및 리듬 전용 보기와 함께 완전한 숫자보(간보) 보기·편집 기능 추가 (`1=조표` 헤더, 옥타브 점, 리듬선·잇단음표, 도돌이표·엔딩·셈여림·템포·꾸밈음·앞/뒤꾸밈음·이음줄 등 악보 기호, JSON 가져오기/내보내기 저장 및 마디 편집·오디오→타브 실시간 재계산 시 기호 유지 지원)",
+      "**transcribe** 오디오→타브 변환 대화상자 및 듀얼 트랙 동기화 검토 패널에 연주 스타일 프리셋(`자동` / `핑거스타일` / `스트러밍`)을 추가해 연주 방식에 맞는 리듬과 운지 출력 제공",
+      "**transcribe** 튜닝 인식 DSP 신호 컨디셔닝, 음향 온셋 분석, 개선된 Basic Pitch 디코딩·기타 노트 정리·리듬 양자화·크로마 코드 감지·Viterbi 현/프렛 매핑으로 오디오→타브 변환 정확도를 전반적으로 향상"
+    ],
+    "fix": [
+      "**transcribe** 검증된 HTTP Range 이어받기(`206`/`416`), 불일치 부분 파일 자동 복구, 원자적 가져오기 및 직렬화된 모델 쓰기 보호로 HTDemucs 스템 모델 다운로드 안정성 강화",
+      "**transcribe** 요청 세대 가드를 추가해 오디오→타브 실시간 재계산 중 이전 결과가 덮어씌워지는 문제를 방지하고 듀얼 트랙 오디오·신스 클럭 동기화 및 재생 오류 처리 개선",
+      "**score** 악보 JSON 가져오기 시 튜닝 및 카포 메타데이터를 유지하도록 수정하고, AI 악보 가져오기 미리보기와 오디오 트랙 재생 동기화 안정성을 높였으며 비플로팅 하단 내비게이션 바 스타일 오류 수정"
+    ],
+    "other": [
+      "**docs** 6개 언어 README 및 공식 소개 웹사이트를 최신 타브·오디오→타브 스크린샷과 듀얼 트랙 데모 미리보기로 새단장하고 기여 및 엔지니어링 가이드 업데이트"
+    ]
+  }
+}
