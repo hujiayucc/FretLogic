@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="128" height="128" alt="FretLogic" />
+  <img src="docs/assets/fretlogic-preview.webp" width="100%" alt="FretLogic" />
   <h1>FretLogic</h1>
-  <p>An offline-first Android guitar workbench for chord fingerings, harmony analysis, transposition, progression practice, and interactive tablature editing.</p>
+  <p>An offline-first Android guitar workbench featuring <strong>100% local Audio-to-TAB transcription</strong> (on-device ONNX Basic Pitch + optional HTDemucs guitar stem separation), ergonomic chord voicings, Circle of Fifths harmony, smart capo transposition, progression practice, and interactive TAB &amp; numbered-notation editing.</p>
 
   <p>
     <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="Website" /></a>
@@ -16,40 +16,54 @@
   <p>
     <strong>English</strong> | <a href="README.zh_CN.md">简体中文</a> | <a href="README.zh_TW.md">繁體中文</a> | <a href="README.ja.md">日本語</a> | <a href="README.es.md">Español</a> | <a href="README.ko.md">한국어</a>
   </p>
+
+  <p>
+    <strong><a href="https://github.com/hujiayucc/FretLogic/releases/latest">⬇ Download Latest APK (GitHub Releases)</a></strong> · <a href="https://fretlogic.hujiayucc.cn/">Direct Mirror (Official Website)</a><br />
+    <sub>Install <code>app-release-arm64-v8a.apk</code> (recommended for modern 64-bit Android devices) or <code>app-release-universal.apk</code>.</sub>
+  </p>
 </div>
 
 ---
 
 ## Screenshots
 
-<p>Real-device captures in the <strong>Fireflies</strong> theme across light and dark modes (also featured in the <a href="websize/">showcase website</a>):</p>
+<p>Real-device captures in the <strong>Fireflies</strong> (Liquid Glass) dark theme (also featured on the <a href="https://fretlogic.hujiayucc.cn/">official website</a> / <a href="websize/">websize/</a>):</p>
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-light.webp" width="220" alt="Chord Explorer (Light)" /><br /><sub>Chord Explorer</sub></td>
-    <td align="center"><img src="websize/images/harmony-light.webp" width="220" alt="Harmony &amp; Circle of Fifths (Light)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
-    <td align="center"><img src="websize/images/transpose-light.webp" width="220" alt="Transposition &amp; Capo (Light)" /><br /><sub>Transposition &amp; Capo</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="websize/images/progression-light.webp" width="220" alt="Progression &amp; TAB Lab (Light)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
-    <td align="center"><img src="websize/images/tab-light.webp" width="220" alt="Interactive TAB Editor (Light)" /><br /><sub>Interactive TAB Editor</sub></td>
-    <td align="center"><img src="websize/images/settings-light.webp" width="220" alt="Appearance &amp; Settings (Light)" /><br /><sub>Appearance &amp; Settings</sub></td>
+    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="Chord Explorer (Dark)" /><br /><sub>Chord Explorer</sub></td>
+    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="Harmony &amp; Circle of Fifths (Dark)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
+    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="Interactive TAB &amp; Numbered Notation (Dark)" /><br /><sub>TAB &amp; Numbered Notation</sub></td>
+    <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="Offline Audio-to-TAB Dual-Track Playback Demo (Dark)" /><br /><sub>Audio-to-TAB Dual-Track Demo</sub></td>
   </tr>
 </table>
 
+<p align="center">
+  <sub>▶ Watch full 69s dual-track Audio-to-TAB &amp; guitar-synth demo with audio: <a href="https://fretlogic.hujiayucc.cn/#demo">Official Website Player</a> · <a href="websize/videos/audio-to-tab-dark.mp4">Dark MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">Light MP4</a></sub>
+</p>
+
 <details>
-  <summary>Dark Mode Screenshots</summary>
+  <summary>More dark screens &amp; Light Mode gallery</summary>
   <br />
+  <p><strong>Additional Dark Mode screens</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-dark.webp" width="220" alt="Chord Explorer (Dark)" /><br /><sub>Chord Explorer</sub></td>
-      <td align="center"><img src="websize/images/harmony-dark.webp" width="220" alt="Harmony &amp; Circle of Fifths (Dark)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="220" alt="Transposition &amp; Capo (Dark)" /><br /><sub>Transposition &amp; Capo</sub></td>
+      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="Transposition &amp; Capo (Dark)" /><br /><sub>Transposition &amp; Capo</sub></td>
+      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="Progression &amp; TAB Lab (Dark)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
+      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="Offline Audio-to-TAB Dual-Track Sync (Dark)" /><br /><sub>Offline Audio-to-TAB</sub></td>
+    </tr>
+  </table>
+  <p><strong>Light Mode gallery</strong></p>
+  <table>
+    <tr>
+      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="Chord Explorer (Light)" /><br /><sub>Chord Explorer</sub></td>
+      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="Harmony &amp; Circle of Fifths (Light)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
+      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="Transposition &amp; Capo (Light)" /><br /><sub>Transposition &amp; Capo</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="220" alt="Progression &amp; TAB Lab (Dark)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
-      <td align="center"><img src="websize/images/tab-dark.webp" width="220" alt="Interactive TAB Editor (Dark)" /><br /><sub>Interactive TAB Editor</sub></td>
-      <td align="center"><img src="websize/images/settings-dark.webp" width="220" alt="Appearance &amp; Settings (Dark)" /><br /><sub>Appearance &amp; Settings</sub></td>
+      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="Progression &amp; TAB Lab (Light)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
+      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="Interactive TAB &amp; Numbered Notation (Light)" /><br /><sub>TAB &amp; Numbered Notation</sub></td>
+      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="Offline Audio-to-TAB Dual-Track Sync (Light)" /><br /><sub>Offline Audio-to-TAB</sub></td>
     </tr>
   </table>
 </details>
@@ -57,6 +71,13 @@
 ---
 
 ## Features
+
+### Why FretLogic?
+- **100% Offline & Zero Telemetry**: No accounts, ads, analytics, or cloud sync—all scores, recordings, and models stay on your device.
+- **On-Device Audio-to-TAB & Stem Isolation**: Local Basic Pitch (ONNX) transcription + optional HTDemucs 6-stem guitar separation with dual-track waveform sync review.
+- **Ergonomic Chord & Harmony Engine**: Real-time playable voicings across any tuning or capo, interactive Circle of Fifths, modulation analysis, and voice-leading optimization.
+- **TAB, Numbered Notation & Chord Sheets**: Switch between six-line TAB, numbered notation (`1=C`), rhythm, and chord sheets; import via ML Kit OCR, ChordPro, JSON, or optional BYOK cloud AI.
+- **Built-in Guitar Synth & WAV Export**: Real-time Karplus-Strong synthesis across 5 guitar/bass timbres and stereo 16-bit WAV audio export.
 
 ### 1. Chord Explorer
 - **Real-time voicing generation**: Ranks ergonomic guitar fingerings across standard, alternate, and custom tunings with full capo support (keep shape or keep sounding pitch).
@@ -78,17 +99,25 @@
 - **Voice-leading optimization**: Optimizes fret movement and harmony smoothness with ergonomic or strict-harmony profiles and step-by-step reports.
 - **Practice playback**: Adjustable BPM, rhythm patterns, loop, metronome, count-in, and an interactive playing-technique demo library.
 
-### 5. Interactive Scores, Offline Audio-to-TAB & TAB Editor
-- **Offline Audio-to-TAB transcription**: Generate editable TAB drafts 100% locally from local audio files (`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`, with clip range & 10-minute guard) or live microphone recording using on-device Basic Pitch (ONNX) + SpeexDSP anti-aliased resampling, plus optional on-demand HTDemucs 6-stem guitar separation (local `.onnx` import, one-tap official prebuilt preset, or custom HTTPS download with SHA-256 verification).
-- **Dual-track sync review & live recompute**: Play original audio alongside the synthesized TAB via Media3 ExoPlayer with pitch-preserving speed (`0.50x` / `0.75x` / `1.00x`), A-B loop, and audio/TAB mix balance; adjust BPM (auto / `0.5x` / `2x` / Tap Tempo), beat-1 offset (interactive waveform drag + ±10 ms), grid (`1/16`, `1/8`, `1/8T`), time signature, tuning/capo, onset sensitivity, measure chord detection, and one-tap same-pitch string switching without re-running AI inference.
-- **Six-line TAB & chord-sheet modes**: Create or import scores from images (on-device ML Kit OCR), text/ChordPro, JSON, or optional user-configured AI transcription/repair (supporting OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, built-in provider presets, and custom relay hubs).
-- **Capo-aware chord references (`X`)**: Place one or multiple chord marks per measure and enter `X` notes that play the capo-relative chord shape automatically.
-- **Inline & multi-measure editing**: Tap strings for inline fret/`X` input, edit techniques with synchronized connected strum/arpeggio sweep arrows, multi-select measures to copy/cut/paste/clear/delete, and undo edits.
+### 5. Interactive Scores, Offline Audio-to-TAB & Multi-Notation Editor
+- **Offline Audio-to-TAB transcription**: Convert local audio files or live microphone recordings into editable TAB drafts 100% locally via Basic Pitch (ONNX) + SpeexDSP resampling, with optional HTDemucs 6-stem guitar isolation.
+- **Dual-track sync review & instant recompute**: Audition original audio alongside synthesized TAB with pitch-preserving speed (`0.50x`–`1.00x`), A-B loop, and mix balance; tweak BPM, beat-1 waveform offset, grid, tuning/capo, and string assignment live without re-running AI inference.
+- **Six-line TAB, numbered notation & chord-sheet modes**: Switch seamlessly between six-line TAB, full **numbered notation** (`1=Key` header, octave dots, underlines/augmentation lines, grace notes, tuplets, dynamics, and repeats), rhythm notation, and chord sheets; import from images (on-device ML Kit OCR), text/ChordPro, JSON, or optional BYOK cloud AI.
+- **Capo-aware chord references (`X`) & inline editing**: Place multiple chord marks per measure with capo-relative `X` playback, tap strings for inline fret input with connected strum/arpeggio sweep arrows, batch-edit multi-selected measures, and undo freely.
 - **Export**: Render stereo 16-bit WAV audio or export structured JSON score documents.
+
+<details>
+  <summary>Supported audio formats, live-recompute controls &amp; optional AI protocols</summary>
+
+- **Audio input & stem separation**: Supports `WAV` / `MP3` / `M4A` / `FLAC` / `OGG` (with clip range trimming and 10-minute safety guard) plus live microphone recording; optional HTDemucs supports in-app official prebuilt presets, local `.onnx` import, or custom HTTPS URLs with SHA-256 verification.
+- **Dual-track & live-recompute controls**: Media3 ExoPlayer pitch-preserving playback (`0.50x` / `0.75x` / `1.00x`), A-B loop, and audio/TAB mix balance; instant `< 100 ms` recompute for BPM (auto / `0.5x` / `2x` / Tap Tempo), beat-1 offset (interactive waveform drag + `±10 ms`), grid (`1/16`, `1/8`, `1/8T`), time signature, tuning/capo, onset sensitivity, measure chord detection, and one-tap same-pitch string switching.
+- **Optional BYOK AI transcription/repair**: Supports OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, built-in provider presets, and custom compatible relay hubs.
+
+</details>
 
 ### Audio, Themes & Library
 - **On-device synthesized guitar engine**: Acoustic Steel, Nylon Classical, Electric Clean, Electric Overdrive, and Fingerstyle Bass with configurable audio quality (`22.05 kHz` / `44.1 kHz` / `96 kHz` / Auto).
-- **Themes & navigation**: Liquid Glass, Classic Studio, Cyber Neon, Industrial Mono, and Dynamic Monet; Light/Dark/System modes; Fixed/Floating/Compact navigation styles; Left-handed fretboard & diagram mirroring.
+- **Themes & navigation**: Fireflies (Liquid Glass), Classic Studio, Cyber Neon, Industrial Mono, and Material You (Dynamic Monet); Light/Dark/System modes; Fixed/Floating/Compact navigation styles; Left-handed fretboard & diagram mirroring.
 - **Custom library & backup**: Rename or delete saved custom tunings, chord types, scales, and progressions; export/import/share JSON backups via SAF or clipboard.
 
 ---
@@ -99,7 +128,7 @@
 FretLogic/
 ├── app/            # Android UI (Jetpack Compose + Material 3), navigation, settings, persistence
 ├── core/
-│   ├── theory/     # Pure Kotlin music theory engine (chord parser, voicings, harmony, voice leading, TAB codec)
+│   ├── theory/     # Pure Kotlin music theory engine (chord parser, voicings, harmony, voice leading, TAB & numbered-notation codec)
 │   ├── audio/      # Real-time physical/synthesized guitar audio engine, PCM renderer, WAV exporter
 │   ├── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) & encrypted config store
 │   └── transcribe/ # Offline Audio-to-TAB pipeline (MediaCodec/Mic decode, SpeexDSP JNI resampler, Basic Pitch ONNX, optional HTDemucs, rhythm & Viterbi TAB mapper)
@@ -146,13 +175,18 @@ For signed release builds, set either `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `K
 
 ### Optional Guitar Stem-Separation Model (`htdemucs_6s`)
 
-To isolate guitar tracks before Audio-to-TAB transcription, you can select the official prebuilt INT8 ONNX preset inside the app (`GitHub Release` / `OSS Mirror`), import a local `.onnx` file, or paste any compatible HTTPS URL:
+To isolate guitar tracks before Audio-to-TAB transcription, select the official prebuilt INT8 ONNX preset (`htdemucs_6s_qint8.onnx`, `190.8 MB`, MIT License) directly inside the app (`GitHub Release` or `Aliyun OSS Mirror`), import a local `.onnx` file, or paste any compatible HTTPS URL.
+
+<details>
+  <summary>Self-export, download mirrors, SHA-256 &amp; custom ONNX contract</summary>
 
 - **Prebuilt model**: `htdemucs_6s_qint8.onnx` (`190.8 MB`, MIT License, exported from Meta `facebookresearch/demucs` `htdemucs_6s` with real-valued STFT/iSTFT for Android ONNX Runtime Mobile)
 - **GitHub Release**: `https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
 - **Aliyun OSS Mirror**: `https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
 - **SHA-256**: `7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
 - **Self-export / custom `.onnx` contract**: Run `python3 scripts/export_htdemucs_onnx.py`. Custom models must accept a single `float32` input `[1, 2, 343980]` (44.1 kHz stereo, zero `complex64` ops) and output `[1, 2, 343980]` (guitar-only) or `[1, 6, 2, 343980]` (6-stem, guitar at index `4`).
+
+</details>
 
 ---
 

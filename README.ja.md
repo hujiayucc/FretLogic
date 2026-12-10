@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="128" height="128" alt="FretLogic" />
+  <img src="docs/assets/fretlogic-preview.webp" width="100%" alt="FretLogic" />
   <h1>FretLogic</h1>
-  <p>コード押弦探索、和声分析、移調・カポ提案、コード進行練習、対話型タブ譜編集をひとつにまとめた完全オフライン Android ギターワークベンチ。</p>
+  <p><strong>100% 端末内オフライン音声採譜（Audio-to-TAB：オンデバイス ONNX Basic Pitch + 選択式 HTDemucs ギター分離）</strong>を搭載し、コード押弦探索、五度圏・和声分析、移調・カポ提案、コード進行練習、対話型 6 線 TAB 譜・数字譜編集をひとつにまとめた Android ギターワークベンチ。</p>
 
   <p>
     <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="公式サイト" /></a>
@@ -16,40 +16,54 @@
   <p>
     <a href="README.md">English</a> | <a href="README.zh_CN.md">简体中文</a> | <a href="README.zh_TW.md">繁體中文</a> | <strong>日本語</strong> | <a href="README.es.md">Español</a> | <a href="README.ko.md">한국어</a>
   </p>
+
+  <p>
+    <strong><a href="https://github.com/hujiayucc/FretLogic/releases/latest">⬇ 最新 APK をダウンロード（GitHub Releases）</a></strong> · <a href="https://fretlogic.hujiayucc.cn/">公式サイト直結ミラー</a><br />
+    <sub>一般的な 64-bit Android 端末には <code>app-release-arm64-v8a.apk</code>、互換性重視の場合は <code>app-release-universal.apk</code> をインストールしてください。</sub>
+  </p>
 </div>
 
 ---
 
 ## スクリーンショット
 
-<p><strong>ホタル（Fireflies）</strong> テーマによる実機スクリーンショット（ライト / ダーク両対応、静的公式サイト <a href="websize/">websize/</a> でも公開中）：</p>
+<p><strong>ホタル（Fireflies / リキッドガラス）</strong> テーマのダークモード実機スクリーンショット（<a href="https://fretlogic.hujiayucc.cn/">公式サイト</a> / <a href="websize/">websize/</a> でも公開中）：</p>
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-light.webp" width="220" alt="コード探索（ライト）" /><br /><sub>コード探索</sub></td>
-    <td align="center"><img src="websize/images/harmony-light.webp" width="220" alt="和声・五度圏（ライト）" /><br /><sub>和声・五度圏</sub></td>
-    <td align="center"><img src="websize/images/transpose-light.webp" width="220" alt="移調・カポ（ライト）" /><br /><sub>移調・カポ</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="websize/images/progression-light.webp" width="220" alt="進行・タブ譜ラボ（ライト）" /><br /><sub>進行・タブ譜ラボ</sub></td>
-    <td align="center"><img src="websize/images/tab-light.webp" width="220" alt="対話型タブ譜エディタ（ライト）" /><br /><sub>対話型タブ譜エディタ</sub></td>
-    <td align="center"><img src="websize/images/settings-light.webp" width="220" alt="外観と設定（ライト）" /><br /><sub>外観と設定</sub></td>
+    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="コード探索（ダーク）" /><br /><sub>コード探索</sub></td>
+    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="和声・五度圏（ダーク）" /><br /><sub>和声・五度圏</sub></td>
+    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="タブ譜・数字譜エディタ（ダーク）" /><br /><sub>タブ譜・数字譜</sub></td>
+    <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="オフライン Audio-to-TAB 同期再生デモ（ダーク）" /><br /><sub>Audio-to-TAB 同期デモ</sub></td>
   </tr>
 </table>
 
+<p align="center">
+  <sub>▶ 音声付きフルデモ（69秒・原曲＋ギター合成デュアルトラック同期）：<a href="https://fretlogic.hujiayucc.cn/#demo">公式サイトで再生</a> · <a href="websize/videos/audio-to-tab-dark.mp4">ダーク MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">ライト MP4</a></sub>
+</p>
+
 <details>
-  <summary>ダークモードのスクリーンショットを見る</summary>
+  <summary>その他のダーク画面・ライトモード一覧を見る</summary>
   <br />
+  <p><strong>その他のダークモード画面</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-dark.webp" width="220" alt="コード探索（ダーク）" /><br /><sub>コード探索</sub></td>
-      <td align="center"><img src="websize/images/harmony-dark.webp" width="220" alt="和声・五度圏（ダーク）" /><br /><sub>和声・五度圏</sub></td>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="220" alt="移調・カポ（ダーク）" /><br /><sub>移調・カポ</sub></td>
+      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="移調・カポ（ダーク）" /><br /><sub>移調・カポ</sub></td>
+      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="進行・タブ譜ラボ（ダーク）" /><br /><sub>進行・タブ譜ラボ</sub></td>
+      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="オフライン Audio-to-TAB デュアルトラック同期（ダーク）" /><br /><sub>オフライン Audio-to-TAB</sub></td>
+    </tr>
+  </table>
+  <p><strong>ライトモード一覧</strong></p>
+  <table>
+    <tr>
+      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="コード探索（ライト）" /><br /><sub>コード探索</sub></td>
+      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="和声・五度圏（ライト）" /><br /><sub>和声・五度圏</sub></td>
+      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="移調・カポ（ライト）" /><br /><sub>移調・カポ</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="220" alt="進行・タブ譜ラボ（ダーク）" /><br /><sub>進行・タブ譜ラボ</sub></td>
-      <td align="center"><img src="websize/images/tab-dark.webp" width="220" alt="対話型タブ譜エディタ（ダーク）" /><br /><sub>対話型タブ譜エディタ</sub></td>
-      <td align="center"><img src="websize/images/settings-dark.webp" width="220" alt="外観と設定（ダーク）" /><br /><sub>外観と設定</sub></td>
+      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="進行・タブ譜ラボ（ライト）" /><br /><sub>進行・タブ譜ラボ</sub></td>
+      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="タブ譜・数字譜エディタ（ライト）" /><br /><sub>タブ譜・数字譜</sub></td>
+      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="オフライン Audio-to-TAB デュアルトラック同期（ライト）" /><br /><sub>オフライン Audio-to-TAB</sub></td>
     </tr>
   </table>
 </details>
@@ -57,6 +71,13 @@
 ---
 
 ## 主な機能
+
+### FretLogic の特徴
+- **100% オフライン・ゼロトラッキング**：アカウント・広告・解析・クラウド同期は一切なし。楽譜・録音・モデルはすべて端末内に完結します。
+- **端末内 Audio-to-TAB ＆ ギター分離**：オンデバイス Basic Pitch（ONNX）採譜＋選択式 HTDemucs 6 ステム分離とデュアルトラック波形同期レビューを搭載。
+- **人間工学ベースの押弦＆和声エンジン**：あらゆるチューニング／カポで弾きやすいボイシングを生成し、対話型五度圏・転調分析・ボイスリーディング最適化と連携。
+- **6 線 TAB 譜・数字譜・コード譜に対応**：6 線 TAB 譜・数字譜（`1=C`）・リズム譜・コード譜をシームレスに切替可能。端末内 ML Kit OCR や任意 BYOK AI 取込にも対応。
+- **内蔵ギター音源＆ WAV 書き出し**：Karplus-Strong 合成による 5 種類のギター／ベース音色再生と 16-bit ステレオ WAV 書き出しに対応。
 
 ### 1. コード探索
 - **リアルタイム押弦生成**：スタンダード、ドロップ D、オープン G、DADGAD、半音下げ、カスタムチューニングに対応。カポ（フォーム維持 / 実音維持の 2 モード）を踏まえ、人間工学に基づき弾きやすい順にボイシングを自動ランキングします。
@@ -78,13 +99,21 @@
 - **ボイスリーディング最適化**：ギター演奏性優先 / 厳格な和声の 2 方針で移動量や連続 5 度・8 度を分析・レポートします。
 - **練習プレイヤー**：BPM 調整、各種ストローク / アルペジオパターン、ループ、メトロノーム、カウントイン、演奏テクニック試聴ライブラリを備えています。
 
-### 5. 対話型スコア・オフライン音声採譜・TAB エディタ
-- **オフライン音声採譜（Audio-to-TAB）**：ローカル音声ファイル（`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`、区間トリミング＆10 分上限ガード付き）またはマイク録音から、100% 端末内で編集可能な TAB ドラフトを生成。オンデバイス Basic Pitch（ONNX）+ SpeexDSP アンチエイリアス・リサンプリングを搭載し、オンデマンドの HTDemucs 6 ステム・ギター分離（ローカル `.onnx` インポート、アプリ内ワンタップ公式プリセット、またはユーザー指定 HTTPS ダウンロード＋SHA-256 検証）にも対応します。
-- **デュアルトラック同期レビュー＆再推論不要の即時再計算**：Media3 ExoPlayer で原曲と合成 TAB を同期再生し、ピッチ維持の速度変更（`0.50x` / `0.75x` / `1.00x`）、A-B ループ、原曲/TAB ミックス調整に対応。AI 再推論なしで BPM（自動 / `0.5x` / `2x` / Tap Tempo）、1 拍目オフセット（波形ドラッグ＋±10 ms 微調整）、グリッド（`1/16`、`1/8`、`1/8T`）、拍子、チューニング/カポ、オンセット感度、小節コード検出、ワンタップ同音異弦切替を即時反映できます。
-- **6 線 TAB 譜＆コード譜モード**：白紙からの作成に加え、楽譜画像（端末内 ML Kit OCR）、テキスト / ChordPro、JSON からの読み込みに対応。必要に応じてユーザーが設定した AI 文字起こし・ドラフト修復（OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、主要プロバイダプリセット・互換中継エンドポイント）も利用できます。
-- **カポ連動コード参照（`X`）**：1 小節に複数のコード記号を配置でき、TAB 上の弦ラインに `X` を入力すると有効カポ位置のフォーム通り自動発音します。
-- **高効率な編集＆複数小節操作**：弦ラインをタップしてフレットや `X` を素早く入力でき、同一拍の連続ストローク／アルペジオ矢印編集、複数小節選択によるコピー / 切り取り / 挿入・上書き貼り付け / 消去 / 削除、複数段階のアンドゥに対応します。
+### 5. 対話型スコア・オフライン音声採譜・マルチ記譜エディタ
+- **オフライン音声採譜（Audio-to-TAB）**：ローカル音声ファイルまたはマイク録音から、100% 端末内で編集可能な TAB ドラフトを生成。Basic Pitch（ONNX）+ SpeexDSP リサンプリングと選択式 HTDemucs 6 ステム・ギター分離に対応します。
+- **デュアルトラック同期レビュー＆即時再計算**：原曲と合成 TAB をピッチ維持変速（`0.50x`–`1.00x`）・A-B ループ・ミックス調整付きで同期再生。AI 再推論なしで BPM・1 拍目波形オフセット・グリッド・チューニング／カポ・同音異弦切替を即時反映できます。
+- **6 線 TAB 譜・数字譜・コード譜モード**：6 線 TAB 譜、フル**数字譜**（`1=キー` ヘッダ、オクターブ点、増減時線、装飾音、連符、強弱・反復記号）、リズム譜、コード譜を切替可能。楽譜画像（端末内 ML Kit OCR）、テキスト／ChordPro、JSON、任意 BYOK クラウド AI から取り込めます。
+- **カポ連動コード参照（`X`）＆直感編集**：1 小節に複数コードを配置してカポ連動の `X` フォームで自動発音。弦タップでの高速入力、連続ストローク／アルペジオ矢印、複数小節の一括編集とアンドゥに対応します。
 - **書き出し機能**：ステレオ 16-bit WAV 音声および構造化 JSON スコアファイルを書き出せます。
+
+<details>
+  <summary>対応音声形式・即時再計算パラメータ・任意 AI プロトコル詳細</summary>
+
+- **音声入力＆ステム分離**：`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`（区間トリミング＆10 分上限ガード付き）およびマイク録音に対応。選択式 HTDemucs はアプリ内ワンタップ公式プリセット、ローカル `.onnx` インポート、またはカスタム HTTPS ダウンロード＋SHA-256 検証に対応します。
+- **デュアルトラック＆即時再計算コントロール**：Media3 ExoPlayer によるピッチ維持速度変更（`0.50x` / `0.75x` / `1.00x`）、A-B ループ、原曲／TAB ミックス調整に対応。BPM（自動 / `0.5x` / `2x` / Tap Tempo）、1 拍目オフセット（波形ドラッグ＋`±10 ms` 微調整）、グリッド（`1/16`、`1/8`、`1/8T`）、拍子、チューニング／カポ、オンセット感度、小節コード検出、ワンタップ同音異弦切替を `< 100 ms` で即時再計算します。
+- **任意 BYOK AI 文字起こし・修復**：OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、主要プロバイダプリセット、および互換中継エンドポイントに対応します。
+
+</details>
 
 ### 音源・テーマ・ライブラリ管理
 - **オンデバイス合成ギターエンジン**：アコースティック（スチール弦）、クラシック（ナイロン弦）、エレキ（クリーン）、エレキ（オーバードライブ）、フィンガーピッキングベースを内蔵。音質設定（`22.05 kHz` / `44.1 kHz` / `96 kHz` / 自動）に対応します。
@@ -99,7 +128,7 @@
 FretLogic/
 ├── app/            # Android UI（Jetpack Compose + Material 3）、画面遷移、設定、ローカル永続化
 ├── core/
-│   ├── theory/     # 純 Kotlin 楽理エンジン（コード解析、押弦生成、和声分析、ボイスリーディング、TAB コーデック）
+│   ├── theory/     # 純 Kotlin 楽理エンジン（コード解析、押弦生成、和声分析、ボイスリーディング、TAB・数字譜コーデック）
 │   ├── audio/      # リアルタイムギター音色合成エンジン、PCM オフラインレンダリング、WAV 書き出し
 │   ├── score/      # 選択式マルチプロトコル AI クライアント（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、互換中継）と暗号化設定ストア
 │   └── transcribe/ # オフライン音声採譜パイプライン（MediaCodec/マイクデコード、SpeexDSP JNI リサンプラ、Basic Pitch ONNX、選択式 HTDemucs、リズム量子化＆Viterbi TAB マッピング）
@@ -146,13 +175,18 @@ FretLogic/
 
 ### 選択式ギターパート分離モデル（`htdemucs_6s`）
 
-音声採譜の前にギターパートを分離したい場合、アプリ内の公式プリセット（`GitHub Release` / `OSS ミラー`）をワンタップで選択するか、ローカルの `.onnx` ファイルのインポートまたは互換 HTTPS URL の入力を行えます：
+音声採譜の前にギターパートを分離したい場合、アプリ内で公式ビルド済み INT8 モデル（`htdemucs_6s_qint8.onnx`、`190.8 MB`、MIT ライセンス、`GitHub Release` / `Aliyun OSS ミラー`）をワンタップでダウンロードするか、ローカルの `.onnx` ファイル読み込み／互換 HTTPS URL 入力を利用できます。
+
+<details>
+  <summary>ローカルエクスポート・ダウンロードミラー・SHA-256・カスタム ONNX 仕様</summary>
 
 - **公式ビルド済みモデル**：`htdemucs_6s_qint8.onnx`（`190.8 MB`、MIT ライセンス、Meta `facebookresearch/demucs` の `htdemucs_6s` を Android ONNX Runtime Mobile 向け実数 STFT/iSTFT でエクスポート）
 - **GitHub Release**：`https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
 - **Aliyun OSS ミラー**：`https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
 - **SHA-256**：`7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
 - **ローカルエクスポート／カスタム `.onnx` 仕様**：`python3 scripts/export_htdemucs_onnx.py` で生成可能。カスタムモデルは単一 `float32` 入力 `[1, 2, 343980]`（44.1 kHz ステレオ、`complex64` 演算なし）および単一出力 `[1, 2, 343980]`（ギター単体）または `[1, 6, 2, 343980]`（6 ステム、ギターはインデックス `4`）を満たす必要があります。
+
+</details>
 
 ---
 

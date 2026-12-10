@@ -264,12 +264,14 @@ var D = {
     "s2": "和声与五度圈",
     "s3": "移调与变调夹",
     "s4": "进行与练习",
-    "s5": "六线谱编辑",
+    "s5": "六线谱与简谱",
+    "s6": "离线听音转谱",
+    "v0": "实机试听演示",
+    "v_sub": "离线听音转谱与简谱同步试听，本机吉他合成音色，随页面明暗模式自动切换。",
     "lb_l": "放大查看截图",
     "lb_c": "关闭",
     "lb_p": "上一张",
     "lb_n": "下一张",
-    "s6": "外观与设置",
     "dm_t": "下载 FretLogic",
     "dm_rec": "推荐 · 绝大多数 Android 手机",
     "dm_oss": "阿里云高速下载",
@@ -346,12 +348,14 @@ var D = {
     "s2": "和聲與五度圈",
     "s3": "移調與變調夾",
     "s4": "進行與練習",
-    "s5": "六線譜編輯",
+    "s5": "六線譜與簡譜",
+    "s6": "離線聽音轉譜",
+    "v0": "實機試聽演示",
+    "v_sub": "離線聽音轉譜與簡譜同步試聽，本機吉他合成音色，隨頁面明暗模式自動切換。",
     "lb_l": "放大檢視截圖",
     "lb_c": "關閉",
     "lb_p": "上一張",
     "lb_n": "下一張",
-    "s6": "外觀與設定",
     "dm_t": "下載 FretLogic",
     "dm_rec": "推薦 · 絕大多數 Android 手機",
     "dm_oss": "阿里雲高速下載",
@@ -428,12 +432,14 @@ var D = {
     "s2": "Harmony & Circle",
     "s3": "Transpose & capo",
     "s4": "Progressions",
-    "s5": "Tab editor",
+    "s5": "TAB & numbered",
+    "s6": "Audio-to-TAB",
+    "v0": "Live playback demo",
+    "v_sub": "Dual-track Audio-to-TAB and numbered-notation playback with on-device guitar synth, synced with light and dark mode.",
     "lb_l": "Zoomed screenshot",
     "lb_c": "Close",
     "lb_p": "Previous",
     "lb_n": "Next",
-    "s6": "Appearance & settings",
     "dm_t": "Download FretLogic",
     "dm_rec": "Recommended · Most Android phones",
     "dm_oss": "Aliyun OSS Mirror",
@@ -510,12 +516,14 @@ var D = {
     "s2": "和声と五度圏",
     "s3": "移調とカポ",
     "s4": "進行と練習",
-    "s5": "タブ譜エディタ",
+    "s5": "タブ譜と数字譜",
+    "s6": "音声からタブ譜化",
+    "v0": "実機試聴デモ",
+    "v_sub": "音声からのタブ譜化と数字譜の同期試聴（ギター音色）。ページの明暗モードと自動連動します。",
     "lb_l": "拡大スクリーンショット",
     "lb_c": "閉じる",
     "lb_p": "前へ",
     "lb_n": "次へ",
-    "s6": "外観と設定",
     "dm_t": "FretLogic をダウンロード",
     "dm_rec": "おすすめ · ほとんどの Android 端末",
     "dm_oss": "Aliyun OSS ミラー",
@@ -592,12 +600,14 @@ var D = {
     "s2": "Armonía y quintas",
     "s3": "Transponer y capo",
     "s4": "Progresiones",
-    "s5": "Editor TAB",
+    "s5": "TAB y cifrado",
+    "s6": "Audio a TAB",
+    "v0": "Demo en dispositivo",
+    "v_sub": "Reproducción sincronizada de Audio-to-TAB y notación numérica con sonido de guitarra local, adaptada al modo claro y oscuro.",
     "lb_l": "Captura ampliada",
     "lb_c": "Cerrar",
     "lb_p": "Anterior",
     "lb_n": "Siguiente",
-    "s6": "Apariencia y ajustes",
     "dm_t": "Descargar FretLogic",
     "dm_rec": "Recomendado · La mayoría de teléfonos Android",
     "dm_oss": "Espejo Aliyun OSS",
@@ -674,12 +684,14 @@ var D = {
     "s2": "화성 및 5도권",
     "s3": "이조 및 카포",
     "s4": "진행 연습",
-    "s5": "타브 편집기",
+    "s5": "타브 및 숫자보",
+    "s6": "오디오 타브 변환",
+    "v0": "실기기 연주 데모",
+    "v_sub": "오디오 타브 변환 및 숫자보 연주와 기타 음색을 확인하세요. 다크/라이트 모드에 맞춰 자동 전환됩니다.",
     "lb_l": "확대 스크린샷",
     "lb_c": "닫기",
     "lb_p": "이전",
     "lb_n": "다음",
-    "s6": "디자인 및 설정",
     "dm_t": "FretLogic 다운로드",
     "dm_rec": "권장 · 대부분의 Android 스마트폰",
     "dm_oss": "Aliyun OSS 미러",
@@ -862,17 +874,32 @@ setLang(ld('fl-lang')||guess(),false);
 
 (function(){
   var R=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
-  var LIGHT=["images/chords-light.webp", "images/harmony-light.webp", "images/transpose-light.webp", "images/progression-light.webp", "images/tab-light.webp", "images/settings-light.webp"];
-  var DARK=["images/chords-dark.webp", "images/harmony-dark.webp", "images/transpose-dark.webp", "images/progression-dark.webp", "images/tab-dark.webp", "images/settings-dark.webp"];
+  var LIGHT=["images/chords-light.webp", "images/harmony-light.webp", "images/transpose-light.webp", "images/progression-light.webp", "images/tab-light.webp", "images/transcribe-light.webp"];
+  var DARK=["images/chords-dark.webp", "images/harmony-dark.webp", "images/transpose-dark.webp", "images/progression-dark.webp", "images/tab-dark.webp", "images/transcribe-dark.webp"];
+  var VLIGHT="videos/audio-to-tab-light.mp4",VDARK="videos/audio-to-tab-dark.mp4",vid=document.getElementById('demoVideo');
   var rail=document.getElementById('shotsRail'),shots=Array.prototype.slice.call(rail.querySelectorAll('.shot'));
   var lb=document.getElementById('lb'),lbImg=document.getElementById('lbImg'),lbCap=document.getElementById('lbCap'),lbIdx=document.getElementById('lbIdx');
   var lbClose=document.getElementById('lbClose'),lbPrev=document.getElementById('lbPrev'),lbNext=document.getElementById('lbNext');
   var lbFocus=[lbClose,lbPrev,lbNext],curIdx=0,tx=0,lastFocus=null;
   function isDark(){var dt=R.getAttribute('data-theme');return dt?dt==='dark':mq.matches}
   function syncShots(){
-    var arr=isDark()?DARK:LIGHT;
+    var dark=isDark(),arr=dark?DARK:LIGHT;
     shots.forEach(function(b,i){var im=b.querySelector('img');if(im.getAttribute('src')!==arr[i])im.setAttribute('src',arr[i])});
     if(!lb.hidden&&lbImg.getAttribute('src')!==arr[curIdx])lbImg.setAttribute('src',arr[curIdx]);
+    if(vid){
+      var vsrc=dark?VDARK:VLIGHT;
+      if(vid.getAttribute('src')!==vsrc){
+        var t=vid.currentTime||0,wasPlaying=!vid.paused&&!vid.ended;
+        vid.setAttribute('src',vsrc);
+        if(t>0){
+          vid.addEventListener('loadedmetadata',function restore(){
+            vid.removeEventListener('loadedmetadata',restore);
+            try{vid.currentTime=Math.min(t,vid.duration||t)}catch(e){}
+            if(wasPlaying)vid.play().catch(function(){});
+          });
+        }
+      }
+    }
   }
   function show(i){
     curIdx=(i+shots.length)%shots.length;

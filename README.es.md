@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="128" height="128" alt="FretLogic" />
+  <img src="docs/assets/fretlogic-preview.webp" width="100%" alt="FretLogic" />
   <h1>FretLogic</h1>
-  <p>Taller de guitarra para Android diseñado para funcionar sin conexión: digitaciones de acordes, análisis armónico, transposición, práctica de progresiones y edición interactiva de tablatura.</p>
+  <p>Taller de guitarra para Android 100 % sin conexión con <strong>transcripción local Audio-to-TAB</strong> (Basic Pitch ONNX en dispositivo + separación opcional de guitarra HTDemucs), digitaciones de acordes, armonía y círculo de quintas, transposición con capo, práctica de progresiones y edición interactiva de tablatura y notación numérica.</p>
 
   <p>
     <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="Sitio oficial" /></a>
@@ -16,40 +16,54 @@
   <p>
     <a href="README.md">English</a> | <a href="README.zh_CN.md">简体中文</a> | <a href="README.zh_TW.md">繁體中文</a> | <a href="README.ja.md">日本語</a> | <strong>Español</strong> | <a href="README.ko.md">한국어</a>
   </p>
+
+  <p>
+    <strong><a href="https://github.com/hujiayucc/FretLogic/releases/latest">⬇ Descargar último APK (GitHub Releases)</a></strong> · <a href="https://fretlogic.hujiayucc.cn/">Espejo directo (Sitio oficial)</a><br />
+    <sub>Instala <code>app-release-arm64-v8a.apk</code> (recomendado para dispositivos Android de 64 bits) o <code>app-release-universal.apk</code>.</sub>
+  </p>
 </div>
 
 ---
 
 ## Capturas de pantalla
 
-<p>Capturas reales en dispositivo con el tema <strong>Luciérnagas (Fireflies)</strong> en modos claro y oscuro (también disponibles en el <a href="websize/">sitio oficial</a>):</p>
+<p>Capturas reales en dispositivo con el tema oscuro <strong>Luciérnagas</strong> (Fireflies / Liquid Glass), también disponibles en el <a href="https://fretlogic.hujiayucc.cn/">sitio oficial</a> / <a href="websize/">websize/</a>:</p>
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-light.webp" width="220" alt="Explorador de acordes (Claro)" /><br /><sub>Explorador de acordes</sub></td>
-    <td align="center"><img src="websize/images/harmony-light.webp" width="220" alt="Armonía y círculo de quintas (Claro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
-    <td align="center"><img src="websize/images/transpose-light.webp" width="220" alt="Transposición y capo (Claro)" /><br /><sub>Transposición y capo</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="websize/images/progression-light.webp" width="220" alt="Progresiones y tablatura (Claro)" /><br /><sub>Progresiones y tablatura</sub></td>
-    <td align="center"><img src="websize/images/tab-light.webp" width="220" alt="Editor interactivo TAB (Claro)" /><br /><sub>Editor interactivo TAB</sub></td>
-    <td align="center"><img src="websize/images/settings-light.webp" width="220" alt="Apariencia y ajustes (Claro)" /><br /><sub>Apariencia y ajustes</sub></td>
+    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="Explorador de acordes (Oscuro)" /><br /><sub>Explorador de acordes</sub></td>
+    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="Armonía y círculo de quintas (Oscuro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
+    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="TAB y notación numérica (Oscuro)" /><br /><sub>TAB y notación numérica</sub></td>
+    <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="Demo de reproducción dual Audio-to-TAB (Oscuro)" /><br /><sub>Demo Audio-to-TAB dual</sub></td>
   </tr>
 </table>
 
+<p align="center">
+  <sub>▶ Ver demo completo de 69 s con audio (pista original + guitarra sintetizada): <a href="https://fretlogic.hujiayucc.cn/#demo">Reproductor del sitio oficial</a> · <a href="websize/videos/audio-to-tab-dark.mp4">MP4 Oscuro</a> · <a href="websize/videos/audio-to-tab-light.mp4">MP4 Claro</a></sub>
+</p>
+
 <details>
-  <summary>Ver capturas en modo oscuro</summary>
+  <summary>Ver más capturas en modo oscuro y galería en modo claro</summary>
   <br />
+  <p><strong>Más pantallas en modo oscuro</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-dark.webp" width="220" alt="Explorador de acordes (Oscuro)" /><br /><sub>Explorador de acordes</sub></td>
-      <td align="center"><img src="websize/images/harmony-dark.webp" width="220" alt="Armonía y círculo de quintas (Oscuro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="220" alt="Transposición y capo (Oscuro)" /><br /><sub>Transposición y capo</sub></td>
+      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="Transposición y capo (Oscuro)" /><br /><sub>Transposición y capo</sub></td>
+      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="Progresiones y tablatura (Oscuro)" /><br /><sub>Progresiones y tablatura</sub></td>
+      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="Audio-to-TAB local con sincronización dual (Oscuro)" /><br /><sub>Audio-to-TAB local</sub></td>
+    </tr>
+  </table>
+  <p><strong>Galería en modo claro</strong></p>
+  <table>
+    <tr>
+      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="Explorador de acordes (Claro)" /><br /><sub>Explorador de acordes</sub></td>
+      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="Armonía y círculo de quintas (Claro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
+      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="Transposición y capo (Claro)" /><br /><sub>Transposición y capo</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="220" alt="Progresiones y tablatura (Oscuro)" /><br /><sub>Progresiones y tablatura</sub></td>
-      <td align="center"><img src="websize/images/tab-dark.webp" width="220" alt="Editor interactivo TAB (Oscuro)" /><br /><sub>Editor interactivo TAB</sub></td>
-      <td align="center"><img src="websize/images/settings-dark.webp" width="220" alt="Apariencia y ajustes (Oscuro)" /><br /><sub>Apariencia y ajustes</sub></td>
+      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="Progresiones y tablatura (Claro)" /><br /><sub>Progresiones y tablatura</sub></td>
+      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="TAB y notación numérica (Claro)" /><br /><sub>TAB y notación numérica</sub></td>
+      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="Audio-to-TAB local con sincronización dual (Claro)" /><br /><sub>Audio-to-TAB local</sub></td>
     </tr>
   </table>
 </details>
@@ -57,6 +71,13 @@
 ---
 
 ## Funciones principales
+
+### ¿Por qué FretLogic?
+- **100 % sin conexión y cero telemetría**: Sin cuentas, anuncios, analíticas ni dependencia de la nube; tus partituras, grabaciones y modelos permanecen en tu dispositivo.
+- **Audio-to-TAB y separación de guitarra en dispositivo**: Transcripción local Basic Pitch (ONNX) + aislamiento opcional de guitarra en 6 pistas HTDemucs con revisión sincronizada por forma de onda.
+- **Motor ergonómico de acordes y armonía**: Digitaciones tocables en tiempo real con cualquier afinación o capo, círculo de quintas interactivo, análisis de modulación y conducción de voces.
+- **Tablatura, notación numérica y hojas de acordes**: Alterna entre tablatura de 6 líneas, notación musical numérica (`1=C`), ritmo y cifrado; importa mediante OCR local ML Kit, ChordPro, JSON o IA BYOK opcional.
+- **Síntesis de guitarra integrada y exportación WAV**: Síntesis Karplus-Strong en tiempo real en 5 timbres de guitarra/bajo y exportación de audio WAV estéreo de 16 bits.
 
 ### 1. Explorador de acordes
 - **Generación de digitaciones en tiempo real**: Clasifica digitaciones ergonómicas para afinación estándar, afinaciones alternativas y afinaciones personalizadas con soporte completo de capo (mantener forma o mantener altura real).
@@ -78,17 +99,25 @@
 - **Optimización de conducción de voces**: Optimiza el desplazamiento entre trastes y la suavidad armónica con perfiles ergonómicos o estrictos e informes paso a paso.
 - **Reproducción de práctica**: BPM ajustable, patrones rítmicos, bucle, metrónomo, cuenta previa y biblioteca de técnicas de interpretación.
 
-### 5. Partituras interactivas, Audio-to-TAB sin conexión y editor TAB
-- **Transcripción Audio-to-TAB sin conexión**: Genera borradores TAB editables 100 % en el dispositivo desde archivos de audio locales (`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`, con recorte de rango y límite de seguridad de 10 minutos) o grabación en vivo por micrófono mediante Basic Pitch (ONNX) + remuestreo antialiasing SpeexDSP, además de separación opcional bajo demanda de guitarra en 6 pistas con HTDemucs (importación local `.onnx`, preajuste oficial de un toque o descarga desde una URL HTTPS personalizada con verificación SHA-256).
-- **Revisión sincronizada en doble pista y recálculo en vivo**: Reproduce el audio original junto con la tablatura sintetizada vía Media3 ExoPlayer con cambio de velocidad sin alterar el tono (`0.50x` / `0.75x` / `1.00x`), bucle A-B y balance de mezcla audio/TAB; ajusta BPM (automático / `0.5x` / `2x` / Tap Tempo), desplazamiento del pulso 1 (arrastre en forma de onda + ±10 ms), rejilla (`1/16`, `1/8`, `1/8T`), compás, afinación/capo, sensibilidad de ataque, detección de acordes por compás y cambio de cuerda a la misma altura con un toque sin volver a ejecutar la inferencia de IA.
-- **Modos de tablatura de 6 líneas y hoja de acordes**: Crea o importa partituras desde imágenes (OCR local ML Kit), texto/ChordPro, JSON o mediante transcripción/reparación opcional con IA configurada por el usuario (OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, presets integrados y proxies compatibles).
-- **Referencias de acorde adaptadas al capo (`X`)**: Coloca una o varias marcas de acorde por compás e introduce notas `X` que suenan según la digitación relativa al capo.
-- **Edición ágil y multiselección**: Toca las cuerdas para introducir trastes/`X`, edita técnicas con flechas sincronizadas de rasgueo/arpegio, selecciona varios compases para copiar/cortar/pegar/vaciar/eliminar y deshaz cambios.
+### 5. Partituras interactivas, Audio-to-TAB sin conexión y editor multinotación
+- **Transcripción Audio-to-TAB sin conexión**: Convierte archivos de audio locales o grabaciones por micrófono en borradores TAB editables 100 % en el dispositivo mediante Basic Pitch (ONNX) + remuestreo SpeexDSP, con separación opcional de guitarra en 6 pistas HTDemucs.
+- **Revisión sincronizada en doble pista y recálculo instantáneo**: Escucha el audio original junto con la tablatura sintetizada con velocidad sin cambio de tono (`0.50x`–`1.00x`), bucle A-B y mezcla; ajusta BPM, desplazamiento del pulso 1, rejilla, afinación/capo y cambio de cuerda en vivo sin repetir la inferencia de IA.
+- **Tablatura de 6 líneas, notación numérica y hojas de acordes**: Alterna entre tablatura de 6 líneas, **notación musical numérica** completa (encabezado `1=Tonalidad`, puntos de octava, líneas de duración, apoyaturas, tresillos, dinámicas y barras de repetición), modo ritmo y hojas de acordes; importa desde imágenes (OCR ML Kit), texto/ChordPro, JSON o IA BYOK opcional.
+- **Referencias de acorde con capo (`X`) y edición en línea**: Coloca múltiples marcas de acorde por compás con reproducción `X` adaptada al capo, toca cuerdas para editar trastes y flechas de rasgueo/arpegio, selecciona varios compases en lote y deshaz cambios.
 - **Exportación**: Genera audio WAV estéreo de 16 bits o documentos estructurados en JSON.
+
+<details>
+  <summary>Formatos de audio compatibles, controles de recálculo en vivo y protocolos IA opcionales</summary>
+
+- **Entrada de audio y separación de pistas**: Admite `WAV` / `MP3` / `M4A` / `FLAC` / `OGG` (con recorte de rango y límite de seguridad de 10 minutos) y grabación en vivo por micrófono; HTDemucs opcional admite preajuste oficial en un toque, importación local `.onnx` o URL HTTPS personalizada con verificación SHA-256.
+- **Controles de doble pista y recálculo en vivo**: Reproducción Media3 ExoPlayer con velocidad sin alterar el tono (`0.50x` / `0.75x` / `1.00x`), bucle A-B y balance audio/TAB; recálculo en `< 100 ms` de BPM (automático / `0.5x` / `2x` / Tap Tempo), pulso 1 (arrastre en onda + `±10 ms`), rejilla (`1/16`, `1/8`, `1/8T`), compás, afinación/capo, sensibilidad de ataque, detección de acordes por compás y cambio de cuerda a la misma altura con un toque.
+- **Protocolos opcionales de IA BYOK**: Compatible con OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, presets de proveedores integrados y proxies compatibles personalizados.
+
+</details>
 
 ### Audio, temas y biblioteca
 - **Motor de guitarra sintetizado en dispositivo**: Acústica de acero, clásica de nailon, eléctrica limpia, eléctrica con distorsión y bajo fingerstyle con calidad configurable (`22.05 kHz` / `44.1 kHz` / `96 kHz` / Automático).
-- **Temas y navegación**: Liquid Glass (Luciérnagas), Estudio clásico, Neón ciber, Industrial mono y Material You; modos claro/oscuro/sistema; barra fija, flotante o compacta; modo zurdo para mástil y diagramas.
+- **Temas y navegación**: Luciérnagas (Liquid Glass), Estudio clásico, Neón ciber, Industrial mono y Material You; modos claro/oscuro/sistema; barra fija, flotante o compacta; modo zurdo para mástil y diagramas.
 - **Biblioteca propia y copias de seguridad**: Renombra o elimina afinaciones, tipos de acorde, escalas y progresiones personalizadas; exporta/importa/comparte respaldos JSON vía SAF o portapapeles.
 
 ---
@@ -99,7 +128,7 @@
 FretLogic/
 ├── app/            # Interfaz Android (Jetpack Compose + Material 3), navegación, ajustes, persistencia
 ├── core/
-│   ├── theory/     # Motor de teoría musical en Kotlin puro (acordes, digitaciones, armonía, conducción de voces, códec TAB)
+│   ├── theory/     # Motor de teoría musical en Kotlin puro (acordes, digitaciones, armonía, conducción de voces, códec TAB y notación numérica)
 │   ├── audio/      # Motor de síntesis física/digital de guitarra, renderizador PCM y exportador WAV
 │   ├── score/      # Cliente IA multiprotocolo opcional (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) y almacén cifrado
 │   └── transcribe/ # Pipeline Audio-to-TAB sin conexión (decodificación MediaCodec/Mic, remuestreador JNI SpeexDSP, Basic Pitch ONNX, HTDemucs opcional, cuantización rítmica y mapeo TAB Viterbi)
@@ -146,13 +175,18 @@ Para compilaciones Release firmadas, configura `KEYSTORE_BASE64`, `KEYSTORE_PASS
 
 ### Modelo opcional de separación de guitarra (`htdemucs_6s`)
 
-Para aislar la guitarra antes de la transcripción Audio-to-TAB, puedes elegir el preajuste oficial INT8 ONNX directamente en la app (`GitHub Release` / `Espejo OSS`), importar un `.onnx` local o pegar cualquier URL HTTPS compatible:
+Para aislar la guitarra antes de la transcripción Audio-to-TAB, puedes descargar directamente en la app el modelo oficial INT8 precompilado (`htdemucs_6s_qint8.onnx`, `190.8 MB`, licencia MIT, vía `GitHub Release` o `Espejo Aliyun OSS`), importar un `.onnx` local o pegar cualquier URL HTTPS compatible.
+
+<details>
+  <summary>Exportación propia, espejos de descarga, SHA-256 y contrato ONNX personalizado</summary>
 
 - **Modelo precompilado**: `htdemucs_6s_qint8.onnx` (`190.8 MB`, licencia MIT, exportado de Meta `facebookresearch/demucs` `htdemucs_6s` con STFT/iSTFT real para Android ONNX Runtime Mobile)
 - **GitHub Release**: `https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
 - **Espejo Aliyun OSS**: `https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
 - **SHA-256**: `7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
 - **Exportación propia / contrato `.onnx`**: Ejecuta `python3 scripts/export_htdemucs_onnx.py`. Los modelos personalizados deben aceptar una única entrada `float32` `[1, 2, 343980]` (44.1 kHz estéreo, sin operadores `complex64`) y devolver `[1, 2, 343980]` (solo guitarra) o `[1, 6, 2, 343980]` (6 pistas, guitarra en el índice `4`).
+
+</details>
 
 ---
 

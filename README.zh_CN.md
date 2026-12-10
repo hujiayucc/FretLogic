@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="128" height="128" alt="弦理 FretLogic" />
+  <img src="docs/assets/fretlogic-preview.webp" width="100%" alt="弦理 FretLogic" />
   <h1>弦理（FretLogic）</h1>
-  <p>一款离线优先的 Android 吉他工作台，集和弦指法查询、和声探索、移调与变调夹建议、和弦进行练习及交互式六线谱编辑于一体。</p>
+  <p>一款离线优先的 Android 吉他工作台，内置 <strong>100% 本地离线听曲扒谱（Audio-to-TAB，端侧 ONNX Basic Pitch + 可选 HTDemucs 吉他分轨）</strong>，集和弦指法查询、五度圈和声分析、移调与变调夹建议、和弦进行练习及交互式六线谱/简谱编辑于一体。</p>
 
   <p>
     <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="官网" /></a>
@@ -16,40 +16,54 @@
   <p>
     <a href="README.md">English</a> | <strong>简体中文</strong> | <a href="README.zh_TW.md">繁體中文</a> | <a href="README.ja.md">日本語</a> | <a href="README.es.md">Español</a> | <a href="README.ko.md">한국어</a>
   </p>
+
+  <p>
+    <strong><a href="https://github.com/hujiayucc/FretLogic/releases/latest">⬇ 下载最新 APK（GitHub Releases）</a></strong> · <a href="https://fretlogic.hujiayucc.cn/">官网直连镜像</a><br />
+    <sub>主流 64 位设备推荐安装 <code>app-release-arm64-v8a.apk</code>，或下载 <code>app-release-universal.apk</code> 通用包。</sub>
+  </p>
 </div>
 
 ---
 
 ## 界面预览
 
-<p><strong>流萤</strong> 主题真机实拍截图，支持浅色与深色双模式（同步展示于项目静态官网 <a href="websize/">websize/</a>）：</p>
+<p><strong>流萤（液态玻璃）</strong> 主题深色模式真机实拍截图（同步展示于 <a href="https://fretlogic.hujiayucc.cn/">官方网站</a> / <a href="websize/">websize/</a>）：</p>
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-light.webp" width="220" alt="和弦探索（浅色）" /><br /><sub>和弦探索</sub></td>
-    <td align="center"><img src="websize/images/harmony-light.webp" width="220" alt="和声与五度圈（浅色）" /><br /><sub>和声与五度圈</sub></td>
-    <td align="center"><img src="websize/images/transpose-light.webp" width="220" alt="移调与变调夹（浅色）" /><br /><sub>移调与变调夹</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="websize/images/progression-light.webp" width="220" alt="进行与谱面实验室（浅色）" /><br /><sub>进行与谱面实验室</sub></td>
-    <td align="center"><img src="websize/images/tab-light.webp" width="220" alt="交互式六线谱编辑（浅色）" /><br /><sub>交互式六线谱编辑</sub></td>
-    <td align="center"><img src="websize/images/settings-light.webp" width="220" alt="外观与设置（浅色）" /><br /><sub>外观与设置</sub></td>
+    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="和弦探索（深色）" /><br /><sub>和弦探索</sub></td>
+    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="和声与五度圈（深色）" /><br /><sub>和声与五度圈</sub></td>
+    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="六线谱与简谱编辑（深色）" /><br /><sub>六线谱与简谱</sub></td>
+    <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="离线听曲扒谱双轨同步实机演示（深色）" /><br /><sub>听曲扒谱双轨演示</sub></td>
   </tr>
 </table>
 
+<p align="center">
+  <sub>▶ 观看 69 秒完整有声实机演示（原曲 + 吉他合成双轨同步）：<a href="https://fretlogic.hujiayucc.cn/#demo">官网在线试听</a> · <a href="websize/videos/audio-to-tab-dark.mp4">深色 MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">浅色 MP4</a></sub>
+</p>
+
 <details>
-  <summary>查看深色模式截图</summary>
+  <summary>查看更多深色页面与浅色模式截图</summary>
   <br />
+  <p><strong>更多深色模式页面</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-dark.webp" width="220" alt="和弦探索（深色）" /><br /><sub>和弦探索</sub></td>
-      <td align="center"><img src="websize/images/harmony-dark.webp" width="220" alt="和声与五度圈（深色）" /><br /><sub>和声与五度圈</sub></td>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="220" alt="移调与变调夹（深色）" /><br /><sub>移调与变调夹</sub></td>
+      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="移调与变调夹（深色）" /><br /><sub>移调与变调夹</sub></td>
+      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="进行与谱面实验室（深色）" /><br /><sub>进行与谱面实验室</sub></td>
+      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="离线听曲扒谱与波形双轨同步（深色）" /><br /><sub>离线听曲扒谱</sub></td>
+    </tr>
+  </table>
+  <p><strong>浅色模式完整预览</strong></p>
+  <table>
+    <tr>
+      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="和弦探索（浅色）" /><br /><sub>和弦探索</sub></td>
+      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="和声与五度圈（浅色）" /><br /><sub>和声与五度圈</sub></td>
+      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="移调与变调夹（浅色）" /><br /><sub>移调与变调夹</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="220" alt="进行与谱面实验室（深色）" /><br /><sub>进行与谱面实验室</sub></td>
-      <td align="center"><img src="websize/images/tab-dark.webp" width="220" alt="交互式六线谱编辑（深色）" /><br /><sub>交互式六线谱编辑</sub></td>
-      <td align="center"><img src="websize/images/settings-dark.webp" width="220" alt="外观与设置（深色）" /><br /><sub>外观与设置</sub></td>
+      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="进行与谱面实验室（浅色）" /><br /><sub>进行与谱面实验室</sub></td>
+      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="六线谱与简谱编辑（浅色）" /><br /><sub>六线谱与简谱</sub></td>
+      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="离线听曲扒谱与波形双轨同步（浅色）" /><br /><sub>离线听曲扒谱</sub></td>
     </tr>
   </table>
 </details>
@@ -57,6 +71,13 @@
 ---
 
 ## 核心功能
+
+### 为什么选择弦理？
+- **100% 离线、零广告零统计**：无账号、无广告、无数据埋点、无云端绑定，所有曲谱、录音与模型完全留在本地设备。
+- **端侧离线听曲扒谱与吉他分轨**：内置 Basic Pitch（ONNX）本地扒谱与可选 HTDemucs 六轨吉他分离，支持原曲/谱面双轨波形同步核对。
+- **实时指法与五度圈和声引擎**：任意调弦/变调夹下生成顺手把位，联动交互式五度圈、转调路径分析与声部进行优化。
+- **六线谱、简谱与和弦谱一体编辑**：支持六线谱、完整简谱（`1=C`）、节奏谱与纯和弦谱切换，支持本机 ML Kit OCR 识谱与可选自备 Key（BYOK）AI 识谱。
+- **内置吉他音频合成与 WAV 导出**：实时 Karplus-Strong 合成 5 种吉他/贝斯音色，支持导出立体声 16-bit WAV 音频。
 
 ### 1. 和弦探索
 - **实时指法生成**：支持标准调弦、降 D、开放 G、DADGAD、降半音及自定义调弦，完整支持变调夹（保持指型 / 保持实音双模式），按人体工学自动排序把位。
@@ -78,17 +99,25 @@
 - **声部进行优化**：提供吉他手感优先与严格和声两种优化策略，展示把位移动距离与平行五八度检查报告。
 - **跟随练习**：支持调速（BPM）、多种扫弦/分解节奏型、循环、节拍器、预备拍及演奏技法试听库。
 
-### 5. 交互式曲谱、离线听曲扒谱与六线谱编辑
-- **离线听曲扒谱**：100% 本地从音频文件（`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`，支持选段裁剪与 10 分钟保护上限）或实时麦克风录音生成可编辑六线谱草稿；内置端侧 Basic Pitch（ONNX）+ SpeexDSP 抗混叠重采样，并支持按需开启 HTDemucs 六轨吉他分离（本地 `.onnx` 导入、应用内一键官方预选模型或自定义 HTTPS 地址下载 + SHA-256 校验）。
-- **双轨同步复核与免重跑实时重算**：通过 Media3 ExoPlayer 同步播放原曲与合成六线谱，支持保调变速（`0.50x` / `0.75x` / `1.00x`）、A-B 循环与原声/谱面混音平衡；可无需重新运行 AI 推理直接调整 BPM（自动 / `0.5x` / `2x` / Tap Tempo）、第一拍偏移（波形拖动 + ±10 ms 微调）、网格粒度（`1/16`、`1/8`、`1/8T`）、拍号、调弦/变调夹、起音灵敏度、小节和弦检测与一键同音换弦。
-- **六线谱与纯和弦谱双模式**：支持从空白谱新建，或从谱图（本机 ML Kit OCR 识谱）、文本/ChordPro、JSON 导入，也可按需配置 AI 转写与草稿修补（支持 OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、内置常见厂商预设与各类中转站）。
-- **变调夹指型和弦引用（`X`）**：支持单小节设置多个和弦标记，在六线谱上输入 `X` 即可按当前变调夹指型自动发声。
-- **高效编辑与多选操作**：点按琴弦行内快速输入品位/`X`，支持多弦同拍连贯扫弦/琶音箭头、长按或按钮进入多选小节（复制、剪切、插入/覆盖粘贴、清空、删除）以及多步撤销。
+### 5. 交互式曲谱、离线听曲扒谱与多记谱编辑
+- **离线听曲扒谱（Audio-to-TAB）**：100% 本地将音频文件或实时麦克风录音转为可编辑六线谱草稿，内置 Basic Pitch（ONNX）+ SpeexDSP 抗混叠重采样，并可选开启 HTDemucs 六轨吉他分离。
+- **双轨同步复核与免重跑实时重算**：同步播放原曲与合成谱面，支持保调变速（`0.50x`–`1.00x`）、A-B 循环与混音平衡；调整 BPM、波形第一拍偏移、网格、调弦/变调夹与同音换弦无需重跑 AI 推理。
+- **六线谱、简谱与和弦谱多模式**：无缝切换六线谱、完整**简谱**（`1=调号` 谱头、高低音点、增减时线、倚音、连音、力度与反复记号）、节奏谱与纯和弦谱；支持谱图（本机 ML Kit OCR）、文本/ChordPro、JSON 与可选自备 Key（BYOK）AI 导入。
+- **变调夹指型引用（`X`）与行内编辑**：单小节支持多和弦标记与 `X` 自动按变调夹指型发声，点按琴弦快速输入并联动扫弦/琶音箭头，支持多选小节批量编辑与多步撤销。
 - **多格式导出**：支持导出立体声 16-bit WAV 音频与结构化 JSON 曲谱文件。
+
+<details>
+  <summary>查看支持的音频格式、实时重算参数与可选 AI 协议详情</summary>
+
+- **音频输入与分轨方式**：支持 `WAV` / `MP3` / `M4A` / `FLAC` / `OGG`（含选段裁剪与 10 分钟保护上限）及实时麦克风录音；可选 HTDemucs 支持应用内一键官方预选模型、本地 `.onnx` 导入或自定义 HTTPS 下载 + SHA-256 校验。
+- **双轨与免重跑实时重算参数**：基于 Media3 ExoPlayer 提供保调变速（`0.50x` / `0.75x` / `1.00x`）、A-B 循环与原声/谱面混音平衡；`< 100 ms` 实时重算 BPM（自动 / `0.5x` / `2x` / Tap Tempo）、第一拍偏移（波形拖动 + `±10 ms` 微调）、网格粒度（`1/16`、`1/8`、`1/8T`）、拍号、调弦/变调夹、起音灵敏度、小节和弦检测与一键同音换弦。
+- **可选自备 Key（BYOK）AI 协议**：支持 OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、内置常见厂商预设与各类兼容中转站。
+
+</details>
 
 ### 音色、主题与资料库管理
 - **本地吉他合成音频引擎**：内置钢弦木吉他、尼龙古典、电吉他清音、电吉他失真与指弹贝斯，支持多档采样率与音质切换（`22.05 kHz` / `44.1 kHz` / `96 kHz` / 自动）。
-- **主题与外观定制**：支持流萤（液态玻璃）、经典木吉他、赛博霓虹、工业单色、莫奈动态取色；支持深浅模式、固定/悬浮/紧凑导航栏与左手镜像模式。
+- **主题与外观定制**：支持流萤（液态玻璃）、经典木吉他、赛博霓虹、极简工业、动态莫奈（Material You）；支持深浅模式、固定/悬浮/紧凑导航栏与左手镜像模式。
 - **自定义资料库与备份**：支持在设置中集中重命名或删除自定义调弦、和弦类型、音阶与进行；支持通过系统文件选择器、剪贴板或分享导入导出 JSON 备份。
 
 ---
@@ -99,7 +128,7 @@
 FretLogic/
 ├── app/            # Android 界面层（Jetpack Compose + Material 3）、导航、设置与本地持久化
 ├── core/
-│   ├── theory/     # 纯 Kotlin 乐理引擎（和弦解析、指法生成、和声分析、声部进行、六线谱编解码）
+│   ├── theory/     # 纯 Kotlin 乐理引擎（和弦解析、指法生成、和声分析、声部进行、六线谱与简谱编解码）
 │   ├── audio/      # 实时吉他音频合成引擎、PCM 离线渲染与 WAV 导出
 │   ├── score/      # 可选多协议 AI 转谱/修补客户端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、中转站）与加密配置存储
 │   └── transcribe/ # 离线听曲扒谱管线（MediaCodec/麦克风解码、SpeexDSP JNI 重采样、Basic Pitch ONNX、可选 HTDemucs、节奏量化与 Viterbi 吉他指法映射）
@@ -146,13 +175,18 @@ FretLogic/
 
 ### 可选吉他分轨模型（`htdemucs_6s`）
 
-如需在听曲扒谱前先分离吉他音轨，可在应用内一键选择官方预构建 INT8 ONNX 预设（`GitHub 发布源` / `阿里云 OSS 镜像`），或导入本地 `.onnx` / 填写兼容的自定义 HTTPS 地址：
+如需在听曲扒谱前先分离吉他音轨，可在应用内一键下载官方预构建 INT8 模型（`htdemucs_6s_qint8.onnx`，`190.8 MB`，MIT 协议，支持 `GitHub 发布源` / `阿里云 OSS 镜像`），或导入本地 `.onnx` / 填写兼容的自定义 HTTPS 地址。
+
+<details>
+  <summary>本地自导出、镜像直链、SHA-256 与自定义 ONNX 规范</summary>
 
 - **官方预选模型**：`htdemucs_6s_qint8.onnx`（`190.8 MB`，MIT 协议，基于 Meta `facebookresearch/demucs` `htdemucs_6s` 导出，采用纯实数 STFT/iSTFT 适配 Android ONNX Runtime Mobile）
 - **GitHub 发布源**：`https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
 - **阿里云 OSS 镜像**：`https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
 - **SHA-256**：`7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
 - **本地自导出与自定义 `.onnx` 规范**：运行 `python3 scripts/export_htdemucs_onnx.py` 即可生成。自定义模型须满足单 `float32` 输入 `[1, 2, 343980]`（44.1 kHz 立体声，不含 `complex64` 算子）及单输出 `[1, 2, 343980]`（仅吉他轨）或 `[1, 6, 2, 343980]`（六轨，索引 `4` 为吉他）。
+
+</details>
 
 ---
 

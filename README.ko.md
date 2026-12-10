@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="128" height="128" alt="FretLogic" />
+  <img src="docs/assets/fretlogic-preview.webp" width="100%" alt="FretLogic" />
   <h1>FretLogic</h1>
-  <p>코드 운지 탐색, 화성 분석, 이조 및 카포 추천, 코드 진행 연습, 대화형 타브 악보 편집을 한곳에 담은 오프라인 우선 Android 기타 워크벤치입니다.</p>
+  <p><strong>100% 기기 내 오프라인 오디오 채보(Audio-to-TAB: 온디바이스 ONNX Basic Pitch + 선택형 HTDemucs 기타 분리)</strong>를 탑재하고, 코드 운지 탐색, 5도권 화성 분석, 이조 및 카포 추천, 코드 진행 연습, 대화형 6선 타브·숫자보 편집을 한곳에 담은 Android 기타 워크벤치입니다.</p>
 
   <p>
     <a href="https://fretlogic.hujiayucc.cn/"><img src="https://img.shields.io/badge/Website-Live-76659F?logo=googlechrome&logoColor=white" alt="공식 사이트" /></a>
@@ -16,40 +16,54 @@
   <p>
     <a href="README.md">English</a> | <a href="README.zh_CN.md">简体中文</a> | <a href="README.zh_TW.md">繁體中文</a> | <a href="README.ja.md">日本語</a> | <a href="README.es.md">Español</a> | <strong>한국어</strong>
   </p>
+
+  <p>
+    <strong><a href="https://github.com/hujiayucc/FretLogic/releases/latest">⬇ 최신 APK 다운로드 (GitHub Releases)</a></strong> · <a href="https://fretlogic.hujiayucc.cn/">공식 사이트 직통 미러</a><br />
+    <sub>최신 64비트 Android 기기는 <code>app-release-arm64-v8a.apk</code>(권장), 범용 호환이 필요하면 <code>app-release-universal.apk</code>를 설치하세요.</sub>
+  </p>
 </div>
 
 ---
 
 ## 스크린샷
 
-<p><strong>반딧불이(Fireflies)</strong> 테마의 실기기 스크린샷이며 라이트 및 다크 모드를 지원합니다(정적 공식 사이트 <a href="websize/">websize/</a>에서도 확인 가능):</p>
+<p><strong>반딧불이(Fireflies / Liquid Glass)</strong> 다크 모드 실기기 스크린샷(<a href="https://fretlogic.hujiayucc.cn/">공식 사이트</a> / <a href="websize/">websize/</a>에서도 확인 가능):</p>
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-light.webp" width="220" alt="코드 탐색 (라이트)" /><br /><sub>코드 탐색</sub></td>
-    <td align="center"><img src="websize/images/harmony-light.webp" width="220" alt="화성 및 5도권 (라이트)" /><br /><sub>화성 및 5도권</sub></td>
-    <td align="center"><img src="websize/images/transpose-light.webp" width="220" alt="이조 및 카포 (라이트)" /><br /><sub>이조 및 카포</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="websize/images/progression-light.webp" width="220" alt="진행 및 타브 랩 (라이트)" /><br /><sub>진행 및 타브 랩</sub></td>
-    <td align="center"><img src="websize/images/tab-light.webp" width="220" alt="대화형 타브 편집기 (라이트)" /><br /><sub>대화형 타브 편집기</sub></td>
-    <td align="center"><img src="websize/images/settings-light.webp" width="220" alt="디자인 및 설정 (라이트)" /><br /><sub>디자인 및 설정</sub></td>
+    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="코드 탐색 (다크)" /><br /><sub>코드 탐색</sub></td>
+    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="화성 및 5도권 (다크)" /><br /><sub>화성 및 5도권</sub></td>
+    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="타브 및 숫자보 편집기 (다크)" /><br /><sub>타브 및 숫자보</sub></td>
+    <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="오프라인 Audio-to-TAB 듀얼 트랙 동기 재생 데모 (다크)" /><br /><sub>Audio-to-TAB 동기 데모</sub></td>
   </tr>
 </table>
 
+<p align="center">
+  <sub>▶ 69초 오디오 포함 전체 데모 보기(원곡 + 기타 합성 듀얼 트랙 동기): <a href="https://fretlogic.hujiayucc.cn/#demo">공식 사이트 플레이어</a> · <a href="websize/videos/audio-to-tab-dark.mp4">다크 MP4</a> · <a href="websize/videos/audio-to-tab-light.mp4">라이트 MP4</a></sub>
+</p>
+
 <details>
-  <summary>다크 모드 스크린샷 보기</summary>
+  <summary>추가 다크 화면 및 라이트 모드 갤러리 보기</summary>
   <br />
+  <p><strong>추가 다크 모드 화면</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-dark.webp" width="220" alt="코드 탐색 (다크)" /><br /><sub>코드 탐색</sub></td>
-      <td align="center"><img src="websize/images/harmony-dark.webp" width="220" alt="화성 및 5도권 (다크)" /><br /><sub>화성 및 5도권</sub></td>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="220" alt="이조 및 카포 (다크)" /><br /><sub>이조 및 카포</sub></td>
+      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="이조 및 카포 (다크)" /><br /><sub>이조 및 카포</sub></td>
+      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="진행 및 타브 랩 (다크)" /><br /><sub>진행 및 타브 랩</sub></td>
+      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="오프라인 Audio-to-TAB 파형 듀얼 트랙 동기 (다크)" /><br /><sub>오프라인 Audio-to-TAB</sub></td>
+    </tr>
+  </table>
+  <p><strong>라이트 모드 전체 갤러리</strong></p>
+  <table>
+    <tr>
+      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="코드 탐색 (라이트)" /><br /><sub>코드 탐색</sub></td>
+      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="화성 및 5도권 (라이트)" /><br /><sub>화성 및 5도권</sub></td>
+      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="이조 및 카포 (라이트)" /><br /><sub>이조 및 카포</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="220" alt="진행 및 타브 랩 (다크)" /><br /><sub>진행 및 타브 랩</sub></td>
-      <td align="center"><img src="websize/images/tab-dark.webp" width="220" alt="대화형 타브 편집기 (다크)" /><br /><sub>대화형 타브 편집기</sub></td>
-      <td align="center"><img src="websize/images/settings-dark.webp" width="220" alt="디자인 및 설정 (다크)" /><br /><sub>디자인 및 설정</sub></td>
+      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="진행 및 타브 랩 (라이트)" /><br /><sub>진행 및 타브 랩</sub></td>
+      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="타브 및 숫자보 편집기 (라이트)" /><br /><sub>타브 및 숫자보</sub></td>
+      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="오프라인 Audio-to-TAB 파형 듀얼 트랙 동기 (라이트)" /><br /><sub>오프라인 Audio-to-TAB</sub></td>
     </tr>
   </table>
 </details>
@@ -57,6 +71,13 @@
 ---
 
 ## 주요 기능
+
+### 왜 FretLogic인가요?
+- **100% 오프라인·무광고·제로 트래킹**: 계정, 광고, 통계 수집, 클라우드 종속 없이 모든 악보·녹음·모델이 기기에만 저장됩니다.
+- **온디바이스 Audio-to-TAB 및 기타 분리**: 로컬 Basic Pitch(ONNX) 채보와 선택형 HTDemucs 6-스템 기타 분리, 듀얼 트랙 파형 동기화 검토를 지원합니다.
+- **인체공학적 운지 및 화성학 엔진**: 모든 튜닝/카포에서 연주하기 편한 보이싱 생성, 대화형 5도권, 전조 분석, 성부 진행 최적화를 제공합니다.
+- **6선 타브·숫자보·코드 악보 통합 편집**: 6선 타브, 숫자보(`1=C`), 리듬·코드 악보를 자유롭게 전환하며 온디바이스 ML Kit OCR과 선택형 BYOK AI 가져오기를 지원합니다.
+- **내장 기타 합성 엔진 및 WAV 내보내기**: Karplus-Strong 기반 5가지 기타/베이스 음색 실시간 재생과 16비트 스테레오 WAV 내보내기를 지원합니다.
 
 ### 1. 코드 탐색
 - **실시간 보이싱 생성**: 스탠다드, 변칙 튜닝 및 사용자 지정 튜닝과 카포(운지 유지 / 실제 음 유지)를 반영해 인체공학적으로 편한 순위대로 운지를 생성합니다.
@@ -78,13 +99,21 @@
 - **성부 진행 최적화**: 기타 연주성 우선 또는 엄격한 화성 프로필로 프렛 이동과 병행 5·8도를 줄이고 단계별 리포트를 제공합니다.
 - **연습 재생**: BPM 조절, 다양한 리듬 패턴, 반복, 메트로놈, 카운트 인, 연주 주법 미리 듣기 라이브러리를 제공합니다.
 
-### 5. 대화형 악보, 오프라인 오디오 채보 및 타브 편집기
-- **오프라인 오디오 채보(Audio-to-TAB)**: 로컬 오디오 파일(`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`, 구간 자르기 및 10분 보호 상한 지원) 또는 실시간 마이크 녹음에서 100% 기기 내에서 편집 가능한 타브 초안을 생성합니다. 온디바이스 Basic Pitch(ONNX) + SpeexDSP 안티앨리어싱 리샘플링을 탑재하며, 필요 시 HTDemucs 6-스템 기타 분리(로컬 `.onnx` 가져오기, 앱 내 원탭 공식 프리셋 또는 사용자 지정 HTTPS 다운로드 + SHA-256 검증)도 지원합니다.
-- **듀얼 트랙 동기화 검토 및 재추론 없는 실시간 재계산**: Media3 ExoPlayer로 원곡과 합성 타브를 동기 재생하며 음정 유지 배속(`0.50x` / `0.75x` / `1.00x`), A-B 구간 반복, 원곡/타브 믹스 조절을 제공합니다. AI 추론을 다시 실행하지 않고 BPM(자동 / `0.5x` / `2x` / Tap Tempo), 1박 오프셋(파형 드래그 + ±10 ms 미세 조정), 그리드(`1/16`, `1/8`, `1/8T`), 박자, 튜닝/카포, 어택 감도, 마디 코드 감지, 원탭 동음 이현 전환을 즉시 반영할 수 있습니다.
-- **6선 타브 & 코드 악보 모드**: 빈 악보 작성은 물론 이미지(온디바이스 ML Kit OCR), 텍스트/ChordPro, JSON 불러오기와 선택형 AI 전사/보정(OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, 주요 프리셋 및 호환 중계 서버 지원)을 이용할 수 있습니다.
-- **카포 연동 코드 참조(`X`)**: 한 마디에 여러 코드를 배치하고 줄에 `X`를 입력하면 현재 카포 기준 코드 폼대로 자동 연주됩니다.
-- **빠른 편집 및 다중 선택**: 줄을 탭해 프렛/`X`를 입력하고, 연결된 스트럼/아르페지오 화살표와 다중 마디 선택(복사·잘라내기·붙여넣기·비우기·삭제), 실행 취소를 지원합니다.
+### 5. 대화형 악보, 오프라인 오디오 채보 및 멀티 기보 편집기
+- **오프라인 오디오 채보(Audio-to-TAB)**: 로컬 오디오 파일이나 실시간 마이크 녹음을 Basic Pitch(ONNX) + SpeexDSP 리샘플링으로 100% 기기 내에서 편집 가능한 타브 초안으로 변환하며, 선택형 HTDemucs 6-스템 기타 분리를 지원합니다.
+- **듀얼 트랙 동기화 검토 및 즉시 재계산**: 원곡과 합성 타브를 음정 유지 배속(`0.50x`–`1.00x`), A-B 반복, 믹스 조절과 함께 동기 재생하며, AI 재추론 없이 BPM·1박 파형 오프셋·그리드·튜닝/카포·동음 이현 전환을 즉시 반영합니다.
+- **6선 타브·숫자보·코드 악보 모드**: 6선 타브, 완전한 **숫자보**(`1=조성` 헤더, 옥타브 점, 증·감시선, 꾸밈음, 잇단음표, 셈여림·도돌이표), 리듬 악보, 코드 악보를 자유롭게 전환하고 이미지(온디바이스 ML Kit OCR), 텍스트/ChordPro, JSON, 선택형 BYOK 클라우드 AI에서 불러옵니다.
+- **카포 연동 코드 참조(`X`) 및 인라인 편집**: 마디별 다중 코드와 카포 기준 `X` 자동 연주, 줄 탭 인라인 입력 및 연결된 스트럼/아르페지오 화살표, 다중 마디 일괄 편집과 실행 취소를 지원합니다.
 - **내보내기**: 16비트 스테레오 WAV 오디오 또는 구조화된 JSON 악보 문서를 내보낼 수 있습니다.
+
+<details>
+  <summary>지원 오디오 형식, 실시간 재계산 옵션 및 선택형 AI 프로토콜 상세</summary>
+
+- **오디오 입력 및 스템 분리**: `WAV` / `MP3` / `M4A` / `FLAC` / `OGG`(구간 자르기 및 10분 보호 상한 지원)와 실시간 마이크 녹음을 지원합니다. 선택형 HTDemucs는 앱 내 원탭 공식 프리셋, 로컬 `.onnx` 가져오기, 또는 사용자 지정 HTTPS 다운로드 + SHA-256 검증을 지원합니다.
+- **듀얼 트랙 및 실시간 재계산 제어**: Media3 ExoPlayer 기반 음정 유지 배속(`0.50x` / `0.75x` / `1.00x`), A-B 구간 반복, 원곡/타브 믹스 조절을 제공하며 BPM(자동 / `0.5x` / `2x` / Tap Tempo), 1박 오프셋(파형 드래그 + `±10 ms`), 그리드(`1/16`, `1/8`, `1/8T`), 박자, 튜닝/카포, 어택 감도, 마디 코드 감지, 원탭 동음 이현 전환을 `< 100 ms` 내에 재계산합니다.
+- **선택형 BYOK AI 전사/보정**: OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, 주요 프리셋 및 호환 중계 서버를 지원합니다.
+
+</details>
 
 ### 오디오, 테마 및 라이브러리
 - **기기 내 기타 합성 엔진**: 스틸 어쿠스틱, 나일론 클래식, 클린 일렉, 오버드라이브, 핑거스타일 베이스를 지원하며 음질(`22.05 kHz` / `44.1 kHz` / `96 kHz` / 자동)을 선택할 수 있습니다.
@@ -99,7 +128,7 @@
 FretLogic/
 ├── app/            # Android UI (Jetpack Compose + Material 3), 내비게이션, 설정, 로컬 저장소
 ├── core/
-│   ├── theory/     # 순수 Kotlin 화성학 엔진 (코드 파서, 보이싱, 화성 분석, 성부 진행, TAB 코덱)
+│   ├── theory/     # 순수 Kotlin 화성학 엔진 (코드 파서, 보이싱, 화성 분석, 성부 진행, TAB·숫자보 코덱)
 │   ├── audio/      # 실시간 물리/합성 기타 오디오 엔진, PCM 렌더러, WAV 내보내기
 │   ├── score/      # 선택형 멀티 프로토콜 AI 클라이언트 (OpenAI Chat/Responses, Claude, Gemini, 중계 서버) 및 암호화 설정 저장소
 │   └── transcribe/ # 오프라인 Audio-to-TAB 파이프라인 (MediaCodec/마이크 디코딩, SpeexDSP JNI 리샘플러, Basic Pitch ONNX, 선택형 HTDemucs, 리듬 양자화 및 Viterbi TAB 매핑)
@@ -146,13 +175,18 @@ FretLogic/
 
 ### 선택형 기타 트랙 분리 모델 (`htdemucs_6s`)
 
-오디오 채보 전 기타 트랙을 먼저 분리하려면 앱 내 공식 INT8 ONNX 프리셋(`GitHub 릴리스` / `OSS 미러`)을 한 번의 탭으로 채우거나, 로컬 `.onnx` 가져오기 또는 호환 HTTPS URL을 직접 입력할 수 있습니다:
+오디오 채보 전 기타 트랙을 먼저 분리하려면 앱 내에서 공식 사전 빌드 INT8 모델(`htdemucs_6s_qint8.onnx`, `190.8 MB`, MIT 라이선스, `GitHub 릴리스` / `Aliyun OSS 미러`)을 한 번의 탭으로 다운로드하거나, 로컬 `.onnx` 가져오기 또는 호환 HTTPS URL을 입력할 수 있습니다.
+
+<details>
+  <summary>직접 내보내기, 다운로드 미러, SHA-256 및 사용자 ONNX 규격</summary>
 
 - **공식 사전 빌드 모델**: `htdemucs_6s_qint8.onnx` (`190.8 MB`, MIT 라이선스, Meta `facebookresearch/demucs` `htdemucs_6s`를 Android ONNX Runtime Mobile용 실수 STFT/iSTFT로 내보냄)
 - **GitHub 릴리스**: `https://github.com/hujiayucc/FretLogic/releases/download/models-htdemucs-v1/htdemucs_6s_qint8.onnx`
 - **Aliyun OSS 미러**: `https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/models/htdemucs_6s_qint8.onnx`
 - **SHA-256**: `7d91cb73ef96674758f53001068ff40cdd2eba2e748c39cecd6973b3c611642c`
 - **직접 내보내기 / 사용자 `.onnx` 규격**: `python3 scripts/export_htdemucs_onnx.py`로 생성할 수 있습니다. 사용자 모델은 단일 `float32` 입력 `[1, 2, 343980]`(44.1 kHz 스테레오, `complex64` 연산 미포함)과 단일 출력 `[1, 2, 343980]`(기타 단독) 또는 `[1, 6, 2, 343980]`(6-스템, 기타 인덱스 `4`)을 지원해야 합니다.
+
+</details>
 
 ---
 
