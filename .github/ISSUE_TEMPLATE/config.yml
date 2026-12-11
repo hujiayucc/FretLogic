@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "📦 最新版本下载 / Latest Releases"
+    url: "https://github.com/hujiayucc/FretLogic/releases"
+    about: "建议反馈问题前先确认已在最新版本复现 / Please verify whether the issue reproduces on the latest release."
+  - name: "🌐 官方网站与演示 / Official Website & Demo"
+    url: "https://fretlogic.hujiayucc.cn/"
+    about: "查看应用特性、音频转谱演示与直链镜像 / Browse features, Audio-to-TAB demo, and direct download mirror."
+  - name: "📖 贡献指南 / Contributing Guide"
+    url: "https://github.com/hujiayucc/FretLogic/blob/main/CONTRIBUTING.md"
+    about: "开发环境、模块边界、六语规范与 PR 提交流程 / Development setup, module boundaries, 6-locale rules, and PR workflow."

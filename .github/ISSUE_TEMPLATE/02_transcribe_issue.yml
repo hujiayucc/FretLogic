@@ -1,0 +1,112 @@
+name: "🎸 音频转谱与识谱反馈 / Audio-to-TAB & Score Recognition"
+description: "反馈离线 Audio-to-TAB、HTDemucs 分轨、双轨同步、ML Kit 图片识谱或 AI/文本导入问题 / Report offline Audio-to-TAB, HTDemucs stem separation, dual-track sync, OCR, or score import issues"
+title: "[Transcribe/Score]: "
+labels:
+  - "bug"
+  - "audio-to-tab"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本模板专用于反馈离线音频转六线谱（Basic Pitch ONNX / HTDemucs 分轨 / 双轨同步与实时重算）以及各类曲谱导入识别（ML Kit OCR / ChordPro / JSON / 可选 BYOK 云端 AI）问题。
+        **隐私与版权提醒**：切勿粘贴个人 API Key 或敏感凭据，请勿上传无版权授权的完整商业音轨（可提供简短复现片段或参数说明）。
+
+        This template is for offline Audio-to-TAB (Basic Pitch ONNX / HTDemucs stem separation / dual-track sync & live recompute) and score import/recognition (ML Kit OCR / ChordPro / JSON / optional BYOK AI).
+        **Privacy & Copyright Notice**: Never paste API keys or credentials, and avoid uploading unauthorized full commercial audio tracks (short minimal clips or parameter notes are preferred).
+
+  - type: dropdown
+    id: pipeline_area
+    attributes:
+      label: "涉及环节 / Pipeline Area"
+      description: "选择问题发生的具体功能环节 / Select the stage or feature where the issue occurs."
+      options:
+        - "离线音频转六线谱（Basic Pitch ONNX / 解码 / 量化 / 指法映射） / Offline Audio-to-TAB (Basic Pitch / Decode / Rhythm / Viterbi)"
+        - "HTDemucs 6-stem 吉他分轨（推理 / 模型下载 / 本地导入） / HTDemucs Stem Separation (Inference / Download / Import)"
+        - "双轨同步回放与实时重算（Media3 / BPM / 偏移 / 移调夹 / 同音换弦） / Dual-Track Sync & Live Recompute"
+        - "曲谱图片识别（本地 ML Kit OCR / 像素与六线谱分析） / Score Image Recognition (On-device ML Kit OCR)"
+        - "文本 / ChordPro / JSON 曲谱导入导出 / Text, ChordPro, or JSON Score Import & Export"
+        - "可选云端 AI 识谱或修谱（BYOK 协议 / 流式解析） / Optional Cloud AI Transcription or Repair (BYOK)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: input_source
+    attributes:
+      label: "输入来源与格式 / Input Source & Format"
+      description: "选择输入音频、录音或曲谱的格式 / Select the input audio, recording, or score format."
+      options:
+        - "本地音频 - WAV / FLAC"
+        - "本地音频 - MP3 / M4A / OGG"
+        - "应用内麦克风录音 / In-app Microphone Recording"
+        - "曲谱图片 / Score Image"
+        - "文本 / ChordPro / JSON"
+        - "不适用 / N/A"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: stem_mode
+    attributes:
+      label: "HTDemucs 分轨设置（如适用） / HTDemucs Stem Mode (if applicable)"
+      description: "若涉及音频转谱，请选择分轨模型使用方式 / If this involves audio transcription, select how stem separation was configured."
+      options:
+        - "未启用（直接转录） / Disabled (Direct Transcription)"
+        - "官方预置模型（htdemucs_6s_qint8.onnx） / Official Prebuilt Preset"
+        - "本地导入或自定义 HTTPS 模型 / Local Import or Custom HTTPS Model"
+        - "不适用 / N/A"
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: "应用版本、APK 架构与设备信息 / App Version, APK Variant & Device"
+      description: "包含版本号、APK 架构、设备型号及 Android 版本 / Include app version, APK variant, device model, and Android version."
+      placeholder: "例如 / e.g. 1.0.2 (arm64-v8a), Pixel 8 / Android 15"
+    validations:
+      required: true
+
+  - type: textarea
+    id: musical_params
+    attributes:
+      label: "音乐参数与配置 / Musical Parameters & Settings"
+      description: "如适用，请提供调弦、变调夹、拍号、BPM、网格精度（1/16 / 1/8 / 1/8T）、裁剪区间等；若涉及可选 AI，仅填写协议/服务商类型（如 OpenAI Chat / Responses / Anthropic / Gemini），切勿粘贴密钥。 / Provide tuning, capo, time signature, BPM, grid (1/16, 1/8, 1/8T), clip range, etc. For optional AI, state only the protocol/provider type without API keys."
+      placeholder: |
+        - 调弦 / Tuning: Standard (E A D G B E)
+        - 变调夹 / Capo: 0
+        - 拍号与 BPM / Time Signature & BPM: 4/4, 120 BPM
+        - 网格精度 / Grid: 1/16
+        - 可选 AI 协议（如适用） / Optional AI Protocol (if applicable): OpenAI Chat / Responses / Anthropic / Gemini
+    validations:
+      required: false
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: "现象与预期结果 / Actual vs. Expected Result"
+      description: "请说明具体的错音、漏音、节奏偏移、分轨失败、OCR 错位或报错文案，以及你期望的结果 / Describe specific wrong/missed notes, rhythm drift, stem separation failure, OCR misalignment, or error messages, along with expected behavior."
+      placeholder: |
+        实际表现 / Actual result:
+        ...
+
+        预期结果 / Expected result:
+        ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: "截图、最小复现片段或日志 / Screenshots, Minimal Sample, or Logs"
+      description: "可附上界面截图、脱敏日志、导出的 fretlogic-score JSON 或自录短音频片段说明 / Attach screenshots, redacted logs, exported fretlogic-score JSON, or notes about a short self-recorded clip."
+      placeholder: "可选：粘贴日志或拖拽截图 / Optional: paste logs or drop screenshots here"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_checks
+    attributes:
+      label: "提交前确认 / Pre-submission Checklist"
+      options:
+        - label: "我已确认未包含 API Key、个人隐私录音或无授权的完整商业音轨 / I confirmed no API keys, private recordings, or unauthorized full commercial tracks are included"
+          required: true

@@ -1,0 +1,63 @@
+name: "🌐 翻译、文档与官网反馈 / Translation, Docs & Website"
+description: "反馈六语翻译勘误、README/CONTRIBUTING 文档或静态官网（websize/）问题 / Report 6-locale translation issues, documentation fixes, or static website (websize/) issues"
+title: "[Docs/i18n]: "
+labels:
+  - "documentation"
+  - "i18n"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        FretLogic 维护 `en`、`zh-Hans`、`zh-Hant`、`ja`、`es`、`ko` 六语言同步，覆盖 Android 应用文案、`README*.md`、`CONTRIBUTING*.md` 与 `websize/` 静态官网。感谢帮助改进翻译与文档！
+
+        FretLogic maintains 6-locale parity (`en`, `zh-Hans`, `zh-Hant`, `ja`, `es`, `ko`) across the Android app, `README*.md`, `CONTRIBUTING*.md`, and the `websize/` static website. Thank you for helping improve our translations and docs!
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: "涉及范围 / Scope"
+      description: "选择需要修正或补充的区域 / Select where the issue appears."
+      options:
+        - "Android 应用内文案（strings.xml） / Android App Strings"
+        - "项目文档（README / CONTRIBUTING / Release Notes） / Repository Docs"
+        - "静态官网（websize/） / Static Website (websize/)"
+        - "多处涉及 / Multiple Areas"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: locales
+    attributes:
+      label: "涉及语言 / Affected Locale(s)"
+      description: "可多选需要改进的语言 / Select one or more affected locales."
+      multiple: true
+      options:
+        - "en (English)"
+        - "zh-Hans (简体中文)"
+        - "zh-Hant (繁體中文)"
+        - "ja (日本語)"
+        - "es (Español)"
+        - "ko (한국어)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: "原文位置与修改建议 / Location, Current Text & Suggested Change"
+      description: "请说明页面位置或文件路径、当前表述以及建议的修正内容 / Specify the screen or file path, current text, and your suggested revision."
+      placeholder: |
+        - 位置 / Location: 例如 设置 -> 音频引擎 或 README.zh_CN.md
+        - 当前原文 / Current text: ...
+        - 建议修改 / Suggested text: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: "补充截图或参考说明 / Screenshots or Additional Context"
+      description: "可选：拖拽截图或补充乐理术语背景说明 / Optional: drop screenshots or provide musical terminology context."
+      placeholder: "可选 / Optional"
+    validations:
+      required: false

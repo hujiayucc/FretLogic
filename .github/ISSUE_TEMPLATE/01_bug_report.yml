@@ -1,0 +1,111 @@
+name: "🐛 错误反馈 / Bug Report"
+description: "反馈应用崩溃、界面异常、乐理/指法错误、音频合成或设置等问题 / Report crashes, UI glitches, theory/voicing bugs, audio synthesis, or settings issues"
+title: "[Bug]: "
+labels:
+  - "bug"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！提交前请先搜索现有 Issues 以避免重复。
+        若问题涉及可选云端 AI 转谱/修谱，**切勿粘贴个人 API Key、Token 或敏感中转接口凭据**。
+
+        Thank you for reporting a bug! Please search existing issues first to avoid duplicates.
+        If this involves optional cloud AI score transcription/repair, **never paste API keys, tokens, or sensitive endpoint credentials**.
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: "涉及模块 / Affected Module"
+      description: "选择最符合问题所在的功能页面或模块 / Select the page or module most relevant to this issue."
+      options:
+        - "和弦探索 / Chord Explorer"
+        - "和声与五度圈 / Harmony & Circle of Fifths"
+        - "移调与变调夹 / Transposition & Capo"
+        - "进行与六线谱实验室 / Progression & TAB Lab"
+        - "乐谱编辑器（六线谱 / 简谱 / 和弦谱） / Score Editor (TAB / Numbered Notation / Chord Sheet)"
+        - "吉他音频合成与 WAV 导出 / Guitar Audio Synth & WAV Export"
+        - "主题、导航、设置、备份或更新检测 / Theme, Navigation, Settings, Backup & Update Checker"
+        - "其他 / Other"
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: "应用版本 / App Version"
+      description: "可在应用「设置」页面查看版本号 / Check the version in the app Settings screen."
+      placeholder: "例如 / e.g. 1.0.2 (tag: 3-1.0.2)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: apk_abi
+    attributes:
+      label: "安装包架构 / APK Variant"
+      description: "选择你安装的 APK 变体 / Select the APK variant you installed."
+      options:
+        - "app-release-arm64-v8a.apk (推荐 / Recommended)"
+        - "app-release-universal.apk"
+        - "app-release-armeabi-v7a.apk"
+        - "app-release-x86_64.apk"
+        - "app-release-x86.apk"
+        - "源码自编译 / Self-built from source"
+        - "不确定 / Not sure"
+    validations:
+      required: true
+
+  - type: input
+    id: device_env
+    attributes:
+      label: "设备型号与 Android 版本 / Device Model & Android Version"
+      description: "请提供设备型号与系统版本（最低支持 Android 8.0 / API 26） / Provide your device model and Android version (min Android 8.0 / API 26)."
+      placeholder: "例如 / e.g. Pixel 8, Android 15 (API 35) / 小米 14, HyperOS 2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "问题描述 / Problem Description"
+      description: "请清晰描述实际表现与预期行为 / Clearly describe what happened and what you expected to happen."
+      placeholder: |
+        实际表现 / Actual behavior:
+        ...
+
+        预期表现 / Expected behavior:
+        ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "复现步骤 / Steps to Reproduce"
+      description: "请列出能够稳定复现该问题的操作步骤（如有特定调弦、变调夹或主题设置请一并注明） / List the steps to reproduce (include tuning, capo, or theme settings if relevant)."
+      placeholder: |
+        1. 打开「...」页面 / Open the "..." page
+        2. 设置调弦为 ...，变调夹为 ... / Set tuning to ..., capo to ...
+        3. 点击「...」 / Tap "..."
+        4. 出现错误 / Observe the issue
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs_media
+    attributes:
+      label: "日志、截图或录屏 / Logs, Screenshots, or Screen Recordings"
+      description: "可直接拖拽上传截图/录屏，或粘贴脱敏后的崩溃堆栈（logcat） / Drag and drop screenshots/recordings here, or paste redacted crash logs (logcat)."
+      placeholder: "可选：粘贴脱敏日志或拖拽截图 / Optional: paste redacted logs or drop screenshots here"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "提交前确认 / Pre-submission Checklist"
+      options:
+        - label: "我已搜索现有 Issues，确认未重复提交 / I have searched existing issues to avoid duplicates"
+          required: true
+        - label: "我已确认内容中不包含 API Key、Token 或其他敏感信息 / I confirmed no API keys, tokens, or sensitive credentials are included"
+          required: true

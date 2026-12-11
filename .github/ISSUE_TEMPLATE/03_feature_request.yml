@@ -1,0 +1,66 @@
+name: "✨ 功能建议 / Feature Request"
+description: "提出新功能、和弦/和声能力、调弦与演奏技法、编辑器交互或无障碍改进建议 / Suggest a new feature, chord/harmony enhancement, tuning/technique, editor UX, or accessibility improvement"
+title: "[Feature]: "
+labels:
+  - "enhancement"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出改进建议！FretLogic 坚持**离线优先与零隐私采集**定位（不考虑账号体系、广告、后台遥测或强制云同步）。
+
+        Feature ideas are welcome! FretLogic follows an **offline-first, zero-telemetry** philosophy (no accounts, ads, background analytics, or mandatory cloud sync).
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: "功能分类 / Feature Category"
+      description: "选择最贴近该建议的功能领域 / Select the area that best fits your suggestion."
+      options:
+        - "和弦探索与指法生成 / Chord Explorer & Voicing Generation"
+        - "和声、五度圈与移调变调夹 / Harmony, Circle of Fifths & Capo"
+        - "进行实验室与声部连接 / Progression Lab & Voice Leading"
+        - "乐谱编辑器（六线谱 / 简谱 / 和弦谱） / Score Editor (TAB / Numbered Notation / Chord Sheet)"
+        - "离线音频转谱与曲谱导入 / Offline Audio-to-TAB & Score Import"
+        - "吉他音频合成与导出 / Guitar Audio Synth & Export"
+        - "界面、主题、无障碍与设置 / UI, Themes, Accessibility & Settings"
+        - "其他 / Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: "使用场景与痛点 / Problem Statement & Use Case"
+      description: "请说明你在练琴、编配、扒谱或记谱过程中遇到的具体痛点 / Describe the specific problem or workflow friction you encounter."
+      placeholder: "例如：在编辑指弹曲谱时，希望能够…… / e.g. While editing fingerstyle TABs, I often need to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "期望方案 / Proposed Solution"
+      description: "描述你期望的交互方式、乐理逻辑或输出效果 / Describe how you envision the feature working."
+      placeholder: "请描述期望的功能行为或界面交互 / Describe the desired behavior or UI interaction"
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "替代方案或参考示例 / Alternatives or References"
+      description: "可选：你目前使用的替代方法，或其他软件的交互参考、乐理标准记法、草图截图 / Optional: workarounds you currently use, references to notation standards, or mockups."
+      placeholder: "可选 / Optional"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: willingness
+    attributes:
+      label: "额外说明 / Additional Info"
+      options:
+        - label: "我已搜索现有 Issues，确认暂无重复建议 / I have searched existing issues for similar requests"
+          required: true
+        - label: "如果方案确定，我愿意提交 Pull Request 协助实现 / I am willing to help implement this via a Pull Request"
+          required: false
