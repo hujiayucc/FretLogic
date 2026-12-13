@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.core.score
 
 import com.hujiayucc.fretlogic.core.score.R
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
@@ -19,9 +20,7 @@ enum class ScoreStage(val label: Int) {
 open class ScoreIssue(val reason: Int, vararg val arguments: Any) : Exception()
 class ScoreOutputLimit(val partial: String) : ScoreIssue(R.string.ai_issue_limit)
 
-internal val scoreTechniques = setOf("PICK", "HAMMER", "PULL", "SLIDE", "SLIDE_IN", "SLIDE_OUT", "VIBRATO",
-    "STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN", "BEND_UP", "BEND_HALF_UP", "BEND_QUARTER", "BEND_UP_REL",
-    "BEND_HOLD_UP", "PREBEND_REL", "VIB_BEND_TAIL", "TAP", "TRILL", "HARMONIC", "PALM_MUTE", "LET_RING", "DEAD_NOTE")
+internal val scoreTechniques = TablatureTechnique.entries.mapTo(linkedSetOf()) { it.wireId }
 
 internal data class TranscribedPage(
     val inputPage: Int,

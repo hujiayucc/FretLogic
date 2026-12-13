@@ -113,6 +113,7 @@ internal fun applyScoreRepairs(draft: ConvertedScore, root: JsonObject, qualitie
                     event.copy(notes = listOf(note.copy(
                         velocity = velocity,
                         chordReference = chordReference,
+                        harmonicNodeFret = previous?.takeIf { it.art == note.art && it.fret == note.fret }?.harmonicNodeFret,
                         durationTicks = durationTicks
                     )))
                 }

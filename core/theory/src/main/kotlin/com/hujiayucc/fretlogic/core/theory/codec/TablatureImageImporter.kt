@@ -105,7 +105,8 @@ object TablatureImageImporter {
                 val tokenText = token.text.trim()
                 val dashedSpanMatch = dashedSpanToken.matchEntire(tokenText.lowercase())
                 techniqueFor(token.text)?.let { art ->
-                    val isSpanToken = art in setOf("VIBRATO", "PALM_MUTE", "LET_RING", "TRILL", "HARMONIC")
+                    val isSpanToken = art in setOf("VIBRATO", "PALM_MUTE", "LET_RING", "TRILL", "HARMONIC") ||
+                        TablatureTechnique.fromWireId(art)?.hasNode == true
                     val centerX = if (isSpanToken || dashedSpanMatch != null) token.left else (token.left + token.right) / 2f
                     val measureIndex = boundaries.indexOfFirst { (left, right) -> centerX >= left && centerX < right }
                     if (measureIndex >= 0 &&
@@ -262,8 +263,12 @@ object TablatureImageImporter {
         val pageEndMeasures = mutableListOf<Int>()
         var ignoredSum = 0
 
+        val combinedSpans = mutableListOf<TablatureTechniqueSpan>()
         for (preview in pages) {
             val s = preview.score
+            fun relocate(p: TablaturePosition) = p.copy(measure = measureOffset + p.measure,
+                tick = (p.tick.toFloat() * first.measureTicks / s.measureTicks).roundToInt().coerceIn(0, first.measureTicks - 1))
+            combinedSpans += s.techniqueSpans.map { it.copy(start = relocate(it.start), end = relocate(it.end)) }
             ignoredSum += preview.ignoredNumbers
             preview.confirmedRestMeasures.forEach { m -> combinedRestMeasures += measureOffset + m }
             for (event in s.events) {
@@ -297,8 +302,9 @@ object TablatureImageImporter {
             score = first.copy(
                 measureCount = measureOffset,
                 systemEndMeasures = systemEndMeasures,
+                techniqueSpans = combinedSpans,
                 events = completeMeasures(measureOffset, first.measureTicks, combinedEvents)
-            ),
+            ).also { it.validateTechniqueSpans() },
             ignoredNumbers = ignoredSum,
             confirmedRestMeasures = combinedRestMeasures,
             pageEndMeasures = pageEndMeasures

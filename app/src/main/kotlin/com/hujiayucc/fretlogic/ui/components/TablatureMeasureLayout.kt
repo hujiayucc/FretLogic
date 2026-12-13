@@ -21,7 +21,10 @@ internal fun layoutTabMeasures(
     numberedNotationMode: ScaleMode,
     numberedNotationPreferFlats: Boolean,
     text: TextMeasurer,
-    density: Density
+    density: Density,
+    annotations: TabAnnotations,
+    metrics: TabMetrics,
+    multiSelect: Boolean
 ): List<PrintedMeasure> {
     val byMeasure = score.events.groupBy { it.measure }
     val chordsByMeasure = score.chordMarks.groupBy { it.measure }
@@ -63,8 +66,10 @@ internal fun layoutTabMeasures(
                 } else {
                     half
                 }
-                leftHalfs[event.startTick] = maxOf(leftHalfs[event.startTick], half, sweepLeftHalf)
-                rightHalfs[event.startTick] = maxOf(rightHalfs[event.startTick], half)
+                val tick = (number - 1) * score.measureTicks + event.startTick
+                val (left, right) = metrics.reserve(tick, ink / 2f, annotations)
+                leftHalfs[event.startTick] = maxOf(left, half, sweepLeftHalf)
+                rightHalfs[event.startTick] = maxOf(right, half)
             }
             for ((tick, glyphs) in numberedNotation.columns) {
                 val sweepLanes = events.firstOrNull { it.startTick == tick }?.let {
@@ -100,13 +105,16 @@ internal fun layoutTabMeasures(
                 leftHalfs[mark.startTick] = maxOf(leftHalfs[mark.startTick], leftHalf)
                 rightHalfs[mark.startTick] = maxOf(rightHalfs[mark.startTick], rightHalf)
             }
+            if (multiSelect && activeOnsets.isNotEmpty()) rightHalfs[activeOnsets.last()] += 16.dp.toPx()
             val displayTicks = FloatArray(score.measureTicks) { Float.NaN }
             var x = 4.dp.toPx()
             for (onset in activeOnsets) {
                 displayTicks[onset] = x + leftHalfs[onset]
                 x += leftHalfs[onset] + rightHalfs[onset] + 8.dp.toPx()
             }
-            val contentWidth = if (activeOnsets.isEmpty()) minimumColumnWidth + 8.dp.toPx() else x - 4.dp.toPx()
+            val numberSpace = numberWidth + (if (multiSelect) 28.dp else 10.dp).toPx()
+            val contentWidth = maxOf(numberSpace,
+                if (activeOnsets.isEmpty()) minimumColumnWidth + 8.dp.toPx() else x - 4.dp.toPx())
             val ticks = buildInterpolatedTicks(score.measureTicks, contentWidth, displayTicks)
             PrintedMeasure(
                 number = number,

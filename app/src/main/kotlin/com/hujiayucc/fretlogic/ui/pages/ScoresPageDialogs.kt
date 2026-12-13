@@ -14,7 +14,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 
-internal data class TablatureCellPosition(val measure: Int, val tick: Int, val stringNumber: Int)
+internal data class TablatureCellPosition(val measure: Int, val tick: Int, val stringNumber: Int, val initialValue: String = "")
 internal data class TablatureChordPosition(val measure: Int, val tick: Int)
 internal val scoreSweepTechniques = setOf("STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN")
 

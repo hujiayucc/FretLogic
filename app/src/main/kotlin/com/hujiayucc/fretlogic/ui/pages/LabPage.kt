@@ -16,6 +16,9 @@ import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.theory.engine.*
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
+import com.hujiayucc.fretlogic.ui.score.TablatureTechniquePicker
 import com.hujiayucc.fretlogic.core.theory.model.*
 import com.hujiayucc.fretlogic.core.theory.model.ChordToneRole
 import com.hujiayucc.fretlogic.core.theory.registry.PresetCatalog
@@ -336,7 +339,34 @@ private fun TechniqueLibraryDialog(
                 TechniqueDemo(R.string.technique_let_ring) {
                     soundingStrings.maxByOrNull { it.midiNote!! }?.midiNote?.let(audio::playNote)
                 }
-                Text(stringResource(R.string.techniques_future_note), style = MaterialTheme.typography.bodySmall)
+                val lead = soundingStrings.maxByOrNull { it.midiNote!! }
+                if (tuning.stringCount == 6 && lead != null) {
+                    var choice by remember { mutableStateOf(TablatureTechnique.HAMMER) }
+                    Text(stringResource(R.string.techniques_future_note), style = MaterialTheme.typography.bodySmall)
+                    TablatureTechniquePicker(choice) { choice = it }
+                    TechniqueDemo(R.string.score_audition_note) {
+                        val capo = voicing.capo
+                        val fret = lead.displayFret(capo) ?: 0
+                        val demoFret = when (choice) {
+                            TablatureTechnique.HARMONIC -> 12
+                            TablatureTechnique.PULL, TablatureTechnique.SLIDE_DOWN -> fret.coerceAtMost(22)
+                            TablatureTechnique.HAMMER, TablatureTechnique.SLIDE_UP, TablatureTechnique.SLIDE,
+                            TablatureTechnique.LEGATO_SLIDE, TablatureTechnique.SLIDE_IN, TablatureTechnique.SLIDE_OUT,
+                            TablatureTechnique.GRACE_NOTE -> fret.coerceAtLeast(4)
+                            else -> fret
+                        }
+                        val note = TablatureNoteEvent(6 - lead.stringIndex, demoFret, choice.wireId)
+                        val phrase = techniquePhrase(note, bpm)
+                        val demo = if (!choice.isSweep) phrase else {
+                            val chord = soundingStrings.map { string ->
+                                note.copy(stringNumber = 6 - string.stringIndex, fret = string.displayFret(capo) ?: 0)
+                            }
+                            phrase.copy(events = listOf(phrase.events.single().copy(notes = chord)))
+                        }
+                        container.session.playbackPage = null
+                        audio.startTablature(demo, tuning, capo, countIn = false)
+                    }
+                }
                 TextButton(
                     onClick = { audio.stop(); dismiss() },
                     modifier = Modifier.align(Alignment.End)

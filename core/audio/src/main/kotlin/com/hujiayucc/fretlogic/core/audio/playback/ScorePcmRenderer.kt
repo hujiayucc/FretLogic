@@ -4,6 +4,9 @@ import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
+import com.hujiayucc.fretlogic.core.theory.codec.performanceEvents
+import com.hujiayucc.fretlogic.core.theory.codec.noteConnections
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.model.BeatActionType
@@ -36,7 +39,7 @@ class ScorePcmRenderer private constructor(
     private val chordShapes: List<IntArray>
 ) {
     private data class Pluck(val string: Int, val fret: Int, val art: ScoreSynth.Art, val velocity: Double,
-        val duration: Double, val delay: Double = 0.0, val pickPosition: Double? = null)
+        val duration: Double, val delay: Double = 0.0, val pickPosition: Double? = null, val auxFret: Int = -1)
     private val clampedSpeed = playbackSpeed.coerceIn(0.25f, 2.0f)
     private val framesPerTick = sampleRate * 60.0 / (baseBpm * clampedSpeed.toDouble()) / ticksPerBeat
     private val totalTicks = bars.toLong() * ticksPerBar
@@ -144,8 +147,7 @@ class ScorePcmRenderer private constructor(
                 if (!countIn && step == 0 && chordShapes.isNotEmpty()) synth.changeChord(chordShapes[index / ticksPerBar])
                 if (chordShapes.isEmpty() && plucks.isNotEmpty()) synth.dampUnused(plucks.fold(0) { mask, p -> mask or (1 shl p.string) })
                 for (p in plucks) {
-                    if (p.pickPosition != null) synth.pick(p.string, p.fret, p.duration, p.art, p.delay, p.velocity, p.pickPosition)
-                    else synth.trigger(p.string, p.fret, p.duration, p.art, p.delay, p.velocity)
+                    synth.pick(p.string, p.fret, p.duration, p.art, p.delay, p.velocity, p.pickPosition ?: 0.0, p.auxFret)
                 }
                 onTick(cursor, PlaybackTick(if (countIn) -1 else index / ticksPerBar, step,
                     plucks.mapTo(mutableSetOf()) { 6 - it.string }, countIn))
@@ -206,7 +208,7 @@ class ScorePcmRenderer private constructor(
                 val chord = ChordParser.parse(symbol) ?: return@getOrPut null
                 VoicingGenerator.generateShapeOnCapo(chord, tuning, capo, limit = 1).firstOrNull()
             }
-            val noteEvents = score.events.mapNotNull { event ->
+            val noteEvents = score.performanceEvents().mapNotNull { event ->
                 if (event.notes.isEmpty()) return@mapNotNull null
                 val resolvedNotes = event.notes.map { note ->
                     if (!note.chordReference) return@map note
@@ -223,10 +225,18 @@ class ScorePcmRenderer private constructor(
                 }
                 event.copy(notes = resolvedNotes)
             }
+            val frets = noteEvents.associateBy { (it.measure - 1) * score.measureTicks + it.startTick }
+            val slideSources = score.noteConnections().filter { it.art.contains("SLIDE") }.associate { span ->
+                val source = frets[span.start.absoluteTick(score.measureTicks)]
+                    ?.notes?.firstOrNull { it.stringNumber == span.start.stringNumber }
+                (span.end.absoluteTick(score.measureTicks) to span.end.stringNumber) to source?.fret
+            }
             val noteMap = noteEvents.groupBy {
                 (it.measure - 1) * score.measureTicks + it.startTick
             }.mapValues { (tick, events) ->
-                events.flatMap { tabPlucks(it, tuning, capo, tempo, score.ticksPerBeat, tick, clampedSpeed) }
+                events.flatMap { tabPlucks(it, tuning, capo, tempo, score.ticksPerBeat, tick, clampedSpeed) }.map { pluck ->
+                    slideSources[tick to pluck.string]?.let { pluck.copy(auxFret = it) } ?: pluck
+                }
             }
             return ScorePcmRenderer({ next, tone -> instrument(tuning, capo, next, tone, sampleRate) }, sampleRate, bank, brightness,
                 score.measureCount, startBarIndex, startTickInBar, score.measureTicks,
@@ -254,11 +264,12 @@ class ScorePcmRenderer private constructor(
                             pluck.copy(duration = durationByString[pluck.string] ?: pluck.duration)
                         }
                     } else {
-                        val technique = if (art == "TIE") ScoreSynth.Art.LET_RING else ScoreSynth.Art.valueOf(art)
+                        val technique = TablatureTechnique.fromWireId(art) ?: TablatureTechnique.PICK
                         // Written block chords keep their simultaneous attack, including on a re-struck string.
                         val position = if (art == "PICK" && event.notes.size > 1) 0.0 else null
                         notes.map {
-                            Pluck(it.stringNumber, it.fret, technique, it.velocity.toDouble(), duration(it), pickPosition = position)
+                            Pluck(it.stringNumber, it.fret, technique.synthArt(), technique.dynamics(it.velocity).toDouble(),
+                                duration(it), pickPosition = position, auxFret = it.harmonicNodeFret ?: -1)
                         }
                     }
                 }

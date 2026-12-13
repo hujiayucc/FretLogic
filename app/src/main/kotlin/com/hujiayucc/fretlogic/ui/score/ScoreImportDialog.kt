@@ -56,6 +56,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablaturePosition
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.data.ScoreImportMode
@@ -522,6 +523,23 @@ internal fun ScoreImportDialog(
                                 maximumFret = (container.preferences.soundBank.maxPlayableFret - (importedDocument?.instrument?.capo ?: container.preferences.capo))
                                     .coerceAtLeast(0),
                                 onEventChanged = { index, event ->
+                                    fun TablatureScoreEvent.at() = TablaturePosition(measure, startTick, notes.single().stringNumber)
+                                    val before = tablatureEvents[index]
+                                    val previous = before.at()
+                                    val next = event.at()
+                                    val oldArt = before.notes.single().art
+                                    val newArt = event.notes.single().art
+                                    if ((previous != next || oldArt != newArt) && original.techniqueSpans.isNotEmpty()) {
+                                        val spans = original.techniqueSpans.mapNotNull { span ->
+                                            when {
+                                                span.end == previous && oldArt != newArt -> null
+                                                span.start == previous.copy(stringNumber = null) && span.art == oldArt ->
+                                                    if (oldArt == newArt) span.copy(start = next.copy(stringNumber = null)) else null
+                                                else -> span.remap { if (it == previous) next else it }
+                                            }
+                                        }
+                                        tablaturePreview = tab.copy(score = original.copy(techniqueSpans = spans))
+                                    }
                                     tablatureEvents = tablatureEvents.toMutableList().also { it[index] = event }
                                 },
                                 onNoteAdded = { tablatureEvents = tablatureEvents + it },

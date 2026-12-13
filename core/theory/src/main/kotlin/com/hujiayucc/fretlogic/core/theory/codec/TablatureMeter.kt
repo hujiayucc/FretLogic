@@ -19,6 +19,7 @@ internal fun TablatureScore.changeMeter(numerator: Int, beatUnit: Int): Result<T
     val rescaledEvents = mutableListOf<TablatureScoreEvent>()
     val rescaledChordMarks = mutableListOf<TablatureChordMark>()
     val rescaledNumberedNotationMarks = mutableListOf<NumberedNotationScoreMark>()
+    val positions = mutableMapOf<TablaturePosition, TablaturePosition>()
     for (measure in 1..measureCount) {
         val (scaledEvents, scaledMarks, scaledNumberedNotationMarks) = rescaleSingleMeasureContent(
             targetMeasure = measure,
@@ -28,7 +29,8 @@ internal fun TablatureScore.changeMeter(numerator: Int, beatUnit: Int): Result<T
             sourceMeasureTicks = measureTicks,
             sourceBeatUnit = this.beatUnit,
             targetMeasureTicks = newMeasureTicks,
-            targetBeatUnit = beatUnit
+            targetBeatUnit = beatUnit,
+            positions = positions
         )
         rescaledEvents += scaledEvents
         rescaledChordMarks += scaledMarks
@@ -41,8 +43,25 @@ internal fun TablatureScore.changeMeter(numerator: Int, beatUnit: Int): Result<T
         measureTicks = newMeasureTicks,
         events = completeMeasures(measureCount, newMeasureTicks, rescaledEvents),
         chordMarks = rescaledChordMarks,
-        numberedNotationMarks = rescaledNumberedNotationMarks
-    )
+        numberedNotationMarks = rescaledNumberedNotationMarks,
+        techniqueSpans = techniqueSpans.rescaleSpans(positions, measureTicks, newMeasureTicks)
+    ).also { it.validateTechniqueSpans() }
+}
+
+internal fun List<TablatureTechniqueSpan>.rescaleSpans(
+    positions: Map<TablaturePosition, TablaturePosition>, sourceTicks: Int, targetTicks: Int, offset: Int = 0
+): List<TablatureTechniqueSpan> = map { span ->
+    fun scale(at: TablaturePosition): TablaturePosition {
+        val shifted = at.copy(measure = at.measure + offset)
+        if (sourceTicks == targetTicks) return shifted
+        // An onset may move past its rounded tick to avoid a same-string collision.
+        if (at.stringNumber != null) return positions.getValue(shifted)
+        return shifted.copy(tick = (at.tick.toFloat() * targetTicks / sourceTicks).roundToInt().coerceIn(0, targetTicks - 1))
+    }
+    val start = scale(span.start)
+    var end = scale(span.end)
+    if (start == end && start.stringNumber == null && start.tick + 1 < targetTicks) end = end.copy(tick = start.tick + 1)
+    span.copy(start = start, end = end)
 }
 
 internal fun rescaleSingleMeasureContent(
@@ -53,7 +72,8 @@ internal fun rescaleSingleMeasureContent(
     sourceMeasureTicks: Int,
     sourceBeatUnit: Int,
     targetMeasureTicks: Int,
-    targetBeatUnit: Int
+    targetBeatUnit: Int,
+    positions: MutableMap<TablaturePosition, TablaturePosition>
 ): Triple<List<TablatureScoreEvent>, List<TablatureChordMark>, List<NumberedNotationScoreMark>> {
     val lastTickByString = IntArray(7) { -1 }
     val notesAtTicks = mutableMapOf<Int, MutableList<TablatureNoteEvent>>()
@@ -67,6 +87,8 @@ internal fun rescaleSingleMeasureContent(
                 "The target time signature has too few beat slots for the measure notes"
             }
             lastTickByString[note.stringNumber] = tick
+            val source = TablaturePosition(targetMeasure, event.startTick, note.stringNumber)
+            positions[source] = source.copy(tick = tick)
             val scaledNote = note.durationTicks?.let { duration ->
                 val scaled = if (sourceBeatUnit == targetBeatUnit) {
                     duration

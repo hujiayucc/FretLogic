@@ -35,6 +35,23 @@ class TranscriptionScoreRebaserTest {
         next: TranscriptionConfig = config
     ) = TranscriptionScoreRebaser.rebase(base, edited, config, generated, next)
 
+    @Test fun techniqueEndpointsFollowNoteIdentitiesAndAmbiguityIsReported() {
+        val base = score().withNoteAt(1, 4, 1, TablatureNoteEvent(1, 5)).getOrThrow()
+        val start = TablaturePosition(1, 0, 1)
+        val span = TablatureTechniqueSpan("HAMMER", start, start.copy(tick = 4))
+        val region = TablatureTechniqueSpan("LET_RING", TablaturePosition(1, 0), TablaturePosition(1, 6))
+        val edited = base.copy(techniqueSpans = listOf(span, region))
+        val old = TranscriptionEditHistory(config = standard, score = base,
+            origins = listOf(NoteOrigin(1, 0, 1, listOf(0)), NoteOrigin(1, 4, 1, listOf(1))))
+        val fresh = old.copy(score = base.withMovedNote(1, 4, 1, 1, 7, TablatureNoteEvent(1, 5)).getOrThrow(),
+            origins = listOf(old.origins.first(), NoteOrigin(1, 7, 1, listOf(1))))
+        val result = assertIs<ScoreRebaseResult.Merged>(TranscriptionScoreRebaser.merge(old, edited, fresh))
+        assertTrue(span.copy(end = start.copy(tick = 7)) in result.score.techniqueSpans)
+        assertTrue(region in result.score.techniqueSpans)
+        val missing = fresh.copy(origins = fresh.origins.take(1))
+        assertIs<ScoreRebaseResult.Conflicts>(TranscriptionScoreRebaser.merge(old, edited, missing))
+    }
+
     @Test fun manualDeletionSurvivesTempoGridOffsetAndTimeSignatureRecompute() {
         val base = score()
         val edited = base.withNoteAt(1, 0, 1, null).getOrThrow()

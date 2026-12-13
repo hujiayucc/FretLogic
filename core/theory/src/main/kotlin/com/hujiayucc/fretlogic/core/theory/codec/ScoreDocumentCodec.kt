@@ -19,6 +19,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 data class TablatureDraftMetadata(
     val isAiDraft: Boolean = false,
@@ -56,12 +57,7 @@ sealed interface ImportedScoreDocument {
 /** Round-trip JSON encoder/decoder for `fretlogic-score` exports (both TAB and chord sheets). */
 object ScoreDocumentCodec {
     private val json = JsonProgressionCodec.json
-    private val validNoteArts = setOf(
-        "PICK", "HAMMER", "PULL", "SLIDE", "SLIDE_IN", "SLIDE_OUT", "VIBRATO",
-        "STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN", "BEND_UP", "BEND_HALF_UP",
-        "BEND_QUARTER", "BEND_UP_REL", "BEND_HOLD_UP", "PREBEND_REL", "VIB_BEND_TAIL",
-        "TAP", "TRILL", "HARMONIC", "PALM_MUTE", "LET_RING", "DEAD_NOTE", "TIE"
-    )
+    private val validNoteArts = TablatureTechnique.entries.mapTo(linkedSetOf()) { it.wireId }
     private val validEventArts = validNoteArts + "CHORD"
 
     fun looksLikeScoreJson(raw: String): Boolean {
@@ -118,6 +114,23 @@ object ScoreDocumentCodec {
                 }
             }
         }
+        if (tab.techniqueSpans.isNotEmpty()) putJsonArray("techniqueSpans") {
+            tab.techniqueSpans.forEach { span ->
+                addJsonObject {
+                    put("art", span.art)
+                    putJsonObject("start") {
+                        put("measure", span.start.measure)
+                        put("tick", span.start.tick)
+                        span.start.stringNumber?.let { put("stringNumber", it) }
+                    }
+                    putJsonObject("end") {
+                        put("measure", span.end.measure)
+                        put("tick", span.end.tick)
+                        span.end.stringNumber?.let { put("stringNumber", it) }
+                    }
+                }
+            }
+        }
         putJsonArray("events") {
             tab.events.forEach { event ->
                 addJsonObject {
@@ -134,6 +147,7 @@ object ScoreDocumentCodec {
                                 put("velocity", note.velocity)
                                 put("chordReference", note.chordReference)
                                 note.durationTicks?.let { put("durationTicks", it) }
+                                note.harmonicNodeFret?.let { put("harmonicNodeFret", it) }
                             }
                         }
                     }
@@ -225,6 +239,19 @@ object ScoreDocumentCodec {
                 require(numberedNotationMarks.distinctBy(NumberedNotationScoreMark::position).size == numberedNotationMarks.size) {
                     "Duplicate numbered-notation mark on the same beat"
                 }
+                val techniqueSpans = root.optional("techniqueSpans")?.let { require(it is JsonArray); it }.orEmpty().map { element ->
+                    val obj = element.jsonObject
+                    val art = obj.string("art") ?: error("Missing technique span art")
+                    fun readPosition(key: String): TablaturePosition {
+                        val position = obj[key]?.jsonObject ?: error("Missing technique span $key")
+                        return TablaturePosition(
+                            measure = position.int("measure") ?: error("Missing technique span measure"),
+                            tick = position.int("tick") ?: error("Missing technique span tick"),
+                            stringNumber = position.optional("stringNumber")?.let { requireNotNull(position.int("stringNumber")) }
+                        )
+                    }
+                    TablatureTechniqueSpan(art, readPosition("start"), readPosition("end"))
+                }
 
                 val events = (root["events"] as? JsonArray).orEmpty().mapNotNull { element ->
                     val obj = element.jsonObject
@@ -241,7 +268,10 @@ object ScoreDocumentCodec {
                         val velocity = (noteObj["velocity"] as? JsonPrimitive)?.floatOrNull ?: 0.85f
                         val chordReference = (noteObj["chordReference"] as? JsonPrimitive)?.booleanOrNull ?: false
                         val noteDuration = noteObj.int("durationTicks")
-                        TablatureNoteEvent(stringNumber, fret, noteArt, velocity, chordReference, noteDuration)
+                        val harmonicNodeFret = noteObj.optional("harmonicNodeFret")?.let {
+                            requireNotNull(noteObj.int("harmonicNodeFret"))
+                        }
+                        TablatureNoteEvent(stringNumber, fret, noteArt, velocity, chordReference, noteDuration, harmonicNodeFret)
                     }
                     if (notes.isEmpty()) {
                         require(art == "REST") { "Unsupported rest event technique: $art" }
@@ -265,7 +295,8 @@ object ScoreDocumentCodec {
                     chordMarks = chordMarks,
                     numberedNotationMarks = numberedNotationMarks
                 )
-                val validated = baseScore.withEditedEvents(events).getOrThrow()
+                val validated = baseScore.withEditedEvents(events).getOrThrow().copy(techniqueSpans = techniqueSpans)
+                validated.validateTechniqueSpans()
                 val noteMeasures = validated.events.filter { it.notes.isNotEmpty() }.mapTo(hashSetOf()) { it.measure }
                 val rests = (1..validated.measureCount).filterNot { it in noteMeasures }.toSet()
                 val isAiDraft = (root["isAiDraft"] as? JsonPrimitive)?.booleanOrNull == true

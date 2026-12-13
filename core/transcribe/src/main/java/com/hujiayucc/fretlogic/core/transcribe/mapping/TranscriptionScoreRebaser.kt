@@ -97,6 +97,8 @@ object TranscriptionScoreRebaser {
                         document.events.filter { it.measure < structural },
                     chordMarks = original.chordMarks.filter { it.measure >= structural } +
                         document.chordMarks.filter { it.measure < structural },
+                    techniqueSpans = original.techniqueSpans.filter { it.end.measure >= structural } +
+                        document.techniqueSpans.filter { it.end.measure < structural },
                     numberedNotationMarks = original.numberedNotationMarks.filter { it.measure >= structural } +
                         document.numberedNotationMarks.filter { it.measure < structural }
                 )
@@ -104,7 +106,8 @@ object TranscriptionScoreRebaser {
             val marked = mergeMarks(edited)
             val before = base.cells()
             val after = edited.cells()
-            val additions = mutableListOf<Pair<ManualNote, List<Int>>>()
+            val additions = mutableListOf<Triple<ManualNote, List<Int>, Cell>>()
+            val placements = mutableMapOf<Cell, Cell>()
             val tieIds = sources.filterKeys { before[it]?.art == "TIE" }.values.flatten().toSet()
             val changedTies = sources.filter { (cell, _) ->
                 before[cell]?.art == "TIE" && after[cell] != before[cell] && after[cell] != null
@@ -157,12 +160,12 @@ object TranscriptionScoreRebaser {
                     val (bar, tick) = anchor?.let { it.measure to it.tick } ?: position(cell.measure, time) ?: continue
                     val seconds = if (prior != null && prior.note.durationTicks == now.durationTicks) prior.duration
                         else now.durationTicks?.times(oldStep)
-                    additions += ManualNote(bar, tick, now, time, seconds) to ids
+                    additions += Triple(ManualNote(bar, tick, now, time, seconds), ids, cell)
                 }
             }
             val byTime = output.keys.groupBy { it.measure to it.tick }
                 .mapValues { (_, cells) -> cells.mapTo(mutableSetOf()) { it.string } }.toMutableMap()
-            for ((change, ids) in additions) {
+            for ((change, ids, sourceCell) in additions) {
                 // A rejected replacement must leave the inferred note in the candidate.
                 fun reject(reason: RecomputeConflictReason) {
                     conflict(reason, change.measure)
@@ -191,17 +194,60 @@ object TranscriptionScoreRebaser {
                 }
                 occupied += moved.stringNumber
                 val placed = moved.copy(durationTicks = duration)
-                output[cell.copy(string = moved.stringNumber)] = placed
+                val destination = cell.copy(string = moved.stringNumber)
+                placements[sourceCell] = destination
+                output[destination] = placed
                 preservedNotes += change.copy(note = placed)
             }
             val events = output.map { (cell, note) ->
                 TablatureScoreEvent(cell.measure, cell.tick, 1, note.art, listOf(note))
             }
-            val merged = marked.withEditedEvents(events).getOrThrow()
+            val merged = mergeSpans(edited, marked.withEditedEvents(events).getOrThrow(), placements, after)
             val history = fresh.copy(removedSources = removed, manualNotes = preservedNotes,
                 markTimes = markTimes, deletedChords = deletedChords)
             return if (conflicts.isEmpty()) ScoreRebaseResult.Merged(merged, history)
             else ScoreRebaseResult.Conflicts(merged, history, conflicts.map { RecomputeConflict(it.key, it.value) })
+        }
+
+        private fun mergeSpans(
+            edited: TablatureScore, score: TablatureScore,
+            placements: Map<Cell, Cell>, priorNotes: Map<Cell, TablatureNoteEvent>
+        ): TablatureScore {
+            if (edited.techniqueSpans.isEmpty()) return score
+            val byOnset = output.keys.groupBy { it.measure to it.tick }
+            fun endpoint(point: TablaturePosition): TablaturePosition? {
+                val string = point.stringNumber
+                if (string == null) {
+                    val previous = previousMarks[Triple(point.measure, point.tick, "staffTechnique")]
+                    val time = previous?.time ?: seconds(point.measure, point.tick)
+                    val (bar, tick) = position(point.measure, time) ?: return null
+                    markTimes += MarkTime(bar, tick, "staffTechnique", time)
+                    return TablaturePosition(bar, tick)
+                }
+                val cell = Cell(point.measure, point.tick, string)
+                val moved = placements[cell] ?: run {
+                    val ids = sources[cell].orEmpty()
+                    if (ids.isNotEmpty()) {
+                        ids.flatMap { newCells[it].orEmpty() }.distinct().singleOrNull()?.takeIf { hit ->
+                            hit in output && origins[hit].orEmpty().all { it in ids }
+                        }
+                    } else {
+                        val note = priorNotes[cell] ?: return null
+                        val at = position(point.measure, seconds(point.measure, point.tick)) ?: return null
+                        byOnset[at].orEmpty().singleOrNull { pitch(output.getValue(it), config) == pitch(note, old.config) }
+                    }
+                } ?: return null
+                return TablaturePosition(moved.measure, moved.tick, moved.string)
+            }
+            var result = score
+            val used = mutableSetOf<TablaturePosition>()
+            for (span in edited.techniqueSpans) {
+                val mapped = span.remap(::endpoint)
+                val updated = if (mapped != null && used.add(mapped.end)) result.withTechniqueSpan(mapped).getOrNull() else null
+                if (updated == null) conflict(RecomputeConflictReason.NOTE_POSITION_AMBIGUOUS, span.start.measure)
+                else result = updated
+            }
+            return result
         }
 
         private fun pitch(note: TablatureNoteEvent, cfg: TranscriptionConfig) =
@@ -213,7 +259,8 @@ object TranscriptionScoreRebaser {
                 val string = config.tuningMidi.size - i
                 val fret = midi - open - config.capoFret
                 if (string in 1..6 && string !in occupied && fret in 0..(config.maxFret - config.capoFret)) {
-                    note.copy(stringNumber = string, fret = fret)
+                    note.copy(stringNumber = string, fret = fret,
+                        harmonicNodeFret = note.harmonicNodeFret?.let { it + fret - note.fret })
                 } else null
             }
             return candidates.find { it.stringNumber == note.stringNumber } ?: candidates.singleOrNull()

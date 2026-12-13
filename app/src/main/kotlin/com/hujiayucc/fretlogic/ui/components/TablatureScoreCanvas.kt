@@ -2,6 +2,8 @@ package com.hujiayucc.fretlogic.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +47,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -73,6 +74,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.codec.performanceEvents
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.ui.shared.LocalWorkbenchPageActive
@@ -89,7 +91,7 @@ private data class InlineFretEntry(
     val stringNumber: Int,
     val x: Float,
     val y: Float,
-    val value: String = ""
+    val field: TextFieldState = TextFieldState()
 )
 
 @Composable
@@ -108,6 +110,7 @@ fun TablatureScoreCanvas(
     onEditChord: ((measure: Int, tick: Int) -> Unit)? = null,
     onEditCell: ((measure: Int, tick: Int, stringNumber: Int) -> Unit)? = null,
     onAddCell: ((measure: Int, tick: Int, stringNumber: Int, value: String) -> Unit)? = null,
+    onExpandCell: ((measure: Int, tick: Int, stringNumber: Int, draft: String) -> Unit)? = null,
     onInvalidFretInput: ((maxFret: Int) -> Unit)? = null,
     maximumFret: Int = 24,
     notationMode: TablatureNotationMode = TablatureNotationMode.TAB,
@@ -133,14 +136,22 @@ fun TablatureScoreCanvas(
     val theme = LocalFretLogicTheme.current
     val reduced = LocalReducedGraphicsEffects.current
     val text = rememberTextMeasurer()
+    val accent = remember(theme) { tabAccent(theme.accentColor, theme.boardText, theme.fretboardBg) }
+    val annotations = remember(score) { tabAnnotations(score) }
+    val printedScore = remember(score) { if (score.techniqueSpans.isEmpty()) score else score.copy(events = score.performanceEvents()) }
+    val annotationLabels = remember(annotations, text) {
+        annotations.all.map { it.label }.filter { it.isNotEmpty() }.distinct().associateWith {
+            text.measure(it, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold))
+        }
+    }
     val showNumberedNotation = notationMode == TablatureNotationMode.NUMBERED_NOTATION
     val numberedNotationMarkLabels = remember(score.numberedNotationMarks, showNumberedNotation, text) {
         if (showNumberedNotation) score.numberedNotationMarks.map { it.displayLabel() }.distinct().associateWith {
             text.measure(it, TextStyle(fontSize = 10.sp))
         } else emptyMap()
     }
-    val labels = remember(score, text) {
-        val noteLabels = score.events.flatMap { event ->
+    val labels = remember(printedScore, text) {
+        val noteLabels = printedScore.events.flatMap { event ->
             val connectedStrings = connectedSweepSpans(event).flatMapTo(hashSetOf()) { it.stringNumbers }
             event.notes.map { note ->
                 note.displayLabel(
@@ -156,7 +167,7 @@ fun TablatureScoreCanvas(
     }
     val barNumberWidths = remember(score.measureCount, text) {
         (1..score.measureCount).associateWith { number ->
-            text.measure(number.toString(), TextStyle(fontSize = 10.sp)).size.width.toFloat()
+            text.measure(number.toString(), TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold)).size.width.toFloat()
         }
     }
     val rhythmLabels = remember(score, notationMode, text) {
@@ -168,19 +179,28 @@ fun TablatureScoreCanvas(
     }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val gutter = 18.dp
+        val gutter = maxOf(18.dp, with(LocalDensity.current) { 14.sp.toDp() })
         val endMargin = 6.dp
         val density = LocalDensity.current
         val stringGap = with(density) { maxOf(15.dp, 15.sp.toDp()) }
+        val noteWidths = remember(labels) { labels.mapValues { it.value.size.width.toFloat() } }
+        val metrics = remember(density, annotationLabels, labels, text) {
+            with(density) {
+                val height = labels.values.maxOfOrNull { it.size.height.toFloat() } ?: 12.sp.toPx()
+                TabMetrics(1.dp.toPx(), height, maxOf(20.dp.toPx(), height + 4.dp.toPx()),
+                    annotationLabels.mapValues { (_, l) -> TabGlyphSize(l.size.width.toFloat(), l.size.height.toFloat()) },
+                    stringGap.toPx())
+            }
+        }
         val staffWidth = (maxWidth - gutter - endMargin).coerceAtLeast(0.dp)
         val availableWidth = with(density) { staffWidth.toPx().coerceAtLeast(1f) }
         val measures = remember(
-            score, labels, rhythmLabels, numberedNotationMarkLabels, barNumberWidths, showNumberedNotation,
+            printedScore, multiSelectEnabled, metrics, labels, rhythmLabels, numberedNotationMarkLabels, barNumberWidths, showNumberedNotation,
             numberedNotationMidiNote, numberedNotationTonicPitchClass, numberedNotationMode, numberedNotationPreferFlats, text, density
         ) {
-            layoutTabMeasures(score, labels, rhythmLabels, numberedNotationMarkLabels, barNumberWidths,
+            layoutTabMeasures(printedScore, labels, rhythmLabels, numberedNotationMarkLabels, barNumberWidths,
                 showNumberedNotation, numberedNotationMidiNote, numberedNotationTonicPitchClass,
-                numberedNotationMode, numberedNotationPreferFlats, text, density)
+                numberedNotationMode, numberedNotationPreferFlats, text, density, annotations, metrics, multiSelectEnabled)
         }
         val dynamicNotationSpans = remember(measures, showNumberedNotation) {
             if (showNumberedNotation) numberedNotationDynamicSpans(measures) else emptyList()
@@ -213,14 +233,13 @@ fun TablatureScoreCanvas(
         var nextEntryId by remember { mutableIntStateOf(0) }
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
-        fun finishInlineEntry() {
+        fun finishInlineEntry(commit: Boolean = false) {
             val entry = inlineEntry ?: return
-            val value = entry.value.uppercase()
-            val fret = value.toIntOrNull()
-            if (value == "X" || (fret != null && fret in 0..maximumFret)) {
+            inlineEntry = null
+            val value = entry.field.text.toString().uppercase()
+            if (commit && validInlineFret(value, maximumFret)) {
                 currentCellAdder.value?.invoke(entry.measure, entry.tick, entry.stringNumber, value)
             }
-            inlineEntry = null
             keyboardController?.hide()
             focusManager.clearFocus()
         }
@@ -301,9 +320,29 @@ fun TablatureScoreCanvas(
                             }
                     )?.kind == NumberedNotationMarkKind.SLUR_START
                 }
-                val rowHeight = 42.dp + stringGap * 5 + (numberedNotationGeometry?.let {
-                    with(density) { it.height.toDp() }
-                } ?: 44.dp)
+                val geometry = remember(rowMeasures, metrics, annotations, noteWidths) {
+                    layoutTabRow(rowMeasures, score.measureTicks, annotations, metrics, noteWidths)
+                }
+                val scroll = rememberScrollState()
+                val rowCanvasWidth = with(density) { rowWidth.toDp() + gutter + endMargin }
+                val cursorTick = active?.takeIf { it.barIndex in range }
+                LaunchedEffect(cursorTick?.barIndex, cursorTick?.stepIndex, availableWidth, rowMeasures) {
+                    if (cursorTick == null || rowWidth <= availableWidth + 1f) return@LaunchedEffect
+                    val i = cursorTick.barIndex - range.first
+                    val x = rowMeasures.take(i).sumOf { it.width.toDouble() }.toFloat() +
+                        (rowMeasures[i].ticks.getOrNull(cursorTick.stepIndex) ?: return@LaunchedEffect)
+                    if (x !in scroll.value.toFloat()..(scroll.value + availableWidth - metrics.minGap)) {
+                        scroll.scrollTo((x - availableWidth * 0.22f).roundToInt().coerceAtLeast(0))
+                    }
+                }
+                val stemDepth = with(density) { maxOf(17.dp.toPx(), geometry.noteHeight / 2f + 10.dp.toPx()) }
+                val rowHeight = with(density) {
+                    val lower = if (numberedNotationGeometry != null) geometry.noteHeight / 2f + 4.dp.toPx() + numberedNotationGeometry.height
+                        else if (notationMode == TablatureNotationMode.RHYTHM)
+                            stemDepth + 14.dp.toPx() + geometry.noteHeight / 2f + (rhythmLabels.values.maxOfOrNull { it.size.height } ?: 0) / 2f
+                        else stemDepth + 13.dp.toPx()
+                    (geometry.bottom + lower).toDp()
+                }
                 var inlineFieldHasFocus by remember(inlineEntry?.id) { mutableStateOf(false) }
                 val focusRequester = remember(range.first) { FocusRequester() }
                 val inputDescription = stringResource(R.string.score_cell_input_fret)
@@ -336,7 +375,7 @@ fun TablatureScoreCanvas(
                                     true
                                 }
                             }
-                            .then(if (interactive) Modifier.pointerInput(range, rowMeasures, score) {
+                            .then(if (interactive) Modifier.pointerInput(range, rowMeasures, score, geometry, maximumFret) {
                                 fun handleRowTouch(point: Offset, longPress: Boolean) {
                                     val activeEntry = inlineEntry
                                     val inputHalfWidth = with(density) { 20.dp.toPx() }
@@ -344,19 +383,17 @@ fun TablatureScoreCanvas(
                                     val inputBelongsToRow = activeEntry?.measure
                                         ?.let { it in (range.first + 1)..(range.last + 1) } == true
                                     if (inputBelongsToRow &&
-                                        point.x in (activeEntry.x - inputHalfWidth)..(activeEntry.x + with(density) { 48.dp.toPx() }) &&
+                                        point.x in (activeEntry.x - inputHalfWidth)..(activeEntry.x + with(density) { 118.dp.toPx() }) &&
                                         point.y in (activeEntry.y - inputHalfHeight)..(activeEntry.y + inputHalfHeight)
                                     ) return
 
                                     val left = gutter.toPx()
-                                    val right = size.width - endMargin.toPx()
-                                    val fit = minOf(1f, ((right - left) / rowWidth).coerceAtLeast(0f))
-                                    val top = 32.dp.toPx()
-                                    val gap = stringGap.toPx()
-                                    val chordHeaderBottom = top - gap / 2f
-                                    val headerTap = point.y < chordHeaderBottom
-                                    val stringIndex = ((point.y - top) / gap).roundToInt()
-                                    val stringCenter = top + stringIndex * gap
+                                    val right = left + rowWidth
+                                    val fit = 1f
+                                    val gap = geometry.minGap
+                                    val headerTap = point.y < geometry.headerHeight
+                                    val stringIndex = geometry.stringIndex(point.y)
+                                    val stringCenter = geometry.strings[stringIndex]
                                     val tappedString = (currentCellEditor.value != null || currentCellAdder.value != null) &&
                                         stringIndex in 0..5 && abs(point.y - stringCenter) <= gap / 2f
                                     val noteHitHalfWidth = minOf(inputHalfWidth, 13.dp.toPx())
@@ -443,8 +480,8 @@ fun TablatureScoreCanvas(
                                                         contentLocalX
                                                     }
                                                     val anchorX = (barLeft + anchorLocalX)
-                                                        .coerceIn(inputHalfWidth, (size.width - with(density) { 48.dp.toPx() }).coerceAtLeast(inputHalfWidth))
-                                                    val anchorY = top + stringIndex * gap
+                                                        .coerceIn(inputHalfWidth, (size.width - with(density) { 118.dp.toPx() }).coerceAtLeast(inputHalfWidth))
+                                                    val anchorY = stringCenter
                                                     inlineEntry = InlineFretEntry(
                                                         id = ++nextEntryId,
                                                         measure = measureNumber,
@@ -468,22 +505,22 @@ fun TablatureScoreCanvas(
                                     onTap = { point -> handleRowTouch(point, longPress = false) }
                                 )
                             } else Modifier)
-                        Box(Modifier.fillMaxWidth().height(rowHeight)) {
+                        Box(Modifier.horizontalScroll(scroll).width(rowCanvasWidth).height(rowHeight)) {
                         Canvas(rowModifier) {
                             val left = gutter.toPx()
-                            val right = size.width - endMargin.toPx()
-                            val fit = minOf(1f, ((right - left) / rowWidth).coerceAtLeast(0f))
-                            val top = 32.dp.toPx()
-                            val gap = stringGap.toPx()
-                            val bottom = top + 5 * gap
-                            val rhythmStemEnd = bottom + 17.dp.toPx()
+                            val right = left + rowWidth
+                            val fit = 1f
+                            val top = geometry.top
+                            val gap = geometry.minGap
+                            val bottom = geometry.bottom
+                            val rhythmStemEnd = bottom + stemDepth
                             drawRect(theme.fretboardBg)
                             for (string in 1..6) {
-                                val y = top + (string - 1) * gap
+                                val y = geometry.strings[string - 1]
                                 centerText(text, string.toString(), Offset(left / 2, y), theme.boardText, 10)
                                 drawLine(theme.stringColor, Offset(left, y), Offset(right, y), 1.dp.toPx())
                             }
-                            val accent = if (theme.isFretboardDark) Color(0xFF8DECDC) else Color(0xFF166A69)
+                            drawTabTechniques(geometry, left, annotationLabels, theme.boardText, theme.fretboardBg)
                             var barLeft = left
                             for ((offsetInRow, index) in range.withIndex()) {
                                 val bar = rowMeasures[offsetInRow]
@@ -501,9 +538,9 @@ fun TablatureScoreCanvas(
                                 drawLine(theme.boardText, Offset(barLeft, top), Offset(barLeft, bottom), 1.dp.toPx())
                                 val numberWidth = barNumberWidths[bar.number] ?: 12f
                                 val numberScale = minOf(1f, fit)
-                                val numberCenter = Offset(barLeft + (4.dp.toPx() + numberWidth / 2f) * numberScale, 8.dp.toPx())
+                                val numberCenter = Offset(barLeft + (4.dp.toPx() + numberWidth / 2f) * numberScale, geometry.headerHeight / 2f)
                                 val pillWidth = (numberWidth + 6.dp.toPx()) * numberScale
-                                val pillHeight = 13.dp.toPx() * numberScale
+                                val pillHeight = (geometry.headerHeight - 4.dp.toPx()) * numberScale
                                 drawRoundRect(
                                     color = if (isMultiSelected || isSingleSelected) accent.copy(alpha = 0.22f)
                                         else theme.boardText.copy(alpha = 0.08f),
@@ -524,18 +561,18 @@ fun TablatureScoreCanvas(
                                     val badgeRadius = 6.dp.toPx()
                                     val badgeCenter = Offset(
                                         (barLeft + barHighlightWidth - badgeRadius - 4.dp.toPx()).coerceAtLeast(barLeft + badgeRadius + 2.dp.toPx()),
-                                        9.dp.toPx()
+                                        geometry.headerHeight / 2f
                                     )
                                     if (isMultiSelected) {
                                         drawCircle(accent, badgeRadius, badgeCenter)
                                         drawLine(
-                                            Color.White,
+                                            theme.fretboardBg,
                                             badgeCenter + Offset(-2.6.dp.toPx(), 0.2.dp.toPx()),
                                             badgeCenter + Offset(-0.4.dp.toPx(), 2.4.dp.toPx()),
                                             1.6.dp.toPx()
                                         )
                                         drawLine(
-                                            Color.White,
+                                            theme.fretboardBg,
                                             badgeCenter + Offset(-0.4.dp.toPx(), 2.4.dp.toPx()),
                                             badgeCenter + Offset(2.8.dp.toPx(), -2.0.dp.toPx()),
                                             1.6.dp.toPx()
@@ -563,7 +600,7 @@ fun TablatureScoreCanvas(
                                     val label = labels.getValue(mark.displayLabel())
                                     val x = barLeft + bar.displayTicks[mark.startTick] * fit
                                     val inkSize = Size(label.size.width.toFloat(), label.size.height.toFloat())
-                                    val center = Offset(x, 13.dp.toPx())
+                                    val center = Offset(x, geometry.headerHeight / 2f)
                                     val origin = center - Offset(inkSize.width / 2f, inkSize.height / 2f)
                                     val markColor = if (mark == activePlayingMark) accent else theme.boardText
                                     scale(minOf(1f, fit), pivot = center) {
@@ -585,7 +622,7 @@ fun TablatureScoreCanvas(
                                             )
                                         )
                                         maxNoteInkWidth = maxOf(maxNoteInkWidth, label.size.width.toFloat())
-                                        val center = Offset(x, top + (note.stringNumber - 1) * gap)
+                                        val center = Offset(x, geometry.strings[note.stringNumber - 1])
                                         val playing = cursor?.stepIndex == event.startTick && 6 - note.stringNumber in cursor.activeStrings
                                         val inkSize = Size(label.size.width.toFloat(), label.size.height.toFloat())
                                         val origin = center - Offset(inkSize.width / 2, inkSize.height / 2)
@@ -599,8 +636,8 @@ fun TablatureScoreCanvas(
                                         val laneSpacing = 8.dp.toPx()
                                         for ((span, lane) in assignSweepLanes(spans)) {
                                             val arrowX = x - (maxNoteInkWidth / 2f + arrowGap + lane * laneSpacing) * noteScale
-                                            val topY = top + (span.topString - 1) * gap - gap * 0.34f
-                                            val bottomY = top + (span.bottomString - 1) * gap + gap * 0.34f
+                                            val topY = geometry.strings[span.topString - 1] - gap * 0.34f
+                                            val bottomY = geometry.strings[span.bottomString - 1] + gap * 0.34f
                                             val sweepPlaying = cursor?.stepIndex == event.startTick &&
                                                 span.stringNumbers.any { 6 - it in cursor.activeStrings }
                                             drawConnectedSweepArrow(
@@ -618,33 +655,30 @@ fun TablatureScoreCanvas(
                                     }
                                 }
                                 if (!showNumberedNotation) {
-                                    drawTabRhythm(bar, barLeft, fit, bottom, rhythmStemEnd,
+                                    drawTabRhythm(bar, barLeft, fit, bottom, rhythmStemEnd, geometry.noteHeight,
                                         score, notationMode, theme.boardText, text)
                                 }
                                 barLeft += bar.width * fit
                             }
                             drawLine(theme.boardText, Offset(right, top), Offset(right, bottom), 1.dp.toPx())
-                            numberedNotationGeometry?.let { geometry ->
+                            numberedNotationGeometry?.let { numbered ->
                                 drawNumberedNotationRow(rowMeasures, dynamicNotationSpans, notationConnections.incoming,
                                     notationConnections.outgoing,
-                                    left, bottom + 10.dp.toPx(), fit, geometry,
+                                    left, bottom + geometry.noteHeight / 2f + 4.dp.toPx(), fit, numbered,
                                     theme.boardText to accent, active, numberedNotationMarkLabels, text,
                                     score.measureCount, slurOpenAtStart)
                             }
                         }
                         inlineEntry?.takeIf { it.measure in (range.first + 1)..(range.last + 1) }?.let { entry ->
-                            val cursorColor = if (theme.isFretboardDark) Color(0xFF8DECDC) else Color(0xFF166A69)
-                            val normalized = entry.value.uppercase()
-                            val parsedFret = normalized.toIntOrNull()
-                            val canApplyEntry = normalized == "X" || (parsedFret != null && parsedFret in 0..maximumFret)
-                            val entryFieldState = remember(entry.id) { TextFieldState(entry.value) }
+                            val cursorColor = accent
+                            val entryFieldState = entry.field
+                            val normalized = entryFieldState.text.toString().uppercase()
+                            val canApplyEntry = validInlineFret(normalized, maximumFret)
                             val fretInputTransformation = remember(maximumFret) {
                                 InputTransformation {
                                     val upper = asCharSequence().toString().uppercase()
                                     val fret = upper.toIntOrNull()
-                                    if (upper.length <= 2 &&
-                                        (upper.isEmpty() || upper == "X" || (fret != null && fret in 0..maximumFret))
-                                    ) {
+                                    if (upper.isEmpty() || validInlineFret(upper, maximumFret)) {
                                         if (asCharSequence().toString() != upper) {
                                             replace(0, length, upper)
                                         }
@@ -654,12 +688,6 @@ fun TablatureScoreCanvas(
                                         }
                                         revertAllChanges()
                                     }
-                                }
-                            }
-                            LaunchedEffect(entry.id, entryFieldState.text) {
-                                val currentText = entryFieldState.text.toString()
-                                if (inlineEntry?.id == entry.id && inlineEntry?.value != currentText) {
-                                    inlineEntry = entry.copy(value = currentText)
                                 }
                             }
                             Row(
@@ -703,7 +731,7 @@ fun TablatureScoreCanvas(
                                         keyboardType = KeyboardType.Text,
                                         imeAction = ImeAction.Done
                                     ),
-                                    onKeyboardAction = { finishInlineEntry() }
+                                    onKeyboardAction = { finishInlineEntry(commit = true) }
                                 )
                                 if (canApplyEntry) {
                                     Text(
@@ -712,7 +740,7 @@ fun TablatureScoreCanvas(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
-                                            .clickable { finishInlineEntry() }
+                                            .clickable { finishInlineEntry(commit = true) }
                                             .padding(horizontal = 6.dp, vertical = 4.dp)
                                             .semantics { contentDescription = applyFretDescription }
                                     )
@@ -738,6 +766,21 @@ fun TablatureScoreCanvas(
                                             .semantics { contentDescription = quickXDescription }
                                     )
                                 }
+                                if (onExpandCell != null) {
+                                    val expandDescription = stringResource(R.string.tab_choose_technique)
+                                    Text("…", color = accent, modifier = Modifier
+                                        .clickable {
+                                            finishInlineEntry()
+                                            onExpandCell(entry.measure, entry.tick, entry.stringNumber, normalized)
+                                        }
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                        .semantics { contentDescription = expandDescription })
+                                }
+                                val cancel = stringResource(R.string.label_cancel)
+                                Text("✕", color = theme.boardText, modifier = Modifier
+                                    .clickable { finishInlineEntry() }
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    .semantics { contentDescription = cancel })
                             }
                         }
                     }

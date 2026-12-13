@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
+import com.hujiayucc.fretlogic.core.theory.codec.technique
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.ui.shared.OptionMenu
@@ -50,8 +52,6 @@ internal fun TablatureEventEditor(
     val frets = remember(maximumFret, chordReferenceOption) {
         (0..maximumFret).map(Int::toString) + chordReferenceOption
     }
-    val techniques = tablatureTechniqueOptions()
-    val techniqueOptions = techniques.map { it.second }
     val notesInMeasure = events.withIndex().filter { it.value.measure == measure }
     val occupied = notesInMeasure.mapTo(hashSetOf()) { (_, event) ->
         event.startTick * 6 + event.notes.single().stringNumber - 1
@@ -118,15 +118,26 @@ internal fun TablatureEventEditor(
                         }
                         OptionMenu("$fretLabelPrefix $fretLabel", frets, Modifier.weight(1f)) {
                             val updatedNote = if (it > maximumFret) {
-                                note.copy(fret = 0, chordReference = true)
+                                val type = note.technique
+                                val compatible = if (type.isConnection || type.isUnpitched || type.hasNode)
+                                    TablatureTechnique.PICK else type
+                                note.withTechnique(compatible).copy(fret = 0, chordReference = true)
                             } else {
-                                note.copy(fret = it, chordReference = false)
+                                note.copy(fret = it, chordReference = false,
+                                    harmonicNodeFret = note.harmonicNodeFret?.plus(it - note.fret))
                             }
                             onEventChanged(index, event.copy(notes = listOf(updatedNote)))
                         }
-                        val selected = techniques.firstOrNull { it.first == note.art }?.second ?: note.art
-                        OptionMenu(selected, techniqueOptions, Modifier.weight(1.4f)) {
-                            onEventChanged(index, event.copy(notes = listOf(note.copy(art = techniques[it].first))))
+                        TablatureTechniquePicker(note.technique, Modifier.weight(1.4f)) {
+                            onEventChanged(index, event.copy(notes = listOf(note.withTechnique(it))))
+                        }
+                    }
+                    if (note.technique.hasNode) HarmonicNodePicker(note.fret, note.harmonicNodeFret) {
+                        onEventChanged(index, event.copy(notes = listOf(note.copy(harmonicNodeFret = it))))
+                    }
+                    if (note.technique != TablatureTechnique.PICK) {
+                        TextButton({ onEventChanged(index, event.copy(notes = listOf(note.withTechnique(TablatureTechnique.PICK)))) }) {
+                            Text(stringResource(R.string.tab_clear_technique))
                         }
                     }
                 }
@@ -170,31 +181,3 @@ internal fun tablatureDurationOptions(score: TablatureScore, startTick: Int = 0)
         .distinctBy { it.first }
         .sortedByDescending { it.first }
 }
-
-@Composable
-internal fun tablatureTechniqueOptions(): List<Pair<String, String>> = listOf(
-    "PICK" to stringResource(R.string.score_import_art_pick),
-    "STRUM_DOWN" to stringResource(R.string.technique_strum_down),
-    "STRUM_UP" to stringResource(R.string.technique_strum_up),
-    "ARP_ROLL" to stringResource(R.string.score_art_roll_up),
-    "ARP_DOWN" to stringResource(R.string.score_art_roll_down),
-    "HAMMER" to stringResource(R.string.score_import_art_hammer),
-    "PULL" to stringResource(R.string.score_import_art_pull),
-    "SLIDE" to stringResource(R.string.score_import_art_slide),
-    "SLIDE_IN" to stringResource(R.string.score_import_art_slide_in),
-    "SLIDE_OUT" to stringResource(R.string.score_import_art_slide_out),
-    "VIBRATO" to stringResource(R.string.score_import_art_vibrato),
-    "BEND_UP" to stringResource(R.string.score_import_art_bend),
-    "BEND_QUARTER" to stringResource(R.string.score_import_art_bend_quarter),
-    "BEND_HALF_UP" to stringResource(R.string.score_import_art_bend_half),
-    "BEND_UP_REL" to stringResource(R.string.score_import_art_bend_rel),
-    "BEND_HOLD_UP" to stringResource(R.string.score_import_art_bend_hold),
-    "PREBEND_REL" to stringResource(R.string.score_import_art_prebend_rel),
-    "VIB_BEND_TAIL" to stringResource(R.string.score_import_art_vib_bend_tail),
-    "TAP" to stringResource(R.string.score_import_art_tap),
-    "TRILL" to stringResource(R.string.score_import_art_trill),
-    "HARMONIC" to stringResource(R.string.score_import_art_harmonic),
-    "PALM_MUTE" to stringResource(R.string.score_import_art_palm_mute),
-    "LET_RING" to stringResource(R.string.score_import_art_let_ring),
-    "DEAD_NOTE" to stringResource(R.string.score_import_art_dead)
-)

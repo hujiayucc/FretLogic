@@ -29,13 +29,10 @@ internal class ScoreCellActions(
         art: String,
         chordReference: Boolean,
         durationTicks: Int,
-        applyArtToBeat: Boolean = false
+        applyArtToBeat: Boolean = false,
+        edit: TabTechniqueEdit = TabTechniqueEdit()
     ) {
-        var score = editor.doc.tab ?: tab ?: return
-        if (originalNote != null && (tick != position.tick || stringNumber != position.stringNumber)) {
-            score = score.withNoteAt(position.measure, position.tick, position.stringNumber, null).getOrNull()
-                ?: return
-        }
+        val score = editor.doc.tab ?: tab ?: return
         if (chordReference && score.effectiveChordMarkFor(position.measure, tick) == null) {
             onError(R.string.score_chord_reference_missing)
             return
@@ -45,17 +42,13 @@ internal class ScoreCellActions(
             fret = fret,
             art = art,
             velocity = originalNote?.velocity ?: 0.85f,
-            chordReference = chordReference
+            chordReference = chordReference,
+            durationTicks = durationTicks,
+            harmonicNodeFret = edit.node
         )
-        val noteWithDuration = note.copy(durationTicks = durationTicks)
-        var updated = score.withNoteAt(position.measure, tick, stringNumber, noteWithDuration).getOrNull() ?: return
-        if (applyArtToBeat) {
-            val syncedEvents = updated.events.map { event ->
-                if (event.measure == position.measure && event.startTick == tick && event.notes.isNotEmpty()) {
-                    event.copy(notes = event.notes.map { existing -> existing.copy(art = art) })
-                } else event
-            }
-            updated = updated.withEditedEvents(syncedEvents).getOrNull() ?: return
+        val updated = score.editTabCell(position, originalNote, tick, note, applyArtToBeat, edit).getOrElse {
+            onError(R.string.tab_invalid)
+            return
         }
         applyTablatureUpdate(updated, selectedMeasure = position.measure)
         showCell(null)
@@ -64,7 +57,7 @@ internal class ScoreCellActions(
     fun addCellNote(measure: Int, tick: Int, stringNumber: Int, value: String) {
         val score = editor.doc.tab ?: tab ?: return
         val chordReference = value.equals("X", ignoreCase = true)
-        val fret = if (chordReference) 0 else value.toIntOrNull()?.takeIf { it in 0..maximumFret } ?: return
+        val fret = if (chordReference || value == "×") 0 else value.toIntOrNull()?.takeIf { it in 0..maximumFret } ?: return
         if (chordReference && score.effectiveChordMarkFor(measure, tick) == null) {
             onError(R.string.score_chord_reference_missing)
             return
@@ -79,7 +72,7 @@ internal class ScoreCellActions(
         val note = TablatureNoteEvent(
             stringNumber = stringNumber,
             fret = fret,
-            art = inheritedSweepArt,
+            art = if (value == "×") "DEAD_NOTE" else inheritedSweepArt,
             chordReference = chordReference,
             durationTicks = minOf(score.ticksPerBeat, score.measureTicks - tick).coerceAtLeast(1)
         )

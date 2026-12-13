@@ -31,6 +31,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.codec.TablaturePosition
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
@@ -339,27 +340,38 @@ internal fun ScoresPage(
         commit = ::applyTablatureUpdate
     )
 
-    fun auditionNoteOrChord(measure: Int, tick: Int, stringNumber: Int, fret: Int, chordReference: Boolean) {
-        if (scorePlaying) audio.stop()
-        if (chordReference) {
-            val mark = (doc.tab ?: tab)?.effectiveChordMarkFor(measure, tick) ?: return
-            val cached = referenceChordVoicings[mark.chordSymbol]
-            if (cached != null) {
-                cached.strings.getOrNull(tuning.stringCount - stringNumber)?.midiNote?.let(audio::playNote)
+    fun auditionNoteOrChord(measure: Int, tick: Int, note: TablatureNoteEvent, source: TablaturePosition?) {
+        stopScore()
+        val score = doc.tab ?: tab ?: return
+        val stringIndex = tuning.stringCount - note.stringNumber
+        if (stringIndex !in tuning.openMidiNotes.indices) return
+        fun play(fret: Int) {
+            if (note.art == "PICK" || tuning.stringCount != 6) {
+                audio.playNote(tuning.openMidiNotes[stringIndex] + scoreCapo + fret)
                 return
             }
-            val chord = ChordParser.parse(mark.chordSymbol, container.library.customChordQualities) ?: return
-            val capo = scoreCapo
-            scope.launch {
-                val voicing = calculate {
-                    VoicingGenerator.generateShapeOnCapo(chord, tuning, capo, limit = 1).firstOrNull()
-                } ?: return@launch
-                voicing.strings.getOrNull(tuning.stringCount - stringNumber)?.midiNote?.let(audio::playNote)
+            val previous = source?.let { at ->
+                score.events.firstOrNull { it.measure == at.measure && it.startTick == at.tick }
+                    ?.notes?.firstOrNull { it.stringNumber == at.stringNumber }?.fret
             }
+            session.playbackPage = null
+            audio.setScoreVolume(1f)
+            audio.startTablature(techniquePhrase(note.copy(fret = fret), bpm, previous), tuning, scoreCapo, countIn = false)
+        }
+        if (!note.chordReference) return play(note.fret)
+        val mark = score.effectiveChordMarkFor(measure, tick) ?: return
+        val cached = referenceChordVoicings[mark.chordSymbol]
+        if (cached != null) {
+            cached.strings.getOrNull(stringIndex)?.displayFret(scoreCapo)?.let(::play)
             return
         }
-        val openMidi = tuning.openMidiNotes.getOrNull(tuning.stringCount - stringNumber) ?: return
-        audio.playNote(openMidi + scoreCapo + fret)
+        val chord = ChordParser.parse(mark.chordSymbol, container.library.customChordQualities) ?: return
+        scope.launch {
+            val voicing = calculate {
+                VoicingGenerator.generateShapeOnCapo(chord, tuning, scoreCapo, limit = 1).firstOrNull()
+            } ?: return@launch
+            voicing.strings.getOrNull(stringIndex)?.displayFret(scoreCapo)?.let(::play)
+        }
     }
 
     val controls: @Composable () -> Unit = {
@@ -556,6 +568,10 @@ internal fun ScoresPage(
                 editingCell = TablatureCellPosition(measure, tick, stringNumber)
             },
             onAddCell = cells::addCellNote,
+            onExpandCell = { measure, tick, string, value ->
+                editor.focus(measure)
+                editingCell = TablatureCellPosition(measure, tick, string, value)
+            },
             onInvalidFretInput = { maxFret ->
                 Toast.makeText(context, resources.getString(R.string.score_fret_limit_hint, maxFret), Toast.LENGTH_SHORT).show()
             },

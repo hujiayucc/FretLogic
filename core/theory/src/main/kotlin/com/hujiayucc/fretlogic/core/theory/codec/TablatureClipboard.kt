@@ -1,18 +1,14 @@
 package com.hujiayucc.fretlogic.core.theory.codec
 
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
-import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
-import kotlinx.serialization.Serializable
-
 internal fun TablatureScore.copySelection(measures: Set<Int>): Result<TablatureMeasureClipboard> = runCatching {
     require(measures.isNotEmpty()) { "Select at least one measure" }
     require(measures.all { it in 1..measureCount })
     val ordered = measures.sorted()
-    val eventsByMeasure = events.filter { it.notes.isNotEmpty() }.groupBy { it.measure }
+    val eventsByMeasure = clearOrphanArts(techniqueSpans.filter { it.start.measure !in measures }).events
+        .filter { it.notes.isNotEmpty() }.groupBy { it.measure }
     val marksByMeasure = chordMarks.groupBy { it.measure }
     val numberedNotationMarksByMeasure = numberedNotationMarks.groupBy { it.measure }
+    val copiedMeasure = ordered.mapIndexed { index, measure -> measure to (index + 1) }.toMap()
     val slices = ordered.mapIndexed { index, measureNumber ->
         val barEvents = eventsByMeasure[measureNumber].orEmpty().map { event ->
             event.copy(measure = 0)
@@ -39,7 +35,12 @@ internal fun TablatureScore.copySelection(measures: Set<Int>): Result<TablatureM
         measureTicks = measureTicks,
         ticksPerBeat = ticksPerBeat,
         beatUnit = beatUnit,
-        slices = slices
+        slices = slices,
+        techniqueSpans = techniqueSpans.mapNotNull { span ->
+            val start = copiedMeasure[span.start.measure] ?: return@mapNotNull null
+            val end = copiedMeasure[span.end.measure] ?: return@mapNotNull null
+            span.copy(start = span.start.copy(measure = start), end = span.end.copy(measure = end))
+        }
     )
 }
 
@@ -51,7 +52,7 @@ internal fun TablatureScore.insertSelection(
     require(clipboard.slices.isNotEmpty())
     val insertCount = clipboard.slices.size
     val newMeasureCount = measureCount + insertCount
-    val (insertedEvents, insertedMarks, insertedNumberedNotationMarks) = materializeClipboard(
+    val (insertedEvents, insertedMarks, insertedNumberedNotationMarks, insertedTechniqueSpans) = materializeClipboard(
         clipboard = clipboard,
         startMeasure = afterMeasure + 1
     )
@@ -63,6 +64,12 @@ internal fun TablatureScore.insertSelection(
     }
     val shiftedNumberedNotationMarks = numberedNotationMarks.map { mark ->
         if (mark.measure > afterMeasure) mark.copy(measure = mark.measure + insertCount) else mark
+    }
+    val shiftedTechniqueSpans = techniqueSpans.map { span ->
+        fun shift(point: TablaturePosition) = if (point.measure > afterMeasure) {
+            point.copy(measure = point.measure + insertCount)
+        } else point
+        span.copy(start = shift(span.start), end = shift(span.end))
     }
     val updatedSystemEnds = when {
         systemEndMeasures.isEmpty() -> emptyList()
@@ -79,8 +86,9 @@ internal fun TablatureScore.insertSelection(
             .sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick }),
         numberedNotationMarks = (shiftedNumberedNotationMarks + insertedNumberedNotationMarks)
             .sortedWith(numberedNotationMarkOrder),
+        techniqueSpans = (shiftedTechniqueSpans + insertedTechniqueSpans).distinct(),
         events = completeMeasures(newMeasureCount, measureTicks, shiftedEvents + insertedEvents)
-    )
+    ).also { it.validateTechniqueSpans() }
 }
 
 internal fun TablatureScore.replaceSelection(
@@ -92,13 +100,17 @@ internal fun TablatureScore.replaceSelection(
     val endMeasure = startMeasure + clipboard.slices.size - 1
     val targetRange = startMeasure..endMeasure
     val newMeasureCount = maxOf(measureCount, endMeasure)
-    val (replacedEvents, replacedMarks, replacedNumberedNotationMarks) = materializeClipboard(
+    val (replacedEvents, replacedMarks, replacedNumberedNotationMarks, replacedTechniqueSpans) = materializeClipboard(
         clipboard = clipboard,
         startMeasure = startMeasure
     )
     val keptNumberedNotationMarks = numberedNotationMarks.filterNot { it.measure in targetRange }
-    val keptEvents = events.filter { it.measure !in targetRange && it.notes.isNotEmpty() }
+    val keptEvents = clearOrphanArts(techniqueSpans.filter { it.start.measure in targetRange }).events
+        .filter { it.measure !in targetRange && it.notes.isNotEmpty() }
     val keptMarks = chordMarks.filterNot { it.measure in targetRange }
+    val keptTechniqueSpans = techniqueSpans.filterNot { span ->
+        span.start.measure in targetRange || span.end.measure in targetRange
+    }
     val updatedSystemEnds = if (newMeasureCount > measureCount && systemEndMeasures.isNotEmpty()) {
         systemEndMeasures.filter { it < measureCount } + newMeasureCount
     } else {
@@ -111,17 +123,26 @@ internal fun TablatureScore.replaceSelection(
             .sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick }),
         numberedNotationMarks = (keptNumberedNotationMarks + replacedNumberedNotationMarks)
             .sortedWith(numberedNotationMarkOrder),
+        techniqueSpans = (keptTechniqueSpans + replacedTechniqueSpans).distinct(),
         events = completeMeasures(newMeasureCount, measureTicks, keptEvents + replacedEvents)
-    )
+    ).also { it.validateTechniqueSpans() }
 }
+
+private data class ClipboardContent(
+    val events: List<TablatureScoreEvent>,
+    val chords: List<TablatureChordMark>,
+    val marks: List<NumberedNotationScoreMark>,
+    val spans: List<TablatureTechniqueSpan>
+)
 
 private fun TablatureScore.materializeClipboard(
     clipboard: TablatureMeasureClipboard,
     startMeasure: Int
-): Triple<List<TablatureScoreEvent>, List<TablatureChordMark>, List<NumberedNotationScoreMark>> {
+): ClipboardContent {
     val outEvents = mutableListOf<TablatureScoreEvent>()
     val outMarks = mutableListOf<TablatureChordMark>()
     val outNumberedNotationMarks = mutableListOf<NumberedNotationScoreMark>()
+    val positions = mutableMapOf<TablaturePosition, TablaturePosition>()
     val sourceMeasureTicks = clipboard.measureTicks.coerceAtLeast(1)
     clipboard.slices.forEachIndexed { offset, slice ->
         val targetMeasure = startMeasure + offset
@@ -149,12 +170,14 @@ private fun TablatureScore.materializeClipboard(
                 sourceMeasureTicks = sourceMeasureTicks,
                 sourceBeatUnit = clipboard.beatUnit,
                 targetMeasureTicks = measureTicks,
-                targetBeatUnit = beatUnit
+                targetBeatUnit = beatUnit,
+                positions = positions
             )
             outEvents += scaledEvents
             outMarks += scaledMarks
             outNumberedNotationMarks += scaledNumberedNotationMarks
         }
     }
-    return Triple(outEvents, outMarks, outNumberedNotationMarks)
+    return ClipboardContent(outEvents, outMarks, outNumberedNotationMarks,
+        clipboard.techniqueSpans.rescaleSpans(positions, sourceMeasureTicks, measureTicks, startMeasure - 1))
 }

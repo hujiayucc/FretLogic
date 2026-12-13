@@ -12,7 +12,8 @@ data class TablatureNoteEvent(
     val velocity: Float = 0.85f,
     val chordReference: Boolean = false,
     /** Explicit per-note value in ticks. Null follows the onset's inferred duration. */
-    val durationTicks: Int? = null
+    val durationTicks: Int? = null,
+    val harmonicNodeFret: Int? = null
 )
 
 @Serializable
@@ -43,7 +44,8 @@ data class TablatureMeasureClipboard(
     val measureTicks: Int,
     val ticksPerBeat: Int,
     val beatUnit: Int,
-    val slices: List<TablatureMeasureSlice>
+    val slices: List<TablatureMeasureSlice>,
+    val techniqueSpans: List<TablatureTechniqueSpan> = emptyList()
 )
 
 @Serializable
@@ -59,7 +61,8 @@ data class TablatureScore(
     /** One-based final measure of each staff system in the source images. */
     val systemEndMeasures: List<Int> = emptyList(),
     val chordMarks: List<TablatureChordMark> = emptyList(),
-    val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList()
+    val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList(),
+    val techniqueSpans: List<TablatureTechniqueSpan> = emptyList()
 ) {
     fun beatStartTicks(): List<Int> {
         val ticksPerMeterBeat = ticksPerMeterBeat()
@@ -90,8 +93,22 @@ data class TablatureScore(
     }
 
     fun withEditedEvents(edited: List<TablatureScoreEvent>): Result<TablatureScore> = runCatching {
-        copy(events = completeMeasures(measureCount, measureTicks, edited))
+        val complete = completeMeasures(measureCount, measureTicks, edited)
+        copy(events = complete).reconcileConnections().also { it.validateTechniqueSpans() }
     }
+
+    fun withTechniqueSpan(span: TablatureTechniqueSpan): Result<TablatureScore> = runCatching {
+        val normalized = span
+        val updated = (techniqueSpans.filterNot { it.start == normalized.start && it.end == normalized.end } + normalized)
+            .sortedWith(compareBy<TablatureTechniqueSpan> { it.start.measure }
+                .thenBy { it.start.tick }.thenBy { it.start.stringNumber ?: 0 }
+                .thenBy { it.end.measure }.thenBy { it.end.tick })
+        copy(techniqueSpans = updated).also { it.validateTechniqueSpans() }
+    }
+
+    fun withoutTechniqueSpan(span: TablatureTechniqueSpan): TablatureScore = copy(
+        techniqueSpans = techniqueSpans.filterNot { it == span }
+    ).clearOrphanArts(techniqueSpans.filter { it == span })
 
     fun withNumberedNotationMark(mark: NumberedNotationScoreMark): Result<TablatureScore> = runCatching {
         val normalized = mark.validated(measureCount, measureTicks)
@@ -229,12 +246,13 @@ data class TablatureScore(
                 events = completeMeasures(1, measureTicks, emptyList()),
                 systemEndMeasures = systemEndMeasures.takeIf { it.isEmpty() } ?: listOf(1),
                 chordMarks = emptyList(),
-                numberedNotationMarks = emptyList()
+                numberedNotationMarks = emptyList(),
+                techniqueSpans = emptyList()
             )
         }
         val indexMap = keptMeasures.mapIndexed { idx, oldMeasure -> oldMeasure to (idx + 1) }.toMap()
         val newMeasureCount = keptMeasures.size
-        val shiftedEvents = events
+        val shiftedEvents = clearOrphanArts(techniqueSpans.filter { it.start.measure in measures }).events
             .filter { it.measure in indexMap && it.notes.isNotEmpty() }
             .map { event -> event.copy(measure = indexMap.getValue(event.measure)) }
         val shiftedSystemEnds = if (systemEndMeasures.isEmpty()) {
@@ -253,11 +271,15 @@ data class TablatureScore(
         val shiftedNumberedNotationMarks = numberedNotationMarks
             .filter { it.measure in indexMap }
             .map { mark -> mark.copy(measure = indexMap.getValue(mark.measure)) }
+        val shiftedTechniqueSpans = techniqueSpans.mapNotNull { span ->
+            span.remap { point -> indexMap[point.measure]?.let { point.copy(measure = it) } }
+        }
         copy(
             measureCount = newMeasureCount,
             systemEndMeasures = shiftedSystemEnds,
             chordMarks = shiftedChordMarks,
             numberedNotationMarks = shiftedNumberedNotationMarks,
+            techniqueSpans = shiftedTechniqueSpans,
             events = completeMeasures(newMeasureCount, measureTicks, shiftedEvents)
         )
     }
@@ -265,13 +287,17 @@ data class TablatureScore(
     fun withClearedMeasures(measures: Set<Int>): Result<TablatureScore> = runCatching {
         require(measures.isNotEmpty()) { "Select at least one measure" }
         require(measures.all { it in 1..measureCount })
-        val remainingEvents = events.filter { it.measure !in measures && it.notes.isNotEmpty() }
+        val remainingEvents = clearOrphanArts(techniqueSpans.filter { it.start.measure in measures }).events
+            .filter { it.measure !in measures && it.notes.isNotEmpty() }
         val remainingMarks = chordMarks.filterNot { it.measure in measures }
         val remainingNumberedNotationMarks = numberedNotationMarks.filterNot { it.measure in measures }
         copy(
             events = completeMeasures(measureCount, measureTicks, remainingEvents),
             chordMarks = remainingMarks,
-            numberedNotationMarks = remainingNumberedNotationMarks
+            numberedNotationMarks = remainingNumberedNotationMarks,
+            techniqueSpans = techniqueSpans.filterNot { span ->
+                span.start.measure in measures || span.end.measure in measures
+            }
         )
     }
 
@@ -302,7 +328,38 @@ data class TablatureScore(
                 notes = updatedNotes
             )
         }
-        copy(events = completeMeasures(measureCount, measureTicks, updatedEvents))
+        copy(events = completeMeasures(measureCount, measureTicks, updatedEvents)).reconcileConnections()
+    }
+
+    fun withMovedNote(
+        fromMeasure: Int,
+        fromTick: Int,
+        fromStringNumber: Int,
+        toMeasure: Int,
+        toTick: Int,
+        note: TablatureNoteEvent
+    ): Result<TablatureScore> = runCatching {
+        require(fromMeasure in 1..measureCount && toMeasure in 1..measureCount)
+        require(fromTick in 0 until measureTicks && toTick in 0 until measureTicks)
+        require(fromStringNumber in 1..6 && note.stringNumber in 1..6)
+        require(events.any { event ->
+            event.measure == fromMeasure && event.startTick == fromTick &&
+                event.notes.any { it.stringNumber == fromStringNumber }
+        }) { "No note exists at the source position" }
+        require(events.none { event ->
+            event.measure == toMeasure && event.startTick == toTick &&
+                event.notes.any { it.stringNumber == note.stringNumber } &&
+                (fromMeasure != toMeasure || fromTick != toTick || fromStringNumber != note.stringNumber)
+        }) { "The target string and tick are occupied" }
+        val from = TablaturePosition(fromMeasure, fromTick, fromStringNumber)
+        val to = TablaturePosition(toMeasure, toTick, note.stringNumber)
+        val moved = techniqueSpans.map { span ->
+            span.remap { if (it == from) to else it }!!
+        }
+        copy(techniqueSpans = emptyList())
+            .withNoteAt(fromMeasure, fromTick, fromStringNumber, null).getOrThrow()
+            .withNoteAt(toMeasure, toTick, note.stringNumber, note).getOrThrow()
+            .copy(techniqueSpans = moved).reconcileConnections().also { it.validateTechniqueSpans() }
     }
 
     fun withInsertedBeat(measure: Int, tick: Int): Result<TablatureScore> = runCatching {
@@ -343,18 +400,27 @@ data class TablatureScore(
                 mark.copy(startTick = mark.startTick + 1)
             } else mark
         }
+        val shiftedTechniqueSpans = techniqueSpans.map { span ->
+            fun shift(point: TablaturePosition) = if (point.measure == measure && point.tick >= tick) {
+                point.copy(tick = (point.tick + 1).coerceAtMost(measureTicks - 1))
+            } else point
+            span.copy(start = shift(span.start), end = shift(span.end))
+        }
         copy(
             events = completeMeasures(measureCount, measureTicks, shiftedEvents),
             chordMarks = shiftedChordMarks,
-            numberedNotationMarks = shiftedNumberedNotationMarks
-        )
+            numberedNotationMarks = shiftedNumberedNotationMarks,
+            techniqueSpans = shiftedTechniqueSpans
+        ).also { it.validateTechniqueSpans() }
     }
 
     fun withoutBeat(measure: Int, tick: Int): Result<TablatureScore> = runCatching {
         require(measure in 1..measureCount)
         require(tick in 0 until measureTicks)
 
-        val shiftedEvents = events.filterNot {
+        val shiftedEvents = clearOrphanArts(techniqueSpans.filter {
+            it.start.measure == measure && it.start.tick == tick
+        }).events.filterNot {
             it.measure == measure && it.startTick == tick
         }.filter { it.notes.isNotEmpty() }.map { event ->
             if (event.measure == measure && event.startTick > tick) {
@@ -375,11 +441,21 @@ data class TablatureScore(
                 mark.copy(startTick = mark.startTick - 1)
             } else mark
         }
+        val shiftedTechniqueSpans = techniqueSpans.mapNotNull { span ->
+            if ((span.start.measure == measure && span.start.tick == tick) ||
+                (span.end.measure == measure && span.end.tick == tick)
+            ) return@mapNotNull null
+            fun shift(point: TablaturePosition) = if (point.measure == measure && point.tick > tick) {
+                point.copy(tick = point.tick - 1)
+            } else point
+            span.copy(start = shift(span.start), end = shift(span.end))
+        }
         copy(
             events = completeMeasures(measureCount, measureTicks, shiftedEvents),
             chordMarks = shiftedChordMarks,
-            numberedNotationMarks = shiftedNumberedNotationMarks
-        )
+            numberedNotationMarks = shiftedNumberedNotationMarks,
+            techniqueSpans = shiftedTechniqueSpans
+        ).also { it.validateTechniqueSpans() }
     }
 }
 
@@ -405,6 +481,10 @@ internal fun completeMeasures(
                     "One note per string is allowed at each onset"
                 }
                 require(notes.all { it.stringNumber in 1..6 && it.fret in 0..24 })
+                require(notes.all { note ->
+                    note.harmonicNodeFret == null || note.technique.hasNode && !note.chordReference &&
+                        note.harmonicNodeFret in (note.fret + 1)..(note.fret + 24)
+                }) { "Invalid harmonic node" }
                 require(notes.all { it.durationTicks == null || it.durationTicks in 1..(measureTicks - tick) }) {
                     "A note value cannot extend beyond its measure"
                 }

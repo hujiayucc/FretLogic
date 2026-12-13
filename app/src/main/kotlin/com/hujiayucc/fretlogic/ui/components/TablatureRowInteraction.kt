@@ -25,3 +25,7 @@ internal fun PrintedMeasure.hitTick(
     val tickIndex = visibleNote?.startTick ?: nearbyColumnTick ?: mappedTick
     return tickIndex to (nearbyColumnTick != null)
 }
+
+internal fun validInlineFret(value: String, maximumFret: Int): Boolean =
+    value == "X" || value == "×" || (value.length in 1..2 && value.all { it in '0'..'9' } &&
+        value.toInt() in 0..maximumFret)

@@ -31,7 +31,11 @@ import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.core.transcribe.mapping.SamePitchStringSwitcher
 import com.hujiayucc.fretlogic.ui.score.tablatureDurationOptions
-import com.hujiayucc.fretlogic.ui.score.tablatureTechniqueOptions
+import com.hujiayucc.fretlogic.ui.score.TablatureTechniquePicker
+import com.hujiayucc.fretlogic.ui.score.HarmonicNodePicker
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
+import com.hujiayucc.fretlogic.core.theory.codec.TablaturePosition
+import com.hujiayucc.fretlogic.core.theory.codec.technique
 import com.hujiayucc.fretlogic.ui.shared.OptionMenu
 
 @Composable
@@ -42,7 +46,7 @@ internal fun TablatureCellEditorDialog(
     tuning: Tuning,
     capo: Int,
     referenceChordVoicings: Map<String, ChordVoicing>,
-    onAudition: (measure: Int, tick: Int, stringNumber: Int, fret: Int, chordReference: Boolean) -> Unit,
+    onAudition: (measure: Int, tick: Int, note: TablatureNoteEvent, source: TablaturePosition?) -> Unit,
     onInsertBeat: (TablatureCellPosition, Int) -> Unit,
     onDeleteBeat: (TablatureCellPosition, Int) -> Unit,
     onDeleteNote: (TablatureCellPosition) -> Unit,
@@ -55,7 +59,8 @@ internal fun TablatureCellEditorDialog(
         art: String,
         chordReference: Boolean,
         duration: Int,
-        applyArtToBeat: Boolean
+        applyArtToBeat: Boolean,
+        edit: TabTechniqueEdit
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -80,8 +85,8 @@ internal fun TablatureCellEditorDialog(
     val fretOptions = remember(maximumFret, chordReferenceOption) {
         (0..maximumFret).map(Int::toString) + chordReferenceOption
     }
-    val techniques = tablatureTechniqueOptions()
-    val techniqueLabels = techniques.map { it.second }
+    val incoming = cellScore.techniqueSpans.firstOrNull { it.end == cellPosition.position() }
+    val originalRange = cellScore.rangeForEditor(cellPosition.position())
     var selectedDuration by remember(cellPosition, originalNote, originalEventDuration) {
         mutableIntStateOf(originalEventDuration.coerceAtMost(cellScore.measureTicks - selectedTick).coerceAtLeast(1))
     }
@@ -89,13 +94,38 @@ internal fun TablatureCellEditorDialog(
         mutableIntStateOf(originalNote?.stringNumber ?: cellPosition.stringNumber)
     }
     var selectedFret by remember(cellPosition, originalNote) {
-        mutableIntStateOf(originalNote?.fret ?: 0)
+        mutableIntStateOf(originalNote?.fret ?: cellPosition.initialValue.toIntOrNull() ?: 0)
     }
     var selectedChordReference by remember(cellPosition, originalNote) {
-        mutableStateOf(originalNote?.chordReference == true)
+        mutableStateOf(originalNote?.chordReference ?: (cellPosition.initialValue == "X"))
     }
     var selectedArt by remember(cellPosition, originalNote) {
-        mutableStateOf(originalNote?.art ?: "PICK")
+        mutableStateOf(incoming?.art ?: originalRange?.art ?: originalNote?.art ?:
+            if (cellPosition.initialValue == "×") "DEAD_NOTE" else "PICK")
+    }
+    val articulation = TablatureTechnique.fromWireId(selectedArt) ?: TablatureTechnique.PICK
+    var nodeOffset by remember(cellPosition, originalNote) {
+        mutableStateOf(originalNote?.harmonicNodeFret?.let { it - originalNote.fret })
+    }
+    val node = nodeOffset?.takeIf { articulation.hasNode }?.plus(selectedFret)
+    var extend by remember(cellPosition) { mutableStateOf(originalRange != null) }
+    var endMeasure by remember(cellPosition) { mutableIntStateOf(originalRange?.end?.measure ?: cellPosition.measure) }
+    var endTick by remember(cellPosition) { mutableIntStateOf(originalRange?.end?.tick ?: (cellScore.measureTicks - 1)) }
+    val rangeEnd = if (extend && articulation.isRange) TablaturePosition(endMeasure, endTick) else null
+    val target = TablaturePosition(cellPosition.measure, selectedTick, selectedString)
+    val proposed = TablatureNoteEvent(selectedString, selectedFret, selectedArt, chordReference = selectedChordReference,
+        harmonicNodeFret = node)
+    val source = remember(cellScore, cellPosition, target, proposed) {
+        cellScore.connectionSource(cellPosition.position(), target, proposed)
+    }
+    val errorLabel = when {
+        target != cellPosition.position() && cellScore.events.any { event ->
+            event.measure == target.measure && event.startTick == selectedTick && event.notes.any { it.stringNumber == selectedString }
+        } -> R.string.tab_occupied
+        articulation.isConnection && source == null &&
+            !(target == cellPosition.position() && originalNote?.art == selectedArt && originalNote.fret == selectedFret) -> R.string.tab_invalid
+        rangeEnd != null && !cellScore.rangeAvailable(target, rangeEnd, originalRange) -> R.string.tab_range_conflict
+        else -> null
     }
     var applyArtToBeat by remember(cellPosition, originalNote) {
         mutableStateOf(false)
@@ -103,13 +133,23 @@ internal fun TablatureCellEditorDialog(
     val siblingNotesAtSelectedTick = cellScore.events.asSequence()
         .filter { it.measure == cellPosition.measure && it.startTick == selectedTick }
         .flatMap { it.notes.asSequence() }
-        .filterNot { it.stringNumber == selectedString }
+        .filterNot { it.stringNumber == selectedString ||
+            (selectedTick == cellPosition.tick && it.stringNumber == cellPosition.stringNumber) }
+        .filter { note ->
+            (note.technique.isSweep || note.art == "PICK") &&
+                cellScore.techniqueSpans.none { it.end == target.copy(stringNumber = note.stringNumber) }
+        }
         .toList()
     val totalStringsOnSelectedBeat = siblingNotesAtSelectedTick.size + 1
-    val showSyncBeatTechnique = siblingNotesAtSelectedTick.isNotEmpty() && (
-        selectedArt in scoreSweepTechniques || siblingNotesAtSelectedTick.any { it.art in scoreSweepTechniques }
-    )
-    val selectedTechnique = techniques.firstOrNull { it.first == selectedArt }?.second ?: selectedArt
+    val showSyncBeatTechnique = siblingNotesAtSelectedTick.isNotEmpty() && (articulation.isSweep ||
+        (selectedArt == "PICK" && siblingNotesAtSelectedTick.any { it.technique.isSweep }))
+    fun chooseTechnique(next: TablatureTechnique) {
+        applyArtToBeat = false
+        if (!next.hasNode) nodeOffset = null
+        if (!next.isRange) extend = false
+        if (next.hasNode || next.isUnpitched || next.isConnection) selectedChordReference = false
+        selectedArt = next.wireId
+    }
     val selectedFretLabel = if (selectedChordReference) chordReferenceOption else selectedFret.toString()
     val selectedDurationLabel = durationOptions.firstOrNull { it.first == selectedDuration }?.second
         ?: pluralStringResource(R.plurals.score_note_duration_ticks, selectedDuration, selectedDuration)
@@ -174,6 +214,9 @@ internal fun TablatureCellEditorDialog(
                         Modifier.weight(1.1f)
                     ) {
                         if (it > maximumFret) {
+                            if (articulation.isConnection || articulation.hasNode || articulation.isUnpitched) {
+                                chooseTechnique(TablatureTechnique.PICK)
+                            }
                             selectedChordReference = true
                             selectedFret = 0
                         } else {
@@ -181,16 +224,32 @@ internal fun TablatureCellEditorDialog(
                             selectedFret = it
                         }
                     }
-                    OptionMenu(selectedTechnique, techniqueLabels, Modifier.weight(1.4f)) {
-                        val chosenArt = techniques[it].first
-                        if (chosenArt != selectedArt && chosenArt in scoreSweepTechniques && siblingNotesAtSelectedTick.isNotEmpty()) {
-                            applyArtToBeat = true
-                        } else if (chosenArt !in scoreSweepTechniques && siblingNotesAtSelectedTick.none { n -> n.art in scoreSweepTechniques }) {
-                            applyArtToBeat = false
-                        }
-                        selectedArt = chosenArt
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TablatureTechniquePicker(articulation, Modifier.weight(1f), ::chooseTechnique)
+                    if (articulation != TablatureTechnique.PICK) {
+                        TextButton({ chooseTechnique(TablatureTechnique.PICK) }) { Text(stringResource(R.string.tab_clear_technique)) }
                     }
                 }
+                if (source != null) Text(stringResource(R.string.tab_source, source.measure,
+                    cellScore.beatPositionLabel(source.tick)), style = MaterialTheme.typography.bodySmall)
+                if (articulation.hasNode) HarmonicNodePicker(selectedFret, node) { nodeOffset = it?.minus(selectedFret) }
+                if (articulation.isRange) {
+                    FilterChip(selected = extend, onClick = { extend = !extend },
+                        label = { Text(stringResource(R.string.tab_range)) })
+                    if (extend) {
+                        Text(stringResource(R.string.tab_end))
+                        Row {
+                            OptionMenu(stringResource(R.string.score_import_tab_measure, endMeasure),
+                                (cellPosition.measure..cellScore.measureCount).map {
+                                    stringResource(R.string.score_import_tab_measure, it)
+                                }, Modifier.weight(1f)) { endMeasure = cellPosition.measure + it }
+                            OptionMenu(stringResource(R.string.score_import_tab_beat) + " " + beatTickOptions[endTick],
+                                beatTickOptions, Modifier.weight(1f)) { endTick = it }
+                        }
+                    }
+                }
+                if (errorLabel != null) Text(stringResource(errorLabel), color = MaterialTheme.colorScheme.error)
                 if (showSyncBeatTechnique) {
                     FilterChip(
                         selected = applyArtToBeat,
@@ -221,7 +280,7 @@ internal fun TablatureCellEditorDialog(
                 )
                 val previewNoteForSwitch = (originalNote ?: TablatureNoteEvent(selectedString, selectedFret, selectedArt))
                     .copy(stringNumber = selectedString, fret = selectedFret)
-                val samePitchAlternative = if (!selectedChordReference && selectedString in 1..tuning.stringCount) {
+                val samePitchAlternative = if (!selectedChordReference && !articulation.isUnpitched && selectedString in 1..tuning.stringCount) {
                     SamePitchStringSwitcher.nextAlternativePosition(
                         event = currentEventForSwitch,
                         targetNote = previewNoteForSwitch,
@@ -233,13 +292,7 @@ internal fun TablatureCellEditorDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton(
                         onClick = {
-                            onAudition(
-                                cellPosition.measure,
-                                selectedTick,
-                                selectedString,
-                                selectedFret,
-                                selectedChordReference
-                            )
+                            onAudition(cellPosition.measure, selectedTick, proposed, source)
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text(stringResource(R.string.score_audition_note)) }
@@ -249,13 +302,10 @@ internal fun TablatureCellEditorDialog(
                             samePitchAlternative?.let { alt ->
                                 selectedString = alt.stringNumber
                                 selectedFret = alt.fret
-                                onAudition(
-                                    cellPosition.measure,
-                                    selectedTick,
-                                    alt.stringNumber,
-                                    alt.fret,
-                                    false
-                                )
+                                onAudition(cellPosition.measure, selectedTick, proposed.copy(
+                                    stringNumber = alt.stringNumber, fret = alt.fret,
+                                    harmonicNodeFret = nodeOffset?.plus(alt.fret)
+                                ), null)
                             }
                         },
                         modifier = Modifier.weight(1f)
@@ -302,6 +352,7 @@ internal fun TablatureCellEditorDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = errorLabel == null,
                 onClick = {
                     onSave(
                         cellPosition,
@@ -312,7 +363,8 @@ internal fun TablatureCellEditorDialog(
                         selectedArt,
                         selectedChordReference,
                         selectedDuration,
-                        showSyncBeatTechnique && applyArtToBeat
+                        showSyncBeatTechnique && applyArtToBeat,
+                        TabTechniqueEdit(node, source, rangeEnd, originalRange)
                     )
                 }
             ) {

@@ -10,6 +10,9 @@ import com.hujiayucc.fretlogic.core.theory.model.RhythmPattern
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPatternId
 import com.hujiayucc.fretlogic.core.theory.model.RhythmStep
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
+import com.hujiayucc.fretlogic.core.theory.codec.performanceEvents
+import com.hujiayucc.fretlogic.core.theory.codec.technique
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.core.theory.registry.PresetCatalog
 import kotlin.math.roundToLong
@@ -36,7 +39,8 @@ object RhythmSequencer {
         val stringIndex: Int,
         val midiNote: Int,
         val velocity: Float,
-        val art: String,
+        val art: TablatureTechnique,
+        val nodeOffset: Int?,
         val duration: Double
     )
 
@@ -409,7 +413,7 @@ object RhythmSequencer {
         private val clampedBpm = bpm.coerceIn(40, 240)
         private val secondsPerTick = 60.0 / clampedBpm / ticksPerBeat
         private val countInTicks = if (countInEnabled) ticksPerBar else 0
-        private val notesByTick = score.events.flatMap { event ->
+        private val notesByTick = score.performanceEvents().flatMap { event ->
             val absoluteTick = (event.measure - 1) * ticksPerBar + event.startTick
             event.notes.mapNotNull { note ->
                 val stringIndex = tuning.stringCount - note.stringNumber
@@ -418,8 +422,10 @@ object RhythmSequencer {
                     tick = absoluteTick,
                     stringIndex = stringIndex,
                     midiNote = openMidi + note.fret + capo,
-                    velocity = note.velocity,
-                    art = note.art,
+                    velocity = note.technique.dynamics(note.velocity),
+                    art = note.technique,
+                    nodeOffset = if (note.technique == TablatureTechnique.HARMONIC) note.fret
+                        else note.harmonicNodeFret?.minus(note.fret),
                     duration = (note.durationTicks ?: event.durationTicks) * secondsPerTick
                 )
             }
@@ -511,10 +517,7 @@ object RhythmSequencer {
             val plucks = notesByTick[wrappedTick].orEmpty()
             if (releaseTick in releaseTicks) {
                 val legatoStrings = plucks.fold(0) { mask, pluck ->
-                    when (pluck.art) {
-                        "HAMMER", "PULL", "SLIDE", "LET_RING", "TIE" -> mask or (1 shl pluck.stringIndex)
-                        else -> mask
-                    }
+                    if (pluck.art.isConnection) mask or (1 shl pluck.stringIndex) else mask
                 }
                 synth.fadeOutAllActive(legatoStrings)
             }
@@ -530,6 +533,7 @@ object RhythmSequencer {
                     velocity = pluck.velocity,
                     stringIndex = pluck.stringIndex,
                     art = pluck.art,
+                    nodeOffset = pluck.nodeOffset,
                     duration = pluck.duration
                 )
             }

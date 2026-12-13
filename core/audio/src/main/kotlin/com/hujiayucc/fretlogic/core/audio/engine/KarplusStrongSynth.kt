@@ -3,6 +3,8 @@ package com.hujiayucc.fretlogic.core.audio.engine
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.audio.playback.OverdriveAmp
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique.*
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -220,72 +222,84 @@ class KarplusStrongSynth(
         }
     }
 
-    internal fun triggerTabNote(midi: Int, velocity: Float, stringIndex: Int, art: String, duration: Double) {
-        if (art == "DEAD_NOTE") {
-            triggerMute(stringIndex, (velocity * 0.85f).coerceIn(0.1f, 1.0f))
+    internal fun triggerTabNote(
+        midi: Int, velocity: Float, stringIndex: Int, art: TablatureTechnique, duration: Double, nodeOffset: Int?
+    ) {
+        if (art.isUnpitched) {
+            triggerMute(stringIndex, velocity * if (art == PERC_TAP) 0.55f else 0.85f)
             return
         }
-        val legato = art == "HAMMER" || art == "PULL" || art == "SLIDE" || art == "LET_RING"
         synchronized(lock) {
-            val previous = if (legato) voices.firstOrNull {
+            val previous = if (art.isConnection) voices.firstOrNull {
                 !it.recorded && it.active && !it.isFadingOut && it.stringIndex == stringIndex
             } else null
-            if (art == "LET_RING" && previous != null) {
+            if (art == TIE && previous?.midi == midi) return
+            if (previous != null && art != TIE) {
+                val glide = if (art == HAMMER || art == PULL) 0.004 else (duration * 0.45).coerceIn(0.012, 0.12)
+                setPitchMovement(previous, midi, glide, 0.0, MODE_SMOOTH)
+                previous.midi = midi
+                previous.velocityGain = maxOf(previous.velocityGain * 0.88f, velocity * 0.38f)
                 return
             }
-            val quietAttack = legato || art == "TAP"
+            val harmonic = art == HARMONIC || art.hasNode
             val initialMidi = when (art) {
-                "PREBEND_REL" -> midi + 2
-                "SLIDE_IN" -> (midi - 2).coerceAtLeast(24)
-                "HARMONIC" -> (midi + 12).coerceAtMost(96)
+                PREBEND, PREBEND_REL -> midi + 2
+                SLIDE_IN, GRACE_NOTE -> (midi - 2).coerceAtLeast(24)
+                HARMONIC, ARTIFICIAL_HARM, PINCH_HARM, TAPPED_HARM, SLAP_HARMONIC -> {
+                    val semitones = when (nodeOffset) {
+                        4, 9 -> 28
+                        5, 24 -> 24
+                        7, 19 -> 19
+                        else -> 12
+                    }
+                    midi + semitones - if (art == HARMONIC) nodeOffset ?: 0 else 0
+                }
                 else -> midi
             }
-            val voice = previous ?: run {
-                startNote(initialMidi, if (quietAttack || art == "HARMONIC") velocity * 0.72f else velocity,
-                    stringIndex, quietAttack, 0.0, useRecording = false)
-                voices.firstOrNull { it.active && !it.isFadingOut && it.stringIndex == stringIndex }
-                    ?: return
-            }
-            if (previous != null) {
-                if (art != "LET_RING") {
-                    val glide = if (art == "SLIDE") (duration * 0.45).coerceIn(0.012, 0.12) else 0.004
-                    setPitchMovement(voice, midi, glide, 0.0, MODE_SMOOTH)
-                    voice.velocityGain = maxOf(voice.velocityGain * 0.88f, velocity * 0.38f)
-                }
-            } else when (art) {
-                "HARMONIC" -> {
-                    voice.lpWeight = minOf(voice.lpWeight, 0.28f)
+            val quietAttack = art.isConnection || art == TAP
+            startNote(initialMidi, if (quietAttack || harmonic) velocity * 0.72f else velocity,
+                stringIndex, quietAttack, 0.0, useRecording = false)
+            val voice = voices.firstOrNull { it.active && !it.isFadingOut && it.stringIndex == stringIndex } ?: return
+            when (art) {
+                HARMONIC, ARTIFICIAL_HARM, PINCH_HARM, TAPPED_HARM, SLAP_HARMONIC -> {
+                    voice.lpWeight = minOf(voice.lpWeight, if (art == PINCH_HARM) 0.12f else 0.28f)
                     voice.feedbackRho = maxOf(voice.feedbackRho, 0.992f)
                 }
-                "PALM_MUTE" -> {
-                    voice.lpWeight = maxOf(voice.lpWeight, 0.74f)
+                PALM_MUTE, STACCATO -> {
+                    if (art == PALM_MUTE) voice.lpWeight = maxOf(voice.lpWeight, 0.74f)
                     voice.feedbackRho = (voice.feedbackRho * 0.93f).coerceIn(0.65f, 0.95f)
                 }
-                "SLIDE_IN" -> setPitchMovement(voice, midi, (duration * 0.35).coerceIn(0.025, 0.09), 0.0, MODE_SMOOTH)
-                "SLIDE_OUT" -> setPitchMovement(voice, (midi - 3).coerceAtLeast(24), duration.coerceIn(0.06, 0.45), 0.0, MODE_SMOOTH)
-                "BEND_HALF_UP" -> setPitchMovement(voice, midi + 1, (duration * 0.70).coerceIn(0.04, 0.50), 0.0, MODE_SMOOTH)
-                "BEND_UP" -> setPitchMovement(voice, midi + 2, (duration * 0.70).coerceIn(0.04, 0.50), 0.0, MODE_SMOOTH)
-                "BEND_UP_REL" -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.12, 1.50), 0.0, MODE_BEND_UP_REL)
-                "BEND_HOLD_UP" -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.15, 1.80), 0.0, MODE_BEND_HOLD_UP)
-                "PREBEND_REL" -> setPitchMovement(voice, midi, (duration * 0.65).coerceIn(0.06, 0.65), 0.0, MODE_SMOOTH)
-                "VIBRATO" -> setPitchMovement(voice, midi, 0.0, 0.22, MODE_SMOOTH)
-                "VIB_BEND_TAIL" -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.20, 1.80), 0.22, MODE_VIB_BEND_TAIL)
-                "TRILL" -> {
+                LET_RING -> voice.feedbackRho = maxOf(voice.feedbackRho, 0.998f)
+                SLIDE_IN, GRACE_NOTE -> setPitchMovement(voice, midi, (duration * 0.35).coerceIn(0.025, 0.09), 0.0)
+                SLIDE_OUT -> setPitchMovement(voice, (midi - 3).coerceAtLeast(24), duration.coerceIn(0.06, 0.45), 0.0)
+                BEND_HALF_UP, BEND_UP, BEND_QUARTER -> {
+                    val semitones = if (art == BEND_QUARTER) 0.5 else if (art == BEND_HALF_UP) 1.0 else 2.0
+                    setPitchMovement(voice, midi + semitones, (duration * 0.70).coerceIn(0.04, 0.50), 0.0)
+                }
+                BEND_UP_REL -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.12, 1.50), 0.0, MODE_BEND_UP_REL)
+                BEND_HOLD_UP -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.15, 1.80), 0.0, MODE_BEND_HOLD_UP)
+                PREBEND_REL -> setPitchMovement(voice, midi, (duration * 0.65).coerceIn(0.06, 0.65), 0.0)
+                VIBRATO, VIBRATO_WIDE -> setPitchMovement(voice, midi, 0.0, if (art == VIBRATO_WIDE) 0.5 else 0.22)
+                VIB_BEND_TAIL -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.20, 1.80), 0.22, MODE_VIB_BEND_TAIL)
+                TRILL -> {
                     setPitchMovement(voice, midi + 2, duration.coerceIn(0.15, 2.50), 0.0, MODE_TRILL)
                     voice.trillPeriodFrames = (sampleRate * 0.095).roundToInt().coerceAtLeast(64)
                 }
+                SLAP_STRUM -> triggerMute(-1, velocity * 0.5f)
+                PICK, GHOST_NOTE, ACCENT, TREMOLO, PREBEND, HAMMER, PULL, TIE, TAP, SLIDE, LEGATO_SLIDE,
+                SLIDE_DOWN, SLIDE_UP, DEAD_NOTE, PERC_SLAP, PERC_TAP, STRUM_UP, STRUM_DOWN, ARP_ROLL, ARP_DOWN -> Unit
             }
         }
     }
 
     private fun setPitchMovement(
         voice: VoiceSlot,
-        midi: Int,
+        midi: Number,
         seconds: Double,
         vibratoSemitones: Double,
         mode: Int = MODE_SMOOTH
     ) {
-        val frequency = 440.0 * 2.0.pow((midi - 69) / 12.0)
+        val frequency = 440.0 * 2.0.pow((midi.toDouble() - 69) / 12.0)
         voice.startDelay = voice.movingDelay.takeIf { it > 0.0 } ?: (voice.delaySamples + 1.0)
         voice.targetDelay = (sampleRate / frequency - (1.0 - voice.lpWeight)).coerceIn(3.0, MAX_DELAY_LEN - 3.0)
         voice.movingDelay = voice.startDelay
@@ -402,7 +416,7 @@ class KarplusStrongSynth(
                     position < 0.56 -> 1.0
                     else -> 1.0 - smoothStep((position - 0.56) / 0.44)
                 }
-                MODE_BEND_HOLD_UP -> if (position < 0.58) 0.0 else smoothStep((position - 0.58) / 0.42)
+                MODE_BEND_HOLD_UP -> smoothStep((position / 0.35).coerceAtMost(1.0))
                 MODE_VIB_BEND_TAIL -> if (position < 0.62) 0.0 else {
                     val t = smoothStep((position - 0.62) / 0.38)
                     localVibScale = 1.0 - t

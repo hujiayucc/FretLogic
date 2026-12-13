@@ -81,8 +81,12 @@ internal fun techniqueFor(text: String): String? {
         "vib", "vibrato", "~", "～" -> "VIBRATO"
         "tr", "trill" -> "TRILL"
         "pm", "p.m", "palm_mute" -> "PALM_MUTE"
-        "nh", "ah", "ph", "harm", "harmonic" -> "HARMONIC"
-        "let_ring", "letring", "let ring", "tie" -> "LET_RING"
+        "nh", "n.h", "harm", "harmonic" -> "HARMONIC"
+        "ah", "a.h" -> "ARTIFICIAL_HARM"
+        "ph", "p.h" -> "PINCH_HARM"
+        "th", "t.h" -> "TAPPED_HARM"
+        "let_ring", "letring", "let ring" -> "LET_RING"
+        "tie" -> "TIE"
         "dead", "mute" -> "DEAD_NOTE"
         else -> null
     }
@@ -97,8 +101,9 @@ internal fun applyTechniques(notes: List<RawNote>, rawMarkers: List<TechniqueMar
 
     // Pass 1: Explicit single-note SLIDE_IN, SLIDE_OUT, and non-span HARMONIC hints
     for (marker in sortedMarkers) {
-        val isHarmonicSpan = marker.art == "HARMONIC" && marker.spanEndX != null && marker.spanEndX > marker.x + spacing * 1.5f
-        if (marker.art !in setOf("SLIDE_IN", "SLIDE_OUT", "HARMONIC") || isHarmonicSpan) continue
+        val isHarmonic = marker.art == "HARMONIC" || TablatureTechnique.fromWireId(marker.art)?.hasNode == true
+        val isHarmonicSpan = isHarmonic && marker.spanEndX != null && marker.spanEndX > marker.x + spacing * 1.5f
+        if ((!isHarmonic && marker.art !in setOf("SLIDE_IN", "SLIDE_OUT")) || isHarmonicSpan) continue
         val pool = if (marker.stringNumber != null) {
             notes.filter { it.stringNumber == marker.stringNumber }
         } else notes
@@ -192,7 +197,7 @@ internal fun applyTechniques(notes: List<RawNote>, rawMarkers: List<TechniqueMar
         applied[pair.second] = when {
             pair.second.fret > pair.first.fret -> "HAMMER"
             pair.second.fret < pair.first.fret -> "PULL"
-            else -> "LET_RING"
+            else -> "TIE"
         }
     }
 
@@ -215,7 +220,7 @@ internal fun applyTechniques(notes: List<RawNote>, rawMarkers: List<TechniqueMar
     }
 
     // Pass 3: Bind multi-note spans (PALM_MUTE, LET_RING, TRILL, dashed HARMONIC) and individual bends / remaining techniques
-    val spanArts = setOf("PALM_MUTE", "LET_RING", "TRILL", "HARMONIC")
+    val spanArts = setOf("PALM_MUTE", "LET_RING", "TRILL", "HARMONIC", "ARTIFICIAL_HARM", "PINCH_HARM", "TAPPED_HARM")
     val bendArts = setOf("BEND_UP", "BEND_UP_REL", "BEND_HOLD_UP", "PREBEND_REL", "BEND_HALF_UP", "BEND_QUARTER", "VIB_BEND_TAIL")
     val skipArts = setOf("HAMMER", "PULL", "SLIDE", "SLIDE_IN", "SLIDE_OUT", "SLUR_ARC", "VIBRATO", "SPAN_DASH")
     for (marker in sortedMarkers) {
@@ -227,7 +232,7 @@ internal fun applyTechniques(notes: List<RawNote>, rawMarkers: List<TechniqueMar
             }.forEach { note -> applied[note] = marker.art }
             continue
         }
-        if (marker.art == "HARMONIC") continue
+        if (marker.art == "HARMONIC" || TablatureTechnique.fromWireId(marker.art)?.hasNode == true) continue
         val isBend = marker.art in bendArts
         val maxRightSpan = if (isBend && endX != null) maxOf(spacing * 5.0f, endX - marker.x + spacing) else spacing * 5.0f
         val anchor = notes.filter { note ->

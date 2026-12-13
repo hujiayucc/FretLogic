@@ -30,11 +30,11 @@ final class ScoreSynth {
     }
     private enum Mic { BALANCED, CLOSE, ROOM }
     enum Art {
-        REST, PICK, PALM_MUTE, DEAD_NOTE, CHUCK_MUTE, STACCATO,
+        REST, PICK, TIE, PALM_MUTE, DEAD_NOTE, CHUCK_MUTE, STACCATO,
         HAMMER, PULL, TAP, SLIDE, SHIFT_SLIDE, SLIDE_IN,
         SLIDE_OUT, BEND_QUARTER, BEND_HALF_UP, BEND_UP, BEND_1_5_UP, BEND_UP_REL,
-        PREBEND_REL, BEND_HOLD_UP, VIBRATO, VIB_BEND_TAIL, TREMOLO, TRILL,
-        CHORD, ARP_ROLL, ARP_DOWN, RASGUEADO, HARMONIC, ARTIFICIAL_HARM,
+        PREBEND, PREBEND_REL, BEND_HOLD_UP, VIBRATO, VIBRATO_WIDE, VIB_BEND_TAIL, TREMOLO, TRILL,
+        CHORD, ARP_ROLL, ARP_DOWN, RASGUEADO, HARMONIC, ARTIFICIAL_HARM, PINCH_HARM,
         TAPPED_HARM, PERC_KICK, PERC_SLAP, PERC_TAP, SLAP_STRUM, GRACE_NOTE,
         LET_RING, FRET_NOISE, PICK_SCRAPE, SLAP_HARMONIC
     }
@@ -397,7 +397,7 @@ final class ScoreSynth {
             nextRetriggerSec = 1e9;
             currentVelocity = Math.max(0.05, Math.min(1.5, velocity));
 
-            boolean harmonic = (art == Art.HARMONIC || art == Art.ARTIFICIAL_HARM ||
+            boolean harmonic = (art == Art.HARMONIC || art == Art.ARTIFICIAL_HARM || art == Art.PINCH_HARM ||
                              art == Art.TAPPED_HARM || art == Art.SLAP_HARMONIC);
             letRing = (art == Art.LET_RING || harmonic);
 
@@ -415,15 +415,17 @@ final class ScoreSynth {
             double openMidi = (double)(openMidiBase + capoSemitones);
             double baseMidi = openMidi + Math.max(0, fret);
 
+            if (art == Art.PREBEND) baseMidi += 2.0;
             if (art == Art.HARMONIC) {
                 if (fret == 12) baseMidi = openMidi + 12.0;
                 else if (fret == 7 || fret == 19) baseMidi = openMidi + 19.01955;
                 else if (fret == 5) baseMidi = openMidi + 24.0;
                 else if (fret == 4 || fret == 9) baseMidi = openMidi + 27.86314;
-            } else if (art == Art.ARTIFICIAL_HARM || art == Art.TAPPED_HARM || art == Art.SLAP_HARMONIC) {
+            } else if (art == Art.ARTIFICIAL_HARM || art == Art.PINCH_HARM || art == Art.TAPPED_HARM || art == Art.SLAP_HARMONIC) {
                 int nodeOffset = (auxFret > fret) ? (auxFret - fret) : 12;
                 if (nodeOffset == 7 || nodeOffset == 19) baseMidi = openMidi + fret + 19.01955;
-                else if (nodeOffset == 5) baseMidi = openMidi + fret + 24.0;
+                else if (nodeOffset == 5 || nodeOffset == 24) baseMidi = openMidi + fret + 24.0;
+                else if (nodeOffset == 4 || nodeOffset == 9) baseMidi = openMidi + fret + 27.86314;
                 else baseMidi = openMidi + fret + 12.0;
             }
 
@@ -465,11 +467,11 @@ final class ScoreSynth {
                                        art == Art.BEND_QUARTER || art == Art.BEND_HALF_UP ||
                                        art == Art.BEND_UP || art == Art.BEND_1_5_UP ||
                                        art == Art.BEND_UP_REL || art == Art.PREBEND_REL ||
-                                       art == Art.BEND_HOLD_UP || art == Art.VIBRATO ||
+                                       art == Art.BEND_HOLD_UP || art == Art.VIBRATO || art == Art.VIBRATO_WIDE ||
                                        art == Art.VIB_BEND_TAIL || art == Art.TREMOLO ||
                                        art == Art.TRILL || art == Art.STACCATO);
 
-            if (instType.recordings != null && !harmonic && art != Art.DEAD_NOTE && art != Art.TREMOLO) {
+            if (instType.recordings != null && !harmonic && art != Art.DEAD_NOTE && art != Art.TREMOLO && art != Art.TAP) {
                 boolean legato = art == Art.HAMMER || art == Art.PULL || art == Art.SLIDE || art == Art.SHIFT_SLIDE;
                 recording.start(instType.recordings, baseMidi, sampleRate, currentVelocity,
                                 brightnessOffset, pickPositionOffset, legato, art == Art.PALM_MUTE);
@@ -512,8 +514,8 @@ final class ScoreSynth {
                 double a = 0.0;
                 double tau = 1.0;
                 if (harmonic) {
-                    if (k == 1) a = 0.95;
-                    else if (k == 2) a = 0.26;
+                    if (k == 1) a = (art == Art.PINCH_HARM) ? 0.66 : 0.95;
+                    else if (k == 2) a = (art == Art.PINCH_HARM) ? 0.65 : 0.26;
                     else if (k == 3) a = 0.09;
                     tau = baseSustain / (1.0 + 0.35 * (k - 1));
                 } else if (art == Art.PALM_MUTE) {
@@ -637,9 +639,7 @@ final class ScoreSynth {
                 return targetMidi + bendSemis;
             }
             if (currentArt == Art.BEND_HOLD_UP) {
-                if (p < 0.12) return targetMidi + 0.8 * (1.0 - p / 0.12);
-                if (p < 0.78) return targetMidi + 0.14 * Math.sin(2.0 * PI * 5.4 * (ageSec - 0.12 * noteDurSec));
-                double bp = (p - 0.78) / 0.22;
+                double bp = Math.min(1.0, p / 0.35);
                 return targetMidi + 2.0 * (bp * bp * (3.0 - 2.0 * bp));
             }
             if (currentArt == Art.VIB_BEND_TAIL) {
@@ -650,9 +650,9 @@ final class ScoreSynth {
                 double bp = (p - 0.76) / 0.24;
                 return targetMidi + 2.0 * (bp * bp * (3.0 - 2.0 * bp));
             }
-            if (currentArt == Art.VIBRATO) {
+            if (currentArt == Art.VIBRATO || currentArt == Art.VIBRATO_WIDE) {
                 double onset = Math.min(1.0, Math.max(0.0, (ageSec - 0.08) / 0.22));
-                return targetMidi + onset * 0.21 * Math.sin(2.0 * PI * 5.5 * ageSec);
+                return targetMidi + onset * (currentArt == Art.VIBRATO_WIDE ? 0.50 : 0.21) * Math.sin(2.0 * PI * 5.5 * ageSec);
             }
             if (currentArt == Art.TRILL) {
                 int cycle = (int)(ageSec / 0.052);
@@ -809,7 +809,27 @@ final class ScoreSynth {
     }
 
     void pick(int string, int fret, double duration, Art art, double delay, double velocity, double pickPosition) {
+        pick(string, fret, duration, art, delay, velocity, pickPosition, -1);
+    }
+
+    void pick(int string, int fret, double duration, Art art, double delay, double velocity, double pickPosition, int auxFret) {
         GuitarString ringing = strings[string];
+        if (art == Art.TIE) {
+            if (ringing.active && ringing.currentFret == fret) {
+                ringing.noteDurSec = Math.max(ringing.noteDurSec, ringing.ageSec + duration);
+                ringing.dampRate = 1.0;
+                return;
+            }
+            // A seek can begin at a continuation without a voice to extend.
+            art = Art.PICK;
+        }
+        if (art == Art.PERC_TAP || art == Art.PERC_SLAP || art == Art.SLAP_STRUM || art == Art.SLAP_HARMONIC) {
+            percussion.trigger(art, velocity);
+            if (art == Art.PERC_TAP || art == Art.PERC_SLAP) return;
+        }
+        if (!ringing.active && auxFret < 0 && (art == Art.SLIDE || art == Art.SHIFT_SLIDE)) {
+            auxFret = Math.max(0, fret - 2);
+        }
         if (ringing.active) {
             strings[string] = previous[string];
             previous[string] = ringing;
@@ -823,7 +843,7 @@ final class ScoreSynth {
             }
         }
         strings[string].pickPositionOffset = pickPosition;
-        strings[string].trigger(fret, duration, art, -1, delay, velocity);
+        strings[string].trigger(fret, duration, art, auxFret, delay, velocity);
     }
 
     void trigger(int string, int fret, double duration, Art art, double delay, double velocity) {

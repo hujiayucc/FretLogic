@@ -7,7 +7,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTabRhythm(
-    bar: PrintedMeasure, barLeft: Float, fit: Float, bottom: Float, rhythmStemEnd: Float,
+    bar: PrintedMeasure, barLeft: Float, fit: Float, bottom: Float, rhythmStemEnd: Float, noteHeight: Float,
     score: TablatureScore, notationMode: TablatureNotationMode, ink: Color, text: androidx.compose.ui.text.TextMeasurer
 ) {
     val rhythmEvents = bar.events.sortedBy { it.startTick }
@@ -45,7 +45,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTabRhythm(
         val x = barLeft + bar.displayTicks[event.startTick] * fit
         drawLine(
             color = ink,
-            start = Offset(x, bottom),
+            start = Offset(x, if (event.notes.any { it.stringNumber == 6 }) bottom + noteHeight / 2f + 1.dp.toPx() else bottom),
             end = Offset(x, rhythmStemEnd),
             strokeWidth = 1.5.dp.toPx()
         )
@@ -60,7 +60,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTabRhythm(
         }
         if (notationMode == TablatureNotationMode.RHYTHM) {
             val value = eventRhythmLabel(event, score.ticksPerBeat)
-            centerText(text, value, Offset(x, bottom + 32.dp.toPx()), ink, 10)
+            centerText(text, value, Offset(x, rhythmStemEnd + 10.dp.toPx() + noteHeight / 2f), ink, 10)
         }
     }
 }

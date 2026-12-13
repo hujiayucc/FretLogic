@@ -103,18 +103,13 @@ internal fun TablatureNoteEvent.displayLabel(
     suppressSweepSuffix: Boolean = false
 ): String {
     val resolvedArt = if (suppressSweepSuffix && effectiveArt in sweepArts) "PICK" else effectiveArt
-    return if (chordReference) {
-        when (resolvedArt) {
-            "SLIDE_IN" -> "/X"
-            "HARMONIC" -> "<X>"
-            "TIE" -> "(X)"
-            else -> "X" + techniqueSuffix(resolvedArt)
-        }
-    } else when (resolvedArt) {
-        "SLIDE_IN" -> "/$fret"
-        "DEAD_NOTE" -> "X"
-        "HARMONIC" -> "<$fret>"
-        else -> (fret.toString() + techniqueSuffix(resolvedArt)).let { if (resolvedArt == "TIE") "($it)" else it }
+    val value = if (chordReference) "X" else fret.toString()
+    return when (resolvedArt) {
+        "DEAD_NOTE", "PERC_SLAP", "PERC_TAP" -> "×"
+        "HARMONIC" -> "<$value>"
+        "GHOST_NOTE" -> "($value)"
+        in sweepArts -> value + techniqueSuffix(resolvedArt)
+        else -> value
     }
 }
 
@@ -280,7 +275,7 @@ internal fun justifyMeasureRow(
         val lastOnset = onsets.last()
         val firstAnchor = outerPadPx + measure.leftHalfs[firstOnset]
         val rightLimit = (expandedWidth - outerPadPx - measure.rightHalfs[lastOnset]).coerceAtLeast(firstAnchor)
-        val anchorOrigin = if (firstOnset == 0) firstAnchor else outerPadPx + measure.leftHalfs[0].coerceAtLeast(11f)
+        val anchorOrigin = if (firstOnset == 0) firstAnchor else outerPadPx + measure.leftHalfs[0].coerceAtLeast(outerPadPx * 2.75f)
         val timelineSpan = (expandedWidth - outerPadPx - anchorOrigin).coerceAtLeast(1f)
         val centers = FloatArray(onsets.size) { i ->
             val t = onsets[i]

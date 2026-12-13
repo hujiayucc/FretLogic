@@ -8,6 +8,8 @@ import com.hujiayucc.fretlogic.core.theory.codec.ScoreInstrument
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
+import com.hujiayucc.fretlogic.core.theory.codec.TablaturePosition
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechniqueSpan
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
@@ -113,6 +115,75 @@ class ScoreDocumentCodecTest {
 
         val duplicateMarkJson = encoded.replace("\"startTick\":6", "\"startTick\":0")
         assertTrue(ScoreDocumentCodec.decode(duplicateMarkJson).isFailure)
+    }
+
+    @Test
+    fun techniqueSpansAndHarmonicNodeRoundTripWhileLegacyDocumentsDefaultSafely() {
+        val score = TablatureScore(
+            bpm = 96,
+            timeSignatureNumerator = 4,
+            beatUnit = 4,
+            beatsPerBar = 4f,
+            ticksPerBeat = 4,
+            measureTicks = 16,
+            measureCount = 2,
+            events = listOf(
+                TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(1, 3))),
+                TablatureScoreEvent(
+                    1, 8, 4, "ARTIFICIAL_HARM",
+                    listOf(TablatureNoteEvent(2, 3, "ARTIFICIAL_HARM", harmonicNodeFret = 15))
+                ),
+                TablatureScoreEvent(2, 4, 4, "HAMMER", listOf(TablatureNoteEvent(1, 5, "HAMMER")))
+            ),
+            techniqueSpans = listOf(
+                TablatureTechniqueSpan(
+                    "HAMMER",
+                    TablaturePosition(1, 0, 1),
+                    TablaturePosition(2, 4, 1)
+                )
+            )
+        ).let { it.withEditedEvents(it.events).getOrThrow() }
+        val json = ScoreDocumentCodec.encodeTablature(
+            score, "standard", listOf(40, 45, 50, 55, 59, 64), 0, 96
+        )
+        val decoded = ScoreDocumentCodec.decode(json).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(score.techniqueSpans, decoded.score.techniqueSpans)
+        assertEquals(15, decoded.score.events.first { it.measure == 1 && it.startTick == 8 }
+            .notes.single().harmonicNodeFret)
+
+        val legacyJson = JsonObject(
+            Json.parseToJsonElement(json).jsonObject - "techniqueSpans"
+        ).toString().replace(",\"harmonicNodeFret\":15", "")
+        val legacy = ScoreDocumentCodec.decode(legacyJson).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(emptyList(), legacy.score.techniqueSpans)
+        assertEquals(null, legacy.score.events.first { it.measure == 1 && it.startTick == 8 }
+            .notes.single().harmonicNodeFret)
+    }
+
+    @Test
+    fun malformedTechniqueSpanAndHarmonicNodeAreRejected() {
+        val original = TablatureScore(
+            bpm = 96,
+            timeSignatureNumerator = 4,
+            beatUnit = 4,
+            beatsPerBar = 4f,
+            ticksPerBeat = 4,
+            measureTicks = 16,
+            measureCount = 1,
+            events = listOf(
+                TablatureScoreEvent(1, 0, 4, "PICK", listOf(TablatureNoteEvent(1, 3))),
+                TablatureScoreEvent(1, 4, 4, "TIE", listOf(TablatureNoteEvent(1, 4, "TIE")))
+            )
+        )
+        val json = ScoreDocumentCodec.encodeTablature(
+            original, "standard", listOf(40, 45, 50, 55, 59, 64), 0, 96
+        )
+        val invalidTie = json.replace(
+            "\"events\":",
+            "\"techniqueSpans\":[{\"art\":\"TIE\",\"start\":{\"measure\":1,\"tick\":0,\"stringNumber\":1},\"end\":{\"measure\":1,\"tick\":4,\"stringNumber\":1}}],\"events\":"
+        )
+        assertTrue(ScoreDocumentCodec.decode(invalidTie).isFailure)
+        assertTrue(ScoreDocumentCodec.decode(json.replace("\"fret\":3", "\"fret\":3,\"harmonicNodeFret\":2")).isFailure)
     }
 
     @Test
