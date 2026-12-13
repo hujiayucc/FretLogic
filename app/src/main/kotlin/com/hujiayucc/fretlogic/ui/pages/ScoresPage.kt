@@ -347,7 +347,7 @@ internal fun ScoresPage(
         if (stringIndex !in tuning.openMidiNotes.indices) return
         fun play(fret: Int) {
             if (note.art == "PICK" || tuning.stringCount != 6) {
-                audio.playNote(tuning.openMidiNotes[stringIndex] + scoreCapo + fret)
+                audio.playWrittenNote(tuning.openMidiNotes[stringIndex] + scoreCapo + fret, tuning)
                 return
             }
             val previous = source?.let { at ->
@@ -881,7 +881,7 @@ internal fun ScoresPage(
             leftHanded = prefs.leftHanded,
             currentStartBar = doc.startBar,
             onAuditionVoicing = { audio.playVoicing(it, StrumMode.DOWN, bpm) },
-            onAuditionNote = audio::playNote,
+            onAuditionNote = { audio.playWrittenNote(it, tuning) },
             onSave = ::applyChordSheetUpdate,
             onDismiss = {
                 editingProgressionBarIndex = -1
@@ -919,7 +919,7 @@ internal fun ScoresPage(
             capo = scoreCapo,
             leftHanded = prefs.leftHanded,
             onAuditionVoicing = { audio.playVoicing(it, StrumMode.DOWN, bpm) },
-            onAuditionNote = audio::playNote,
+            onAuditionNote = { audio.playWrittenNote(it, tuning) },
             onDelete = cells::deleteChordMark,
             onSave = cells::saveChordMark,
             onDismiss = { editingChordPosition = null }

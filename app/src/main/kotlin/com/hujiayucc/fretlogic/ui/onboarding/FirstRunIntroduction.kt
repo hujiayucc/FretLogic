@@ -229,7 +229,7 @@ private fun ChordTutorial(container: AppContainer, leftHanded: Boolean) {
         ChordDiagramCanvas(
             voicing, leftHanded, FretLabel.FINGER,
             stringResource(R.string.intro_demo_description), emptySet(),
-            { string -> string.midiNote?.let { container.audio.playNote(it) } },
+            { string -> string.midiNote?.let { container.audio.playWrittenNote(it, voicing.tuning) } },
             Modifier.fillMaxWidth().height(245.dp)
         )
     }

@@ -1,21 +1,20 @@
 package com.hujiayucc.fretlogic.core.audio.engine
 
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
-import com.hujiayucc.fretlogic.core.audio.playback.OverdriveAmp
+import com.hujiayucc.fretlogic.core.audio.model.writtenOffset
+import com.hujiayucc.fretlogic.core.audio.playback.InstrumentTone
+import com.hujiayucc.fretlogic.core.audio.playback.OutputStage
+import com.hujiayucc.fretlogic.core.audio.playback.StringPitch
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique.*
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlin.math.tanh
 
 /**
  * Polyphonic preview renderer with recorded acoustic plucks and a Karplus-Strong model for
@@ -24,7 +23,7 @@ import kotlin.math.tanh
  * - Frequency-equalized T60 decay compensation
  * - Pick-position comb-filtered pink noise excitation & muted chuck pulse
  * - 15ms exponential voice-stealing fade-out (click/pop-free switching)
- * - Master tanh soft limiting (|sample| < 1.0)
+ * - DC removal and a soft knee on the complete bus including metronome
  * - Zero heap allocations inside the render loop
  */
 class KarplusStrongSynth(
@@ -32,7 +31,7 @@ class KarplusStrongSynth(
     maxActiveVoices: Int = 12
 ) {
     companion object {
-        private const val MAX_DELAY_LEN = 8192 // Includes MIDI 12 (C0) at 96 kHz.
+        private const val MAX_DELAY_LEN = StringDelay.CAPACITY
         private const val TOTAL_POOL_SLOTS = 24
         private const val FADE_OUT_SEC = 0.015f
         private const val MODE_SMOOTH = 0
@@ -40,6 +39,8 @@ class KarplusStrongSynth(
         private const val MODE_BEND_HOLD_UP = 2
         private const val MODE_VIB_BEND_TAIL = 3
         private const val MODE_TRILL = 4
+        private const val MODE_GRACE = 5
+        private const val MODE_SLIDE_OUT = 6
     }
 
     private class VoiceSlot {
@@ -56,14 +57,17 @@ class KarplusStrongSynth(
         var ageSamples = 0L
 
         var writePos = 0
-        var delaySamples = 64
-        var apCoeff = 0f
+        val tuning = StringDelay()
+        var retuneFade = 0
+        var age = 0.0
+        var tremoloUntil = 0.0
+        var retrigger = 0.0
+        var tremoloGain = 1f
+        var attackSeconds = 0.003
         var apPrevIn = 0f
         var apPrevOut = 0f
 
-        var lpWeight = 0.7f
         var lpPrev = 0f
-        var feedbackRho = 0.995f
         var velocityGain = 0.5f
         var silentSamples = 0
         var attackGain = 1f
@@ -82,13 +86,19 @@ class KarplusStrongSynth(
         var trillPeriodFrames = 4410
         var vibratoPhase = 0.0
         var vibratoDepth = 0.0
+        var targetFrequency = 0.0
     }
 
     @Volatile
     var sampleRate: Int = sampleRateHz
         private set
 
-    private var overdrive: OverdriveAmp? = null
+    private val output = OutputStage(sampleRate)
+    private var tone = InstrumentTone(SoundBankPreset.ACOUSTIC_STEEL, sampleRate)
+    private var previousSample = 0f
+    private var transitionStart = 0f
+    private var transitionLeft = 0
+    internal val nonFiniteSamples get() = output.nonFinite()
 
     @Volatile
     var maxVoices: Int = maxActiveVoices.coerceIn(1, 12)
@@ -100,19 +110,22 @@ class KarplusStrongSynth(
             synchronized(lock) {
                 if (field == value) return
                 field = value
-                resetAmp()
+                resetTone()
             }
         }
 
-    private fun resetAmp() {
-        overdrive = if (soundBank == SoundBankPreset.ELECTRIC_OVERDRIVE) OverdriveAmp(sampleRate) else null
+    private fun resetTone() {
+        tone = InstrumentTone(soundBank, sampleRate)
+        output.setRate(sampleRate)
+        transitionStart = previousSample
+        transitionLeft = if (previousSample == 0f) 0 else sampleRate / 500
     }
 
     @Volatile
     var brightness: Float = SoundBankPreset.ACOUSTIC_STEEL.brightness
 
     private var dcPole = dcFilterPole(sampleRate)
-    private fun dcFilterPole(rate: Int) = 0.995.pow(44100.0 / maxOf(rate, 44100)).toFloat()
+    private fun dcFilterPole(rate: Int) = exp(-2 * PI * 6.0 / rate).toFloat()
 
     private var toneLow = 0f
     private var toneMix = 0f
@@ -120,6 +133,7 @@ class KarplusStrongSynth(
     private val lock = Any()
     private val voices = Array(TOTAL_POOL_SLOTS) { VoiceSlot() }
     private val noiseScratch = FloatArray(MAX_DELAY_LEN)
+    private val noiseSource = FloatArray(MAX_DELAY_LEN + 2)
     private var rngState: Int = 0x5A17C0DE
 
     // Metronome synthesis state (zero-alloc sine oscillator)
@@ -133,18 +147,52 @@ class KarplusStrongSynth(
     private var globalAgeCounter = 0L
 
     fun reconfigure(newSampleRate: Int, newMaxVoices: Int) {
+        require(newSampleRate in 8000..96000)
         synchronized(lock) {
             if (newSampleRate != sampleRate) {
+                val oldRate = sampleRate
+                val ratio = newSampleRate.toDouble() / oldRate
                 sampleRate = newSampleRate
                 dcPole = dcFilterPole(newSampleRate)
-                resetAmp()
+                resetTone()
                 for (v in voices) {
-                    v.active = false
-                    v.isFadingOut = false
+                    if (!v.active) continue
+                    v.fadeCoeff = computeFadeCoeff(sampleRate)
+                    if (v.recorded) {
+                        v.recording.changeRate(sampleRate)
+                        continue
+                    }
+                    // Resample the live ring backwards from its write head without a second voice pool.
+                    v.delayLine.copyInto(noiseScratch)
+                    val tuning = v.tuning
+                    val phaseDelay = oldRate / tuning.frequency - tuning.delay
+                    val period = (v.movingDelay.takeIf { it > 0 } ?: tuning.delay) + phaseDelay
+                    for (n in 1..MAX_DELAY_LEN) {
+                        val at = n / ratio
+                        // An upsampler needs samples newer than the write head. Use the last
+                        // complete period there, never stale samples from a previous ring wrap.
+                        v.delayLine[(v.writePos - n) and (MAX_DELAY_LEN - 1)] =
+                            if (at > MAX_DELAY_LEN - 2) 0f
+                            else noiseScratch.interpolateDelay(v.writePos, if (at < 2) at + period else at)
+                    }
+                    tuning.tune(sampleRate, tuning.frequency, tuning.fundamentalSeconds, tuning.fifthSeconds)
+                    v.apPrevIn = v.lpPrev
+                    v.apPrevOut = v.lpPrev
+                    v.attackStep = (1.0 / (sampleRate * v.attackSeconds)).toFloat()
+                    v.silentSamples = (v.silentSamples * ratio).roundToInt()
+                    v.retuneFade = (v.retuneFade * ratio).roundToInt().coerceAtMost(sampleRate / 1000)
+                    if (v.movingDelay > 0) {
+                        v.movementFrames = (v.movementFrames * ratio).roundToInt().coerceAtLeast(1)
+                        v.movementAge = (v.movementAge * ratio).roundToInt()
+                        v.trillPeriodFrames = (v.trillPeriodFrames * ratio).roundToInt().coerceAtLeast(1)
+                        val newPhaseDelay = sampleRate / tuning.frequency - tuning.delay
+                        v.movingDelay = period * ratio - newPhaseDelay
+                        v.startDelay = (v.startDelay + phaseDelay) * ratio - newPhaseDelay
+                        v.targetDelay = (sampleRate / v.targetFrequency - newPhaseDelay).coerceIn(3.0, MAX_DELAY_LEN - 3.0)
+                    }
                 }
-                metroActive = false
-                toneLow = 0f
-                toneMix = 0f
+                metroPhaseInc /= ratio
+                metroEnvDecay = metroEnvDecay.toDouble().pow(1 / ratio).toFloat()
             }
             maxVoices = newMaxVoices.coerceIn(1, 12)
         }
@@ -156,12 +204,13 @@ class KarplusStrongSynth(
         stringIndex: Int = -1,
         strummed: Boolean = false,
         pickPositionOffset: Double = 0.0
-    ) = startNote(midi, velocity, stringIndex, strummed, pickPositionOffset, useRecording = true)
+    ) = startNote(midi, velocity, stringIndex, strummed, pickPositionOffset, PICK, midi.toDouble(), useRecording = true)
 
     private fun startNote(midi: Int, velocity: Float, stringIndex: Int, strummed: Boolean,
-                          pickPositionOffset: Double, useRecording: Boolean) {
+                          pickPositionOffset: Double, art: TablatureTechnique, soundingMidi: Double,
+                          useRecording: Boolean = false) {
         val clampedVel = velocity.coerceIn(0.05f, 1.0f)
-        val freq = 440.0 * 2.0.pow((midi - 69) / 12.0)
+        val freq = 440.0 * 2.0.pow((soundingMidi - 69) / 12.0)
 
         synchronized(lock) {
             if (stringIndex >= 0) {
@@ -181,7 +230,7 @@ class KarplusStrongSynth(
                 slot.stringIndex = stringIndex
                 slot.ageSamples = ++globalAgeCounter
             } else {
-                initPluckSlotLocked(slot, freq, clampedVel, stringIndex, strummed, pickPositionOffset)
+                initPluckSlotLocked(slot, freq, clampedVel, stringIndex, strummed, pickPositionOffset, art)
             }
         }
     }
@@ -207,7 +256,7 @@ class KarplusStrongSynth(
     }
 
     internal fun dampForVoicing(voicing: ChordVoicing) = fadeExcept { voice ->
-        voice.midi == voicing.strings.getOrNull(voice.stringIndex)?.midiNote
+        voice.midi == voicing.strings.getOrNull(voice.stringIndex)?.midiNote?.plus(soundBank.writtenOffset(voicing.tuning))
     }
 
     private inline fun fadeExcept(keep: (VoiceSlot) -> Boolean) {
@@ -222,11 +271,19 @@ class KarplusStrongSynth(
         }
     }
 
+    internal fun releaseString(stringIndex: Int) {
+        synchronized(lock) { fadeOutStringLocked(stringIndex) }
+    }
+
     internal fun triggerTabNote(
         midi: Int, velocity: Float, stringIndex: Int, art: TablatureTechnique, duration: Double, nodeOffset: Int?
     ) {
         if (art.isUnpitched) {
-            triggerMute(stringIndex, velocity * if (art == PERC_TAP) 0.55f else 0.85f)
+            triggerMute(stringIndex, velocity * when (art) {
+                PERC_TAP -> 0.55f
+                PERC_SLAP -> 1.0f
+                else -> 0.85f
+            })
             return
         }
         synchronized(lock) {
@@ -234,44 +291,40 @@ class KarplusStrongSynth(
                 !it.recorded && it.active && !it.isFadingOut && it.stringIndex == stringIndex
             } else null
             if (art == TIE && previous?.midi == midi) return
-            if (previous != null && art != TIE) {
-                val glide = if (art == HAMMER || art == PULL) 0.004 else (duration * 0.45).coerceIn(0.012, 0.12)
+            if (previous != null && art != TIE && art != SLIDE_UP && art != SLIDE_DOWN) {
+                val glide = if (art == HAMMER || art == PULL) 0.004 else minOf(.08, duration * .42)
                 setPitchMovement(previous, midi, glide, 0.0, MODE_SMOOTH)
                 previous.midi = midi
+                previous.tremoloUntil = 0.0
+                previous.tremoloGain = 1f
                 previous.velocityGain = maxOf(previous.velocityGain * 0.88f, velocity * 0.38f)
                 return
             }
             val harmonic = art == HARMONIC || art.hasNode
+            val shift = art == SLIDE_UP || art == SLIDE_DOWN
             val initialMidi = when (art) {
-                PREBEND, PREBEND_REL -> midi + 2
-                SLIDE_IN, GRACE_NOTE -> (midi - 2).coerceAtLeast(24)
+                PREBEND, PREBEND_REL -> midi + 2.0
+                SLIDE_IN, GRACE_NOTE -> (midi - 2).coerceAtLeast(12).toDouble()
+                SLIDE_UP, SLIDE_DOWN -> previous?.midi?.toDouble() ?: midi.toDouble()
                 HARMONIC, ARTIFICIAL_HARM, PINCH_HARM, TAPPED_HARM, SLAP_HARMONIC -> {
-                    val semitones = when (nodeOffset) {
-                        4, 9 -> 28
-                        5, 24 -> 24
-                        7, 19 -> 19
-                        else -> 12
-                    }
-                    midi + semitones - if (art == HARMONIC) nodeOffset ?: 0 else 0
+                    midi + StringPitch.harmonic(nodeOffset ?: 12) - if (art == HARMONIC) nodeOffset ?: 0 else 0
                 }
-                else -> midi
+                else -> midi.toDouble()
             }
-            val quietAttack = art.isConnection || art == TAP
-            startNote(initialMidi, if (quietAttack || harmonic) velocity * 0.72f else velocity,
-                stringIndex, quietAttack, 0.0, useRecording = false)
+            val quietAttack = (art.isConnection && !shift) || art == TAP
+            startNote(midi, if (quietAttack || harmonic) velocity * 0.72f else velocity,
+                stringIndex, quietAttack, 0.0, art, initialMidi)
             val voice = voices.firstOrNull { it.active && !it.isFadingOut && it.stringIndex == stringIndex } ?: return
             when (art) {
-                HARMONIC, ARTIFICIAL_HARM, PINCH_HARM, TAPPED_HARM, SLAP_HARMONIC -> {
-                    voice.lpWeight = minOf(voice.lpWeight, if (art == PINCH_HARM) 0.12f else 0.28f)
-                    voice.feedbackRho = maxOf(voice.feedbackRho, 0.992f)
+                SLIDE_UP, SLIDE_DOWN -> setPitchMovement(voice, midi, minOf(duration * .42, .080), 0.0)
+                TREMOLO -> {
+                    voice.tremoloUntil = duration * .92
+                    voice.retrigger = .075
                 }
-                PALM_MUTE, STACCATO -> {
-                    if (art == PALM_MUTE) voice.lpWeight = maxOf(voice.lpWeight, 0.74f)
-                    voice.feedbackRho = (voice.feedbackRho * 0.93f).coerceIn(0.65f, 0.95f)
-                }
-                LET_RING -> voice.feedbackRho = maxOf(voice.feedbackRho, 0.998f)
-                SLIDE_IN, GRACE_NOTE -> setPitchMovement(voice, midi, (duration * 0.35).coerceIn(0.025, 0.09), 0.0)
-                SLIDE_OUT -> setPitchMovement(voice, (midi - 3).coerceAtLeast(24), duration.coerceIn(0.06, 0.45), 0.0)
+                SLAP_HARMONIC -> triggerMute(-1, velocity * .35f)
+                SLIDE_IN -> setPitchMovement(voice, midi, minOf(duration * .32, .055), 0.0)
+                GRACE_NOTE -> setPitchMovement(voice, midi, minOf(duration * .25, .036) + .008, 0.0, MODE_GRACE)
+                SLIDE_OUT -> setPitchMovement(voice, (midi - 4).coerceAtLeast(12), duration, 0.0, MODE_SLIDE_OUT)
                 BEND_HALF_UP, BEND_UP, BEND_QUARTER -> {
                     val semitones = if (art == BEND_QUARTER) 0.5 else if (art == BEND_HALF_UP) 1.0 else 2.0
                     setPitchMovement(voice, midi + semitones, (duration * 0.70).coerceIn(0.04, 0.50), 0.0)
@@ -279,15 +332,16 @@ class KarplusStrongSynth(
                 BEND_UP_REL -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.12, 1.50), 0.0, MODE_BEND_UP_REL)
                 BEND_HOLD_UP -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.15, 1.80), 0.0, MODE_BEND_HOLD_UP)
                 PREBEND_REL -> setPitchMovement(voice, midi, (duration * 0.65).coerceIn(0.06, 0.65), 0.0)
-                VIBRATO, VIBRATO_WIDE -> setPitchMovement(voice, midi, 0.0, if (art == VIBRATO_WIDE) 0.5 else 0.22)
+                VIBRATO, VIBRATO_WIDE -> setPitchMovement(voice, midi, 0.0, if (art == VIBRATO_WIDE) 0.5 else 0.21)
                 VIB_BEND_TAIL -> setPitchMovement(voice, midi + 2, duration.coerceIn(0.20, 1.80), 0.22, MODE_VIB_BEND_TAIL)
                 TRILL -> {
                     setPitchMovement(voice, midi + 2, duration.coerceIn(0.15, 2.50), 0.0, MODE_TRILL)
-                    voice.trillPeriodFrames = (sampleRate * 0.095).roundToInt().coerceAtLeast(64)
+                    voice.trillPeriodFrames = (sampleRate * 0.104).roundToInt().coerceAtLeast(64)
                 }
                 SLAP_STRUM -> triggerMute(-1, velocity * 0.5f)
-                PICK, GHOST_NOTE, ACCENT, TREMOLO, PREBEND, HAMMER, PULL, TIE, TAP, SLIDE, LEGATO_SLIDE,
-                SLIDE_DOWN, SLIDE_UP, DEAD_NOTE, PERC_SLAP, PERC_TAP, STRUM_UP, STRUM_DOWN, ARP_ROLL, ARP_DOWN -> Unit
+                PICK, GHOST_NOTE, ACCENT, PREBEND, HAMMER, PULL, TIE, TAP, SLIDE, LEGATO_SLIDE, HARMONIC,
+                ARTIFICIAL_HARM, PINCH_HARM, TAPPED_HARM, PALM_MUTE, LET_RING, STACCATO, DEAD_NOTE,
+                PERC_SLAP, PERC_TAP, STRUM_UP, STRUM_DOWN, ARP_ROLL, ARP_DOWN -> Unit
             }
         }
     }
@@ -300,14 +354,15 @@ class KarplusStrongSynth(
         mode: Int = MODE_SMOOTH
     ) {
         val frequency = 440.0 * 2.0.pow((midi.toDouble() - 69) / 12.0)
-        voice.startDelay = voice.movingDelay.takeIf { it > 0.0 } ?: (voice.delaySamples + 1.0)
-        voice.targetDelay = (sampleRate / frequency - (1.0 - voice.lpWeight)).coerceIn(3.0, MAX_DELAY_LEN - 3.0)
+        voice.startDelay = voice.movingDelay.takeIf { it > 0.0 } ?: voice.tuning.delay
+        voice.targetFrequency = frequency
+        voice.targetDelay = (sampleRate / frequency - (sampleRate / voice.tuning.frequency - voice.tuning.delay)).coerceIn(3.0, MAX_DELAY_LEN - 3.0)
         voice.movingDelay = voice.startDelay
         voice.movementFrames = (seconds * sampleRate).roundToInt().coerceAtLeast(1)
         voice.movementAge = 0
         voice.pitchMode = mode
         voice.vibratoPhase = 0.0
-        voice.vibratoDepth = 1.0 - 2.0.pow(-vibratoSemitones / 12.0)
+        voice.vibratoDepth = vibratoSemitones * 0.057762265046662105 // ln(2) / 12
     }
 
     fun triggerMetronome(isAccent: Boolean) {
@@ -330,7 +385,9 @@ class KarplusStrongSynth(
                 v.isFadingOut = false
             }
             metroActive = false
-            resetAmp()
+            previousSample = 0f
+            output.reset()
+            resetTone()
             toneLow = 0f
             toneMix = 0f
         }
@@ -347,8 +404,7 @@ class KarplusStrongSynth(
         val count = offset + frameCount
         synchronized(lock) {
             val drive = soundBank.saturationDrive
-            val amp = overdrive
-            val targetMix = ((brightness.coerceIn(0f, 1f) - SoundBankPreset.ACOUSTIC_STEEL.brightness) * 2f)
+            val targetMix = ((brightness.coerceIn(0f, 1f) - soundBank.brightness) * 2f)
                 .coerceAtLeast(-0.98f)
             val toneFollow = (1.0 - exp(-2.0 * PI * 1150.0 / sampleRate)).toFloat()
             val controlFollow = (1.0 - exp(-1.0 / (0.015 * sampleRate))).toFloat()
@@ -374,7 +430,7 @@ class KarplusStrongSynth(
                             v.active = false
                             v.isFadingOut = false
                         }
-                    } else if (!v.recorded && v.silentSamples > v.delaySamples * 2 + 128) {
+                    } else if (!v.recorded && v.silentSamples > v.tuning.whole * 2 + sampleRate / 350) {
                         v.active = false
                     }
 
@@ -386,7 +442,7 @@ class KarplusStrongSynth(
                 toneMix += controlFollow * (targetMix - toneMix)
                 sum += toneMix * (sum - toneLow)
 
-                if (amp != null) sum = amp.process(sum.toDouble()).toFloat()
+                sum = tone.process(sum.toDouble()).toFloat()
 
                 if (metroActive) {
                     val metroSample = sin(metroPhase).toFloat() * metroEnv * metroGain
@@ -399,14 +455,32 @@ class KarplusStrongSynth(
                     sum += metroSample
                 }
 
-                // Soft limit strictly within (-1.0, 1.0)
-                val limited = tanh((sum * drive).toDouble()).toFloat()
-                outBuffer[i] = limited.coerceIn(-0.9999f, 0.9999f)
+                var sample = output.process((sum * drive).toDouble()).toFloat()
+                if (transitionLeft > 0) {
+                    sample += (transitionStart - sample) * transitionLeft / (sampleRate / 500)
+                    transitionLeft--
+                }
+                outBuffer[i] = sample
+                previousSample = sample
             }
         }
     }
 
     private fun renderModelledVoice(v: VoiceSlot): Float {
+        v.age += 1.0 / sampleRate
+        if (v.retrigger < v.tremoloUntil) {
+            v.tremoloGain = ((v.retrigger - v.age) / .0015).coerceIn(0.0, 1.0).toFloat()
+        }
+        if (v.age >= v.retrigger && v.age < v.tremoloUntil) {
+            v.retrigger += .075
+            v.tremoloGain = 1f
+            v.attackGain = 0f
+            v.apPrevIn = 0f
+            v.apPrevOut = 0f
+            v.lpPrev = 0f
+            excite(v, sampleRate / v.tuning.frequency, false, 0.0, TREMOLO)
+        }
+        val tuning = v.tuning
         val apOut = if (v.movingDelay > 0.0) {
             val position = (v.movementAge.toDouble() / v.movementFrames).coerceIn(0.0, 1.0)
             var localVibScale = 1.0
@@ -422,6 +496,8 @@ class KarplusStrongSynth(
                     localVibScale = 1.0 - t
                     t
                 }
+                MODE_GRACE -> smoothStep(1.0 - (v.movementFrames - v.movementAge) / (sampleRate * .008))
+                MODE_SLIDE_OUT -> ((position - .35) / .65).coerceAtLeast(0.0).let { it * it }
                 MODE_TRILL -> {
                     val phaseInPeriod = (v.movementAge % v.trillPeriodFrames).toDouble() / v.trillPeriodFrames
                     if (phaseInPeriod < 0.5) 0.0 else 1.0
@@ -431,29 +507,34 @@ class KarplusStrongSynth(
             v.movingDelay = v.startDelay + (v.targetDelay - v.startDelay) * eased
             if (v.movementAge < v.movementFrames) v.movementAge++
             if (v.vibratoDepth > 0.0 && localVibScale > 0.0) {
-                v.movingDelay *= 1.0 - v.vibratoDepth * localVibScale * (0.5 - 0.5 * cos(v.vibratoPhase))
-                v.vibratoPhase += 2.0 * PI * 5.8 / sampleRate
+                val onset = ((v.age - .08) / .22).coerceIn(0.0, 1.0)
+                v.movingDelay *= exp(-v.vibratoDepth * onset * localVibScale * sin(v.vibratoPhase))
+                v.vibratoPhase += 2.0 * PI * 5.5 / sampleRate
                 if (v.vibratoPhase >= 2.0 * PI) v.vibratoPhase -= 2.0 * PI
             }
-            val whole = v.movingDelay.toInt()
-            val fraction = (v.movingDelay - whole).toFloat()
-            val read = (v.writePos - whole + MAX_DELAY_LEN) % MAX_DELAY_LEN
-            v.delayLine[read] * (1f - fraction) +
-                v.delayLine[(read - 1 + MAX_DELAY_LEN) % MAX_DELAY_LEN] * fraction
+            val moved = v.delayLine.interpolateDelay(v.writePos, v.movingDelay.coerceIn(3.0, MAX_DELAY_LEN - 3.0))
+            if (position == 1.0 && (v.vibratoDepth == 0.0 || localVibScale == 0.0)) {
+                val hz = sampleRate / (v.movingDelay + sampleRate / tuning.frequency - tuning.delay)
+                tuning.tune(sampleRate, hz, tuning.fundamentalSeconds, tuning.fifthSeconds)
+                v.movingDelay = 0.0
+                v.apPrevIn = moved
+                v.apPrevOut = moved
+                v.retuneFade = sampleRate / 1000
+            }
+            moved
         } else {
-            val read = (v.writePos - v.delaySamples + MAX_DELAY_LEN) % MAX_DELAY_LEN
+            val read = (v.writePos - tuning.whole) and (MAX_DELAY_LEN - 1)
             val delayed = v.delayLine[read]
-            val filtered = v.apCoeff * delayed + v.apPrevIn - v.apCoeff * v.apPrevOut
+            val filtered = tuning.allPass * delayed + v.apPrevIn - tuning.allPass * v.apPrevOut
             v.apPrevIn = delayed
             v.apPrevOut = filtered
-            filtered
+            if (v.retuneFade == 0) filtered else {
+                val linear = v.delayLine.interpolateDelay(v.writePos, tuning.delay)
+                filtered + (linear - filtered) * v.retuneFade-- / (sampleRate / 1000)
+            }
         }
-
-        // Loop FIR low-pass damping: H_LP(z) = w + (1 - w)z^-1
-        val lpOut = v.lpWeight * apOut + (1f - v.lpWeight) * v.lpPrev
-        v.lpPrev = apOut
-
-        val nextLoopSample = lpOut * v.feedbackRho
+        v.lpPrev = apOut + tuning.pole * (v.lpPrev - apOut)
+        val nextLoopSample = v.lpPrev * tuning.feedback
         v.delayLine[v.writePos] = nextLoopSample
         v.writePos = (v.writePos + 1) % MAX_DELAY_LEN
 
@@ -462,7 +543,7 @@ class KarplusStrongSynth(
         v.dcPrevIn = nextLoopSample
         v.dcPrevOut = dcOut
 
-        var output = dcOut * v.velocityGain
+        var output = dcOut * v.velocityGain * v.tremoloGain
         if (v.attackGain < 1f) {
             output *= v.attackGain * v.attackGain * (3f - 2f * v.attackGain)
             v.attackGain = (v.attackGain + v.attackStep).coerceAtMost(1f)
@@ -517,153 +598,141 @@ class KarplusStrongSynth(
         return bestSlot
     }
 
-    private fun initPluckSlotLocked(slot: VoiceSlot, freq: Double, velocity: Float, stringIndex: Int, strummed: Boolean,
-        pickPositionOffset: Double) {
-        val fs = sampleRate.toDouble()
+    private fun initPluckSlotLocked(slot: VoiceSlot, freq: Double, velocity: Float, stringIndex: Int,
+        strummed: Boolean, pickPositionOffset: Double, art: TablatureTechnique) {
         val preset = soundBank
-        val userBright = brightness.coerceIn(0.05f, 0.95f)
-        val period = fs / freq
-        val omega0 = 2.0 * PI * freq / fs
-
-        // Target T60 decay per cycle: rho(f) = 10^(-3 / (f * T60))
-        val targetRho = 10.0.pow(-3.0 / (freq * preset.targetT60Sec))
-
-        // Choose low-pass weight so |H_LP(w0)| stays safely above targetRho,
-        // ensuring high frets achieve full target T60 sustain without premature roll-off.
-        var w = (0.38 + 0.50 * userBright).coerceIn(0.38, 0.96)
-        var lpMag = lpMagnitude(w, omega0)
-        while (lpMag < targetRho + 0.0005 && w < 0.992) {
-            w = (w + 0.02).coerceAtMost(0.992)
-            lpMag = lpMagnitude(w, omega0)
+        val harmonic = art == HARMONIC || art.hasNode
+        val base = preset.targetT60Sec * (261.63 / freq).pow(0.23).coerceIn(.58, 1.65)
+        val seconds = when {
+            art == PALM_MUTE -> .42
+            art == STACCATO -> .68
+            art == LET_RING -> base * 1.35
+            harmonic -> base * 1.1
+            else -> base
         }
+        val brightnessLoss = (0.16 + 0.4 * brightness.coerceIn(0f, 1f))
+        val high = seconds * if (art == PALM_MUTE) .14 else brightnessLoss
+        slot.tuning.tune(sampleRate, freq, seconds, high)
+        slot.stringIndex = stringIndex
+        excite(slot, sampleRate / slot.tuning.frequency, strummed, pickPositionOffset, art)
+        activate(slot, stringIndex, velocity * .55f, if (strummed) .003 else .0015)
+    }
 
-        val feedbackRho = (targetRho / lpMag).coerceAtMost(0.99995)
-
-        // Exact phase delay of H_LP(z) = w + (1-w)z^-1 at fundamental omega0
-        val lpPhaseDelay = if (omega0 > 1e-5) {
-            atan2((1.0 - w) * sin(omega0), w + (1.0 - w) * cos(omega0)) / omega0
-        } else {
-            1.0 - w
-        }
-
-        val remainingDelay = (period - lpPhaseDelay).coerceAtLeast(3.0)
-        val intDelay = floor(remainingDelay - 0.5).toInt().coerceIn(2, MAX_DELAY_LEN - 4)
-        val fracDelay = (remainingDelay - intDelay).coerceIn(0.4, 1.6)
-
-        // Phase-matched 1st-order All-pass coefficient at omega0
-        val apCoeff = if (omega0 > 1e-5 && (1.0 + fracDelay) * omega0 * 0.5 < PI * 0.9) {
-            sin((1.0 - fracDelay) * omega0 * 0.5) / sin((1.0 + fracDelay) * omega0 * 0.5)
-        } else {
-            (1.0 - fracDelay) / (1.0 + fracDelay)
-        }
-
-        // Generate pink noise burst with pick-position comb filtering
-        val burstLen = (intDelay + 2).coerceIn(4, MAX_DELAY_LEN - 1)
-        val pickDelay = (period * (preset.pickPositionRatio + pickPositionOffset)).roundToInt().coerceIn(1, burstLen - 1)
-        generatePinkNoiseBurstLocked(burstLen)
-
-        // Clear and fill delay line up to burstLen
-        slot.delayLine.fill(0f)
-        var peak = 1e-5f
-        for (k in 0 until burstLen) {
-            val comb = if (k >= pickDelay) {
-                noiseScratch[k] - 0.85f * noiseScratch[k - pickDelay]
-            } else {
-                noiseScratch[k]
-            }
-            slot.delayLine[k] = comb
-            val a = abs(comb)
-            if (a > peak) peak = a
-        }
-        // Normalize excitation peak & remove DC bias
-        var mean = 0f
-        for (k in 0 until burstLen) mean += slot.delayLine[k]
-        mean /= burstLen
-        val normScale = 0.72f / peak
-        // A pick displaces the string at the contact point. Keep some noise for the pick attack.
-        val pickPosition = preset.pickPositionRatio
-        for (k in 0 until burstLen) {
-            val noise = (slot.delayLine[k] - mean) * normScale
-            slot.delayLine[k] = if (strummed) {
-                val phase = (k / period).mod(1.0).toFloat()
-                val displacement = minOf(phase / pickPosition, (1f - phase) / (1f - pickPosition))
-                0.80f * (displacement - 0.5f) + 0.34f * noise
-            } else {
-                noise
-            }
-        }
-
+    private fun activate(slot: VoiceSlot, stringIndex: Int, gain: Float, attack: Double) {
         slot.active = true
         slot.isFadingOut = false
         slot.fadeGain = 1f
         slot.fadeCoeff = computeFadeCoeff(sampleRate)
         slot.stringIndex = stringIndex
         slot.ageSamples = ++globalAgeCounter
-
-        slot.writePos = burstLen % MAX_DELAY_LEN
-        slot.delaySamples = intDelay
+        slot.age = 0.0
+        slot.tremoloUntil = 0.0
+        slot.tremoloGain = 1f
         slot.movingDelay = 0.0
+        slot.retuneFade = 0
         slot.pitchMode = 0
         slot.vibratoDepth = 0.0
         slot.vibratoPhase = 0.0
-        slot.apCoeff = apCoeff.toFloat()
-        slot.apPrevIn = 0f
-        slot.apPrevOut = 0f
-        slot.lpWeight = w.toFloat()
-        slot.lpPrev = 0f
-        slot.feedbackRho = feedbackRho.toFloat()
-        slot.velocityGain = 0.55f * velocity
-        slot.attackGain = if (strummed) 0f else 1f
-        slot.attackStep = 1f / (sampleRate * 0.003f)
+        slot.apPrevIn = slot.delayLine[slot.writePos - slot.tuning.whole - 1]
+        slot.apPrevOut = slot.delayLine[slot.writePos - 1]
+        slot.lpPrev = slot.apPrevOut
+        slot.velocityGain = gain
+        slot.attackGain = 0f
+        slot.attackSeconds = attack
+        slot.attackStep = (1.0 / (sampleRate * attack)).toFloat()
         slot.silentSamples = 0
         slot.dcPrevIn = 0f
         slot.dcPrevOut = 0f
+    }
+
+    /** Excite the delay line with a plucked string spectrum and a repeatable, band-limited pick attack. */
+    private fun excite(slot: VoiceSlot, period: Double, strummed: Boolean, pickOffset: Double, art: TablatureTechnique) {
+        val count = (slot.tuning.whole + 3).coerceIn(4, MAX_DELAY_LEN - 1)
+        val harmonic = art == HARMONIC || art.hasNode
+        val pick = (soundBank.pickPositionRatio + pickOffset).coerceIn(.025, .95)
+        val electric = soundBank.recordings == null
+        val stringIndex = slot.stringIndex
+        val open = when (stringIndex) {
+            0 -> 40
+            1 -> 45
+            2 -> 50
+            3 -> 55
+            4 -> 59
+            else -> 64
+        }
+        val lengthRatio = 2.0.pow((slot.midi - open).coerceIn(0, 24) / 12.0)
+        val partials = minOf(32, (minOf(8600.0, .40 * sampleRate) / slot.tuning.frequency).toInt()).coerceAtLeast(1)
+        slot.delayLine.fill(0f)
+        // The excitation spectrum is specified in Hz so a higher output rate never adds noise octaves.
+        for (n in 1..partials) {
+            val pickup = if (electric && !harmonic) .45 + .55 * abs(InstrumentTone.pickup(n.toDouble(), lengthRatio)) else 1.0
+            val amplitude = when {
+                art == PINCH_HARM && n == 2 -> .90
+                harmonic -> when (n) { 1 -> 1.0; 2 -> .24; 3 -> .06; else -> 0.0 }
+                art == PALM_MUTE -> exp(-.55 * (n - 1))
+                else -> sin(PI * n * pick) / sin(PI * pick) / n.toDouble().pow(if (strummed) 1.85 else 1.45)
+            } * pickup
+            if (amplitude == 0.0) continue
+            val angle = 2 * PI * n / period
+            val c = cos(angle)
+            val s = sin(angle)
+            // The most recent history should approach the same phase as the first feedback sample.
+            var re = amplitude * cos(count * angle)
+            var im = -amplitude * sin(count * angle)
+            for (i in 0 until count) {
+                slot.delayLine[i] += im.toFloat()
+                val next = re * c - im * s
+                im = im * c + re * s
+                re = next
+            }
+        }
+        generatePinkNoiseBurstLocked(count)
+        val noiseGain = when {
+            art == TAPPED_HARM -> .53f
+            harmonic -> .04f
+            strummed -> .09f
+            else -> .15f
+        }
+        var peak = .01f
+        var mean = 0f
+        for (i in 0 until count) {
+            val taper = minOf(1f, minOf(i, count - 1 - i) * 8f / count)
+            slot.delayLine[i] += noiseGain * noiseScratch[i] * taper
+            peak = maxOf(peak, abs(slot.delayLine[i]))
+            mean += slot.delayLine[i]
+        }
+        mean /= count
+        for (i in 0 until count) slot.delayLine[i] = (slot.delayLine[i] - mean) * (.72f / peak)
+        slot.writePos = count
     }
 
     private fun initMuteSlotLocked(slot: VoiceSlot, velocity: Float, stringIndex: Int) {
-        val delay = (sampleRate / 150.0).roundToInt().coerceIn(8, MAX_DELAY_LEN / 2)
+        slot.tuning.tune(sampleRate, 150.0, .07, .025)
+        val delay = slot.tuning.whole + 3
         generatePinkNoiseBurstLocked(delay)
         slot.delayLine.fill(0f)
-        for (k in 0 until delay) {
-            slot.delayLine[k] = noiseScratch[k] * 0.5f
-        }
-
-        slot.active = true
-        slot.isFadingOut = false
-        slot.fadeGain = 1f
-        slot.fadeCoeff = computeFadeCoeff(sampleRate)
-        slot.stringIndex = stringIndex
-        slot.ageSamples = ++globalAgeCounter
-
-        slot.writePos = delay % MAX_DELAY_LEN
-        slot.delaySamples = delay
-        slot.movingDelay = 0.0
-        slot.pitchMode = 0
-        slot.vibratoDepth = 0.0
-        slot.vibratoPhase = 0.0
-        slot.apCoeff = 0f
-        slot.apPrevIn = 0f
-        slot.apPrevOut = 0f
-        slot.lpWeight = 0.45f
-        slot.lpPrev = 0f
-        slot.feedbackRho = 0.55f // High damping pulse per SPEC
-        slot.velocityGain = 0.42f * velocity
-        slot.attackGain = 1f
-        slot.silentSamples = 0
-        slot.dcPrevIn = 0f
-        slot.dcPrevOut = 0f
+        for (k in 0 until delay) slot.delayLine[k] = noiseScratch[k] * .5f
+        slot.writePos = delay
+        activate(slot, stringIndex, .42f * velocity, .0007)
     }
 
     private fun generatePinkNoiseBurstLocked(length: Int) {
+        // Fixed excitation clock, independent of playback rate.
+        val step = minOf(16000, sampleRate).toDouble() / sampleRate
         var b0 = 0f
         var b1 = 0f
         var b2 = 0f
-        for (i in 0 until length) {
+        for (i in 0 until minOf(MAX_DELAY_LEN, (length * step).toInt() + 2)) {
             val white = nextWhiteNoise()
             b0 = 0.99765f * b0 + white * 0.0990460f
             b1 = 0.96300f * b1 + white * 0.2965164f
             b2 = 0.57000f * b2 + white * 1.0526913f
-            noiseScratch[i] = (b0 + b1 + b2 + white * 0.1848f) * 0.22f
+            noiseSource[i] = (b0 + b1 + b2 + white * 0.1848f) * 0.22f
+        }
+        for (i in 0 until length) {
+            val position = i * step
+            val index = position.toInt()
+            noiseScratch[i] = noiseSource[index] + (noiseSource[index + 1] - noiseSource[index]) * (position - index).toFloat()
         }
     }
 
@@ -674,11 +743,6 @@ class KarplusStrongSynth(
         x = x xor (x shl 5)
         rngState = x
         return (x.toFloat() / Int.MAX_VALUE.toFloat())
-    }
-
-    private fun lpMagnitude(w: Double, omega0: Double): Double {
-        val oneMinusW = 1.0 - w
-        return sqrt(w * w + oneMinusW * oneMinusW + 2.0 * w * oneMinusW * cos(omega0))
     }
 
     private fun computeFadeCoeff(fs: Int): Float =

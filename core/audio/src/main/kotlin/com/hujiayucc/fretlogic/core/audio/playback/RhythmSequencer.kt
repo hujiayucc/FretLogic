@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.core.audio.playback
 
 import com.hujiayucc.fretlogic.core.audio.engine.KarplusStrongSynth
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
+import com.hujiayucc.fretlogic.core.audio.model.writtenOffset
 import com.hujiayucc.fretlogic.core.theory.model.ArpeggioTarget
 import com.hujiayucc.fretlogic.core.theory.model.BeatActionType
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
@@ -21,6 +22,8 @@ import kotlin.math.pow
 import kotlin.math.ceil
 
 object RhythmSequencer {
+    private const val RELEASE_ON_REST = -1
+    private const val LET_DECAY = -2
 
     interface PlaybackTimeline {
         val finished: Boolean
@@ -41,7 +44,10 @@ object RhythmSequencer {
         val velocity: Float,
         val art: TablatureTechnique,
         val nodeOffset: Int?,
-        val duration: Double
+        val duration: Double,
+        val delay: Double,
+        val release: Int,
+        val continuation: Boolean
     )
 
     data class StringPluckPlan(
@@ -50,7 +56,8 @@ object RhythmSequencer {
         val delayMs: Float,
         val velocity: Float,
         val strummed: Boolean = false,
-        val pickPositionOffset: Double = 0.0
+        val pickPositionOffset: Double = 0.0,
+        val tuning: Tuning? = null
     )
 
     /**
@@ -106,7 +113,7 @@ object RhythmSequencer {
         if (sounding.isEmpty()) return emptyList()
 
         if (strumMode != StrumMode.ARPEGGIO) {
-            val strings = sounding.map { StringPluckPlan(it.stringIndex, it.midiNote, 0f, baseVelocity) }
+            val strings = sounding.map { StringPluckPlan(it.stringIndex, it.midiNote, 0f, baseVelocity, tuning = voicing.tuning) }
             return brush(strings, strumMode == StrumMode.DOWN, bpm, humanizeSeed)
         }
         val stepMs = 30_000f / bpm.coerceIn(40, 200)
@@ -115,7 +122,7 @@ object RhythmSequencer {
             val index = resolveArpeggioString(target, voicing) ?: return@mapNotNull null
             val midi = voicing.strings[index].midiNote ?: return@mapNotNull null
             val velocity = baseVelocity * (1f + pseudoJitter(humanizeSeed + step.stepIndex * 31) * 0.06f)
-            StringPluckPlan(index, midi, step.stepIndex * stepMs, velocity.coerceIn(0.1f, 1f))
+            StringPluckPlan(index, midi, step.stepIndex * stepMs, velocity.coerceIn(0.1f, 1f), tuning = voicing.tuning)
         }
     }
 
@@ -182,6 +189,7 @@ object RhythmSequencer {
                     StringPluckPlan(
                         stringIndex = strIdx,
                         midiNote = st.midiNote,
+                        tuning = voicing.tuning,
                         delayMs = 0f,
                         velocity = step.velocity
                     )
@@ -200,6 +208,7 @@ object RhythmSequencer {
                     StringPluckPlan(
                         stringIndex = strIdx,
                         midiNote = st.midiNote,
+                        tuning = voicing.tuning,
                         delayMs = idx * 1.5f,
                         velocity = (step.velocity * (1f + pseudoJitter(humanizeSeed + idx) * 0.05f)).coerceIn(0.1f, 1.0f)
                     )
@@ -399,7 +408,7 @@ object RhythmSequencer {
 
     class TablatureTimeline(
         score: TablatureScore,
-        tuning: Tuning,
+        private val tuning: Tuning,
         capo: Int,
         bpm: Int,
         val loop: Boolean,
@@ -413,29 +422,49 @@ object RhythmSequencer {
         private val clampedBpm = bpm.coerceIn(40, 240)
         private val secondsPerTick = 60.0 / clampedBpm / ticksPerBeat
         private val countInTicks = if (countInEnabled) ticksPerBar else 0
-        private val notesByTick = score.performanceEvents().flatMap { event ->
-            val absoluteTick = (event.measure - 1) * ticksPerBar + event.startTick
-            event.notes.mapNotNull { note ->
-                val stringIndex = tuning.stringCount - note.stringNumber
-                val openMidi = tuning.openMidiNotes.getOrNull(stringIndex) ?: return@mapNotNull null
+        private val strokeIds = setOf("STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN")
+        private val events = score.performanceEvents()
+        private val gates = score.stringGates(events)
+        private val notesByTick = events.flatMap { event ->
+            val tick = (event.measure - 1) * ticksPerBar + event.startTick
+            val notes = event.notes.filter { it.stringNumber in 1..tuning.stringCount }
+            val strokes = notes.filter { it.technique.isSweep || it.art == "PICK" && event.art in strokeIds }
+                .groupBy { if (it.technique.isSweep) it.art else event.art }
+                .flatMap { (art, group) ->
+                    val plan = group.map {
+                        StringPluckPlan(tuning.stringCount - it.stringNumber, null, 0f, it.velocity)
+                    }
+                    brush(plan, art == "STRUM_DOWN" || art == "ARP_ROLL", clampedBpm, tick, art.startsWith("ARP"))
+                }.associateBy { it.stringIndex }
+            val lastDelay = strokes.values.maxOfOrNull { it.delayMs } ?: 0f
+            val scale = if (lastDelay > 0) minOf(.001, secondsPerTick * .85 / lastDelay) else .001
+            notes.map { note ->
+                val index = tuning.stringCount - note.stringNumber
+                val gate = gates.getValue(tick to note.stringNumber)
+                val stroke = strokes[index]
+                val release = when {
+                    note.technique == TablatureTechnique.LET_RING -> LET_DECAY
+                    gate.stop != null -> gate.stop
+                    gate.through > tick -> LET_DECAY
+                    else -> RELEASE_ON_REST
+                }
                 TablaturePluck(
-                    tick = absoluteTick,
-                    stringIndex = stringIndex,
-                    midiNote = openMidi + note.fret + capo,
-                    velocity = note.technique.dynamics(note.velocity),
-                    art = note.technique,
-                    nodeOffset = if (note.technique == TablatureTechnique.HARMONIC) note.fret
-                        else note.harmonicNodeFret?.minus(note.fret),
-                    duration = (note.durationTicks ?: event.durationTicks) * secondsPerTick
+                    tick, index, tuning.openMidiNotes[index] + note.fret + capo,
+                    stroke?.velocity ?: note.technique.dynamics(note.velocity),
+                    if (stroke == null) note.technique else TablatureTechnique.PICK,
+                    if (note.technique == TablatureTechnique.HARMONIC) note.fret else note.harmonicNodeFret?.minus(note.fret),
+                    (note.durationTicks ?: event.durationTicks) * secondsPerTick,
+                    (stroke?.delayMs ?: 0f) * scale, release, tick != gate.origin
                 )
             }
-        }.filter { it.tick in 0 until totalTicks }
-            .groupBy { it.tick }
-        private val releaseTicks = score.events.filter { it.notes.isNotEmpty() }.flatMapTo(hashSetOf()) { event ->
-            event.notes.map { note ->
-                (event.measure - 1) * ticksPerBar + event.startTick + (note.durationTicks ?: event.durationTicks)
-            }
-        }
+        }.filter { it.tick in 0 until totalTicks }.groupBy { it.tick }
+            .mapValues { (_, notes) -> notes.sortedBy { it.delay } }
+        private val restTicks = events.filter { it.art == "REST" }
+            .mapTo(hashSetOf()) { (it.measure - 1) * ticksPerBar + it.startTick }
+        private val releases = IntArray(tuning.stringCount) { RELEASE_ON_REST }
+        private var pending = emptyList<TablaturePluck>()
+        private var pendingIndex = 0
+        private var pendingTick = 0
 
         override var finished = totalTicks == 0
             private set
@@ -465,21 +494,36 @@ object RhythmSequencer {
             while (rendered < frameCount) {
                 val globalTick = currentTick
                 val tickSample = (globalTick * secondsPerTick * sampleRate).roundToLong()
+                val pluck = pending.getOrNull(pendingIndex)
+                val pluckSample = if (pluck == null) Long.MAX_VALUE
+                    else ((pendingTick * secondsPerTick + pluck.delay) * sampleRate).roundToLong()
+                val next = minOf(tickSample, pluckSample)
                 val blockEndSample = sampleCursor + frameCount - rendered
-                if (tickSample >= blockEndSample) {
+                if (next >= blockEndSample) {
                     val remaining = frameCount - rendered
                     synth.renderBuffer(outBuffer, offset + rendered, remaining)
                     sampleCursor += remaining
                     return
                 }
 
-                if (tickSample > sampleCursor) {
-                    val slice = (tickSample - sampleCursor).toInt()
+                if (next > sampleCursor) {
+                    val slice = (next - sampleCursor).toInt()
                     synth.renderBuffer(outBuffer, offset + rendered, slice)
                     rendered += slice
                     sampleCursor += slice
                 }
 
+                if (pluck != null && pluckSample <= tickSample) {
+                    if (!pluck.continuation) {
+                        synth.triggerTabNote(
+                            pluck.midiNote + synth.soundBank.writtenOffset(tuning), pluck.velocity,
+                            pluck.stringIndex, pluck.art, pluck.duration, pluck.nodeOffset
+                        )
+                    }
+                    releases[pluck.stringIndex] = pluck.release
+                    pendingIndex++
+                    continue
+                }
                 dispatchTick(synth, globalTick, onTick)
                 currentTick++
                 if (finished) {
@@ -515,28 +559,21 @@ object RhythmSequencer {
             val wrappedTick = if (loop) scoreTick % totalTicks else scoreTick
             val releaseTick = if (wrappedTick == 0 && scoreTick > 0) totalTicks else wrappedTick
             val plucks = notesByTick[wrappedTick].orEmpty()
-            if (releaseTick in releaseTicks) {
-                val legatoStrings = plucks.fold(0) { mask, pluck ->
-                    if (pluck.art.isConnection) mask or (1 shl pluck.stringIndex) else mask
+            for (index in releases.indices) {
+                if (releases[index] == releaseTick || (releases[index] == RELEASE_ON_REST && wrappedTick in restTicks)) {
+                    if (plucks.none { it.stringIndex == index && it.art.isConnection }) synth.releaseString(index)
+                    releases[index] = RELEASE_ON_REST
                 }
-                synth.fadeOutAllActive(legatoStrings)
             }
+            pending = plucks
+            pendingIndex = 0
+            pendingTick = globalTick
             val measure = wrappedTick / ticksPerBar
             val tickInMeasure = wrappedTick % ticksPerBar
             if (metronomeEnabled && tickInMeasure % ticksPerBeat == 0) {
                 synth.triggerMetronome(isAccent = tickInMeasure == 0)
             }
 
-            plucks.forEach { pluck ->
-                synth.triggerTabNote(
-                    midi = pluck.midiNote,
-                    velocity = pluck.velocity,
-                    stringIndex = pluck.stringIndex,
-                    art = pluck.art,
-                    nodeOffset = pluck.nodeOffset,
-                    duration = pluck.duration
-                )
-            }
             onTick(PlaybackTick(measure, tickInMeasure, plucks.mapTo(linkedSetOf()) { it.stringIndex }))
         }
     }
@@ -552,5 +589,5 @@ object RhythmSequencer {
 
 internal fun KarplusStrongSynth.triggerPluck(plan: RhythmSequencer.StringPluckPlan) {
     if (plan.midiNote == null) triggerMute(plan.stringIndex, plan.velocity)
-    else triggerNote(plan.midiNote, plan.velocity, plan.stringIndex, plan.strummed, plan.pickPositionOffset)
+    else triggerNote(plan.midiNote + soundBank.writtenOffset(plan.tuning), plan.velocity, plan.stringIndex, plan.strummed, plan.pickPositionOffset)
 }

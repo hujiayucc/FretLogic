@@ -3,6 +3,7 @@ package com.hujiayucc.fretlogic.core.audio.engine
 import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
+import com.hujiayucc.fretlogic.core.audio.model.writtenOffset
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
@@ -24,6 +25,9 @@ interface GuitarAudioEngine {
     var countInEnabled: Boolean
 
     fun playNote(midi: Int, velocity: Float = 0.85f)
+
+    fun playWrittenNote(midi: Int, tuning: Tuning, velocity: Float = 0.85f) =
+        playNote(midi + soundBank.writtenOffset(tuning), velocity)
 
     fun playVoicing(voicing: ChordVoicing, strumMode: StrumMode = StrumMode.DOWN, bpm: Int = 96)
 

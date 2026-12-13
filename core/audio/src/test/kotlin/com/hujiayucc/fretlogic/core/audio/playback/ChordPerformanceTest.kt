@@ -51,7 +51,7 @@ class ChordPerformanceTest {
     }
 
     @Test fun overdriveAddsLevelDependentHarmonicsAtEveryPlaybackRate() {
-        for (rate in listOf(22050, 44100, 48000)) {
+        for (rate in listOf(22050, 44100, 48000, 96000)) {
             fun thirdToFundamental(level: Double): Double {
                 val amp = OverdriveAmp(rate)
                 assertEquals(0.0, amp.process(0.0))

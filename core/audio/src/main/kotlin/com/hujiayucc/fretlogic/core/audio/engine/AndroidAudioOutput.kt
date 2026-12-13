@@ -6,6 +6,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.VolumeShaper
+import android.os.SystemClock
 import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 
 internal class AndroidAudioFocus(context: Context, private val stop: () -> Unit) {
@@ -84,12 +86,33 @@ internal fun createAudioTrack(sampleRate: Int, stereo: Boolean = false): AudioTr
     }
 }
 
+private val stopRamp by lazy {
+    VolumeShaper.Configuration.Builder().setDuration(5)
+        .setCurve(floatArrayOf(0f, 1f), floatArrayOf(1f, 0f)).build()
+}
+
+/** Fade already queued PCM before flushing it on an explicit stop, seek or device change. */
+internal fun AudioTrack.fadeAndPause() {
+    if (playState == AudioTrack.PLAYSTATE_PLAYING) {
+        try {
+            createVolumeShaper(stopRamp).use { shaper ->
+                shaper.apply(VolumeShaper.Operation.PLAY)
+                SystemClock.sleep(6)
+                pause()
+            }
+        } catch (_: RuntimeException) {
+            // Devices without a working volume shaper still need to release their output.
+            pause()
+        }
+    }
+    flush()
+}
+
 internal fun releaseAudioTrack(t: AudioTrack?) {
     if (t != null) {
         try {
             if (t.state == AudioTrack.STATE_INITIALIZED) {
-                t.pause()
-                t.flush()
+                t.fadeAndPause()
             }
             t.release()
         } catch (_: IllegalStateException) {

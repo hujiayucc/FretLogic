@@ -1,6 +1,8 @@
 package com.hujiayucc.fretlogic.core.audio.model
 
 import com.hujiayucc.fretlogic.core.audio.engine.AcousticStringSample.Bank
+import com.hujiayucc.fretlogic.core.theory.model.Tuning
+import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
 
 enum class SoundBankPreset(
     val brightness: Float,
@@ -27,14 +29,14 @@ enum class SoundBankPreset(
     ),
     ELECTRIC_CLEAN(
         brightness = 0.48f,
-        targetT60Sec = 3.8f,
+        targetT60Sec = 10.5f,
         pickPositionRatio = 0.14f,
         saturationDrive = 1.10f,
         maxPlayableFret = 22
     ),
     ELECTRIC_OVERDRIVE(
         brightness = 0.48f,
-        targetT60Sec = 5.0f,
+        targetT60Sec = 13.5f,
         pickPositionRatio = 0.14f,
         saturationDrive = 1.10f,
         maxPlayableFret = 22
@@ -46,6 +48,13 @@ enum class SoundBankPreset(
         saturationDrive = 1f,
         recordings = Bank.BASS
     )
+}
+
+/** Only written guitar pitches are transposed. Explicit MIDI and custom tunings are already sounding pitches. */
+internal fun SoundBankPreset.writtenOffset(tuning: Tuning?): Int {
+    if (this != SoundBankPreset.FINGERSTYLE_BASS) return 0
+    val preset = tuning?.presetId ?: return 0
+    return if (TuningCatalog.get(preset).openMidiNotes == tuning.openMidiNotes) -12 else 0
 }
 
 enum class AudioQualityMode(val config: ResolvedAudioConfig?) {

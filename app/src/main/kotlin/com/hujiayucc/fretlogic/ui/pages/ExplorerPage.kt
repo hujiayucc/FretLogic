@@ -70,7 +70,7 @@ internal fun ExplorerPage(
     fun pluck(string: Int, midi: Int) {
         active = string
         tap++
-        audio.playNote(midi)
+        audio.playWrittenNote(midi, tuning)
     }
     val found = voicings.orEmpty()
     LaunchedEffect(voicings != null) {

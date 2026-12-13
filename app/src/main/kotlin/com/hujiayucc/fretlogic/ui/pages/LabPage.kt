@@ -164,7 +164,7 @@ internal fun LabPage(container: AppContainer, tuning: Tuning, onReady: () -> Uni
         GlassSurface(Modifier.fillMaxWidth(), canvas = true) {
             FullFretboardCanvas(chord, prefs.leftHanded, FretLabel.NOTE, emptySet(), null, tick?.activeStrings.orEmpty(),
                 stringResource(R.string.view_fretboard) + " " + chord.chord.displayName(),
-                { string, fret -> audio.playNote(tuning.openMidiNotes[string] + fret) },
+                { string, fret -> audio.playWrittenNote(tuning.openMidiNotes[string] + fret, tuning) },
                 Modifier.fillMaxWidth(), compact = true)
         }
     }
@@ -327,7 +327,7 @@ private fun TechniqueLibraryDialog(
                     audio.playVoicing(voicing, StrumMode.ARPEGGIO, bpm)
                 }
                 TechniqueDemo(R.string.technique_single_note) {
-                    soundingStrings.minByOrNull { it.midiNote!! }?.midiNote?.let(audio::playNote)
+                    soundingStrings.minByOrNull { it.midiNote!! }?.midiNote?.let { audio.playWrittenNote(it, tuning) }
                 }
                 TechniqueDemo(R.string.technique_pinch) {
                     playPattern(listOf(BeatActionType.PINCH_BASS_TREBLE) + List(7) { BeatActionType.REST })
@@ -337,7 +337,7 @@ private fun TechniqueLibraryDialog(
                         List(6) { BeatActionType.REST })
                 }
                 TechniqueDemo(R.string.technique_let_ring) {
-                    soundingStrings.maxByOrNull { it.midiNote!! }?.midiNote?.let(audio::playNote)
+                    soundingStrings.maxByOrNull { it.midiNote!! }?.midiNote?.let { audio.playWrittenNote(it, tuning) }
                 }
                 val lead = soundingStrings.maxByOrNull { it.midiNote!! }
                 if (tuning.stringCount == 6 && lead != null) {

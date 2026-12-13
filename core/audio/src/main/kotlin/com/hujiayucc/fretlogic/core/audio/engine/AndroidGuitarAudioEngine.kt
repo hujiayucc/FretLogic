@@ -559,8 +559,7 @@ class AndroidGuitarAudioEngine(
             val track = activeScoreTrack ?: return
             try {
                 if (track.state == AudioTrack.STATE_INITIALIZED) {
-                    track.pause()
-                    track.flush()
+                    track.fadeAndPause()
                 }
             } catch (_: IllegalStateException) {
             }

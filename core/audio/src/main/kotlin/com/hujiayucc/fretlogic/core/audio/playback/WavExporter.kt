@@ -97,6 +97,16 @@ object WavExporter {
         }
     }
 
+    /** Short renders can end while a string is still ringing. Avoid a discontinuity into silence. */
+    private fun closeTail(samples: FloatArray, rate: Int): FloatArray {
+        val count = minOf(rate / 200, samples.size / 4)
+        for (i in 0 until count) {
+            val t = i.toFloat() / count
+            samples[samples.lastIndex - i] *= t * t * (3 - 2 * t)
+        }
+        return samples
+    }
+
     fun renderSingleNote(
         midi: Int,
         durationSec: Float,
@@ -113,7 +123,7 @@ object WavExporter {
         val out = FloatArray(totalFrames)
         synth.triggerNote(midi = midi, velocity = velocity, stringIndex = 0)
         synth.renderBuffer(out, totalFrames)
-        return out
+        return closeTail(out, sampleRate)
     }
 
     fun renderVoicingStrum(
@@ -149,7 +159,7 @@ object WavExporter {
             System.arraycopy(scratch, 0, out, pos, chunk)
             pos += chunk
         }
-        return out
+        return closeTail(out, sampleRate)
     }
 
     fun renderRapidVoicingSwitch(
@@ -195,7 +205,7 @@ object WavExporter {
             System.arraycopy(scratch, 0, out, pos, chunk)
             pos += chunk
         }
-        return out
+        return closeTail(out, sampleRate)
     }
 
     fun renderProgression(
@@ -240,6 +250,6 @@ object WavExporter {
                 pos += chunk
             }
         }
-        return out
+        return closeTail(out, sampleRate)
     }
 }

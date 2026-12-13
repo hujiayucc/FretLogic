@@ -5,6 +5,7 @@ import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.audio.playback.RhythmSequencer
 import com.hujiayucc.fretlogic.core.audio.playback.WavExporter
+import com.hujiayucc.fretlogic.core.audio.playback.triggerPluck
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
@@ -20,6 +21,7 @@ import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
@@ -229,12 +231,20 @@ class AudioEngineTest {
         timeline.changeSampleRate(22050)
         val remainingStrum = FloatArray(5200)
         timeline.renderFrames(synth, remainingStrum, remainingStrum.size, ticks::add)
-        val firstPendingMs = RhythmSequencer.planRhythmStep(pattern.steps.first(), voicing, humanizeSeed = 0, bpm = timeline.clampedBpm)[1].delayMs
-        val firstPendingFrame = kotlin.math.round(firstPendingMs.toDouble() * 44.1).toInt()
-        val silentFrames = (firstPendingFrame - framesBeforeChange) / 2
-        assertTrue(silentFrames > 0)
-        assertTrue(remainingStrum.take(silentFrames).all { it == 0f })
-        assertTrue(remainingStrum.any { abs(it) > 0.001f })
+        val plan = RhythmSequencer.planRhythmStep(pattern.steps.first(), voicing, humanizeSeed = 0, bpm = timeline.clampedBpm)
+        val nextOnset = (plan[1].delayMs.toDouble() * 44.1).roundToInt().let {
+            ((it * .5).roundToInt() - framesBeforeChange / 2)
+        }
+        assertTrue(nextOnset > 0)
+        val firstOnly = KarplusStrongSynth(44100, 12)
+        firstOnly.triggerPluck(plan.first())
+        firstOnly.renderBuffer(FloatArray(framesBeforeChange), framesBeforeChange)
+        firstOnly.reconfigure(22050, 6)
+        val reference = FloatArray(remainingStrum.size)
+        firstOnly.renderBuffer(reference, reference.size)
+        assertTrue(reference.take(nextOnset).any { abs(it) > 0.001f })
+        assertTrue((0 until nextOnset).all { remainingStrum[it] == reference[it] })
+        assertTrue((nextOnset until nextOnset + 128).any { abs(remainingStrum[it] - reference[it]) > 0.001f })
         timeline.renderFrames(synth, FloatArray(1024), 1024, ticks::add)
         assertEquals(listOf(0, 1), ticks.map { it.stepIndex })
     }

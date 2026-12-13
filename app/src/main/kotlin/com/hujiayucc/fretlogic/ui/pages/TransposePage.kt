@@ -201,7 +201,7 @@ internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () 
     preview?.takeIf { pageActive }?.let { voicing ->
         AlertDialog(onDismissRequest = { preview = null }, title = { Text(voicing.chord.displayName()) },
             text = { ChordDiagramCanvas(voicing, prefs.leftHanded, FretLabel.FINGER, voicing.chord.displayName(), emptySet(),
-                { state -> state.midiNote?.let { container.audio.playNote(it) } }, Modifier.fillMaxWidth().height(275.dp)) },
+                { state -> state.midiNote?.let { container.audio.playWrittenNote(it, tuning) } }, Modifier.fillMaxWidth().height(275.dp)) },
             confirmButton = { TextButton({ container.audio.playVoicing(voicing, StrumMode.DOWN) }) { Text(stringResource(R.string.label_listen)) } },
             dismissButton = { TextButton({ preview = null }) { Text(stringResource(R.string.label_done)) } })
     }
