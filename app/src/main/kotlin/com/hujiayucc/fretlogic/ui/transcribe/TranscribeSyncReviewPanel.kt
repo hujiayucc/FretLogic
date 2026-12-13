@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -22,7 +24,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.hujiayucc.fretlogic.ui.components.FretSlider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,9 +39,12 @@ import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.core.transcribe.api.GridSubdivision
 import com.hujiayucc.fretlogic.core.transcribe.api.PlayingStyle
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
+import com.hujiayucc.fretlogic.core.transcribe.mapping.RecomputeConflictReason
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.TapTempoTracker
 import com.hujiayucc.fretlogic.transcribe.SyncReviewUiState
+import com.hujiayucc.fretlogic.ui.components.FretSlider
 import com.hujiayucc.fretlogic.ui.theme.GlassSurface
+import com.hujiayucc.fretlogic.workbench.PendingScoreRecompute
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -55,7 +59,8 @@ internal fun TranscribeSyncReviewPanel(
     onSetLoopA: () -> Unit,
     onSetLoopB: () -> Unit,
     onClearLoop: () -> Unit,
-    onConfigRecompute: ((TranscriptionConfig) -> TranscriptionConfig) -> Unit
+    onConfigRecompute: ((TranscriptionConfig) -> TranscriptionConfig) -> Unit,
+    historyAvailable: Boolean
 ) {
     val cfg = syncState.requestedConfig
     val activeBpm = (cfg.manualBpm ?: syncState.estimatedBpm).roundToInt().coerceIn(40, 240)
@@ -74,6 +79,11 @@ internal fun TranscribeSyncReviewPanel(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
+
+            if (!historyAvailable) {
+                Text(stringResource(R.string.draft_history), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error)
+            }
 
             // Dual-Track Sync Controls
             Row(
@@ -399,3 +409,42 @@ private fun GridOffsetWaveformAligner(
         }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RecomputeProposalCard(
+    proposal: PendingScoreRecompute,
+    current: com.hujiayucc.fretlogic.core.theory.codec.TablatureScore?,
+    onResolve: (Boolean) -> Unit
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { onResolve(false) },
+        confirmButton = { OutlinedButton(onClick = { onResolve(false) }) { Text(stringResource(R.string.draft_keep)) } },
+        dismissButton = { TextButton(onClick = { onResolve(true) }) { Text(stringResource(R.string.draft_apply)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.draft_conflict), style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.draft_conflict_body))
+                Text(stringResource(R.string.draft_compare, noteCount(current), noteCount(proposal.result.score)))
+                proposal.result.conflicts.groupBy { it.reason }.forEach { (reason, conflicts) ->
+                    val label = when (reason) {
+                        RecomputeConflictReason.EDIT_HISTORY_MISSING -> R.string.draft_history
+                        RecomputeConflictReason.MEASURE_STRUCTURE_CHANGED -> R.string.draft_structure
+                        RecomputeConflictReason.NOTE_POSITION_AMBIGUOUS,
+                        RecomputeConflictReason.FINGERING_UNAVAILABLE -> R.string.draft_mapping
+                        RecomputeConflictReason.EDIT_COLLISION,
+                        RecomputeConflictReason.DURATION_OUT_OF_RANGE -> R.string.draft_overlap
+                    }
+                    val measures = conflicts.flatMap { it.measures }.distinct().sorted()
+                    if (measures.isNotEmpty()) Text(
+                        stringResource(label) + " · " + stringResource(R.string.draft_measures, measures.joinToString())
+                    ) else Text(stringResource(label))
+                }
+            }
+        }
+    )
+}
+
+private fun noteCount(score: com.hujiayucc.fretlogic.core.theory.codec.TablatureScore?): Int =
+    score?.events?.sumOf { it.notes.size } ?: 0

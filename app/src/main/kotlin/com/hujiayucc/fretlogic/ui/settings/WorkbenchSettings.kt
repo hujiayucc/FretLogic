@@ -1,9 +1,5 @@
 package com.hujiayucc.fretlogic.ui.settings
 
-import com.hujiayucc.fretlogic.ui.shared.*
-import com.hujiayucc.fretlogic.ui.onboarding.IntroductionReference
-import com.hujiayucc.fretlogic.ui.navigation.*
-
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -25,9 +21,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.BuildConfig
 import com.hujiayucc.fretlogic.R
+import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.theory.codec.FretLogicBackupCodec
@@ -38,6 +34,9 @@ import com.hujiayucc.fretlogic.data.AppLanguage
 import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
 import com.hujiayucc.fretlogic.data.UpdateSource
+import com.hujiayucc.fretlogic.ui.navigation.*
+import com.hujiayucc.fretlogic.ui.onboarding.IntroductionReference
+import com.hujiayucc.fretlogic.ui.shared.*
 import com.hujiayucc.fretlogic.ui.theme.*
 import java.io.IOException
 import java.util.UUID
@@ -119,7 +118,7 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
             SettingSwitch(R.string.label_metronome, prefs.metronome) { value -> container.updatePreferences { it.copy(metronome = value) } }
             SettingSwitch(R.string.label_prebeat, prefs.countIn) { value -> container.updatePreferences { it.copy(countIn = value) } }
             TextButton({ aiSettings = true }) { Text(stringResource(R.string.ai_settings)) }
-            TextButton({ dismiss(); manageLibrary() }) { Text(stringResource(R.string.label_manage_library)) }
+            TextButton({ dismiss(); manageLibrary() }, enabled = container.canWriteLibrary) { Text(stringResource(R.string.label_manage_library)) }
             TextButton({ dismiss(); backup() }) { Text(stringResource(R.string.label_backup)) }
             Text(stringResource(R.string.label_legend), style = MaterialTheme.typography.titleSmall)
             val legend = listOf(R.string.tone_root, R.string.tone_third, R.string.tone_fifth, R.string.tone_seventh, R.string.tone_tension)
@@ -274,11 +273,11 @@ private fun SettingSwitch(label: Int, checked: Boolean, change: (Boolean) -> Uni
 internal fun BackupDialog(container: AppContainer, dismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pendingHolder = rememberRetainedState<String?> { null }
-    var pendingText by pendingHolder.state
+    val pendingHolder = rememberRetainedState<FretLogicBackupPayload?> { null }
+    var pendingBackup by pendingHolder.state
     var status by rememberSaveable { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val pending = remember(pendingText) { pendingText?.let { FretLogicBackupCodec.decode(it).getOrNull() } }
+    val pending = pendingBackup
     val clipboard = context.getSystemService(ClipboardManager::class.java)
     val title = stringResource(R.string.label_backup)
     fun closeDialog() {
@@ -302,14 +301,13 @@ internal fun BackupDialog(container: AppContainer, dismiss: () -> Unit) {
             } finally { busy = false }
         }
     }
-    fun preview(raw: String) {
+    suspend fun preview(raw: String) {
         require(raw.length <= 2_000_000)
-        FretLogicBackupCodec.decode(raw).exceptionOrNull()?.let { throw it }
-        pendingText = raw
+        pendingBackup = withContext(Dispatchers.Default) { FretLogicBackupCodec.decode(raw).getOrThrow() }
     }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) perform {
-            val raw = container.exportBackup()
+            val raw = withContext(Dispatchers.Default) { container.exportBackup() }
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(raw) }
                     ?: throw IOException()
@@ -318,19 +316,7 @@ internal fun BackupDialog(container: AppContainer, dismiss: () -> Unit) {
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) perform(R.string.label_invalid_backup, successLabel = null) {
-            val raw = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    val chars = CharArray(8192)
-                    val text = StringBuilder()
-                    while (true) {
-                        val count = reader.read(chars)
-                        if (count < 0) break
-                        if (text.length + count > 2_000_000) throw IOException()
-                        text.append(chars, 0, count)
-                    }
-                    text.toString()
-                } ?: throw IOException()
-            }
+            val raw = readBackupText(context.contentResolver, uri)
             preview(raw)
         }
     }
@@ -343,16 +329,16 @@ internal fun BackupDialog(container: AppContainer, dismiss: () -> Unit) {
                 Text(stringResource(R.string.label_import_confirm, pending.favoriteChords.size, pending.customTunings.size,
                     pending.customChordQualities.size, pending.customScales.size, pending.customProgressions.size))
                 TextButton({
-                    perform(R.string.label_invalid_backup) { container.importBackup(pending, false); pendingText = null }
+                    perform(R.string.label_invalid_backup) { container.importBackup(pending, false); pendingBackup = null }
                 }, enabled = !busy) { Text(stringResource(R.string.label_merge)) }
                 TextButton({
-                    perform(R.string.label_invalid_backup) { container.importBackup(pending, true); pendingText = null }
+                    perform(R.string.label_invalid_backup) { container.importBackup(pending, true); pendingBackup = null }
                 }, enabled = !busy) { Text(stringResource(R.string.label_overwrite)) }
             } else {
                 TextButton({ create.launch("fretlogic-backup.json") }, enabled = !busy) { Text(stringResource(R.string.label_export)) }
                 TextButton({ open.launch(arrayOf("application/json", "text/plain")) }, enabled = !busy) { Text(stringResource(R.string.label_import)) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton({ perform { clipboard.setPrimaryClip(ClipData.newPlainText(title, container.exportBackup())) } },
+                    TextButton({ perform { clipboard.setPrimaryClip(ClipData.newPlainText(title, withContext(Dispatchers.Default) { container.exportBackup() })) } },
                         enabled = !busy) { Text(stringResource(R.string.label_copy)) }
                     TextButton({
                         perform(R.string.label_invalid_backup, successLabel = null) {
@@ -361,7 +347,7 @@ internal fun BackupDialog(container: AppContainer, dismiss: () -> Unit) {
                     }, enabled = !busy) { Text(stringResource(R.string.label_paste)) }
                     TextButton({
                         perform {
-                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, container.exportBackup())
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, withContext(Dispatchers.Default) { container.exportBackup() })
                             context.startActivity(Intent.createChooser(send, title))
                         }
                     }, enabled = !busy) { Text(stringResource(R.string.label_share)) }
@@ -370,7 +356,7 @@ internal fun BackupDialog(container: AppContainer, dismiss: () -> Unit) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             status?.let { Text(stringResource(it)) }
         }
-    }, confirmButton = { TextButton({ if (pending != null) pendingText = null else closeDialog() }, enabled = !busy) {
+    }, confirmButton = { TextButton({ if (pending != null) pendingBackup = null else closeDialog() }, enabled = !busy) {
         Text(stringResource(if (pending != null) R.string.label_cancel else R.string.label_close))
     } })
 }
@@ -646,7 +632,7 @@ internal fun CustomTuningDialog(container: AppContainer, source: Tuning, dismiss
                     dismiss()
                 } catch (_: IOException) { failed = true } catch (_: IllegalArgumentException) { failed = true } finally { saving = false }
             }
-        }, enabled = name.isNotBlank() && !saving) { Text(stringResource(R.string.label_save)) }
+        }, enabled = container.canWriteLibrary && name.isNotBlank() && !saving) { Text(stringResource(R.string.label_save)) }
     }, dismissButton = { TextButton(dismiss, enabled = !saving) { Text(stringResource(R.string.label_cancel)) } })
 }
 
@@ -713,6 +699,6 @@ internal fun IntervalBuilder(container: AppContainer, forChord: Boolean, onScale
                         dismiss()
                     } catch (_: IOException) { failed = true } catch (_: IllegalArgumentException) { failed = true } finally { saving = false }
                 }
-            }, enabled = usableName && flags.count { it == 1 } > 1 && !saving) { Text(stringResource(R.string.label_save)) }
+            }, enabled = container.canWriteLibrary && usableName && flags.count { it == 1 } > 1 && !saving) { Text(stringResource(R.string.label_save)) }
         }, dismissButton = { TextButton(dismiss, enabled = !saving) { Text(stringResource(R.string.label_cancel)) } })
 }

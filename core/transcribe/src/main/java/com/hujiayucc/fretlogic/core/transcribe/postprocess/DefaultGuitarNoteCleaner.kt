@@ -116,7 +116,8 @@ class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
                 if (shouldMerge) {
                     cur = cur.copy(
                         endTimeSec = max(cur.endTimeSec, next.endTimeSec),
-                        confidence = max(cur.confidence, next.confidence)
+                        confidence = max(cur.confidence, next.confidence),
+                        sourceIds = cur.sourceIds + next.sourceIds
                     )
                 } else {
                     merged += cur

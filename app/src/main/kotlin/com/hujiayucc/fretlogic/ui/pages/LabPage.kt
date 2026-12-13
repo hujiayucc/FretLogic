@@ -1,34 +1,33 @@
 package com.hujiayucc.fretlogic.ui.pages
-import com.hujiayucc.fretlogic.ui.shared.*
-import com.hujiayucc.fretlogic.ui.navigation.*
-import com.hujiayucc.fretlogic.ui.components.*
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.R
-import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.theory.engine.*
 import com.hujiayucc.fretlogic.core.theory.model.*
 import com.hujiayucc.fretlogic.core.theory.model.ChordToneRole
 import com.hujiayucc.fretlogic.core.theory.registry.PresetCatalog
 import com.hujiayucc.fretlogic.ui.components.*
+import com.hujiayucc.fretlogic.ui.navigation.*
+import com.hujiayucc.fretlogic.ui.shared.*
 import com.hujiayucc.fretlogic.ui.theme.GlassSurface
+import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 import java.io.IOException
 import java.util.UUID
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 internal fun audition(container: AppContainer, tuning: Tuning, chords: List<ChordSpec>) {
     val audio = container.audio
@@ -195,7 +194,7 @@ internal fun LabPage(container: AppContainer, tuning: Tuning, onReady: () -> Uni
                 val id = ProgressionPresetId.entries[index]
                 change(ChordParser.buildPresetProgression(id, session.keyRoot, ChordParser.defaultModeForPreset(id)))
             }
-            TextButton({ naming = true }) { Text(stringResource(R.string.label_save)) }
+            TextButton({ naming = true }, enabled = container.canWriteLibrary) { Text(stringResource(R.string.label_save)) }
             TextButton(backup) { Text(stringResource(R.string.label_backup)) }
         }
         if (container.library.customProgressions.isNotEmpty()) {
@@ -355,4 +354,3 @@ private fun TechniqueDemo(label: Int, play: () -> Unit) {
         Text(stringResource(label))
     }
 }
-

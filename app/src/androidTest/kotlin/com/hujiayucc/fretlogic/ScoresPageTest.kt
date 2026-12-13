@@ -1,19 +1,19 @@
 package com.hujiayucc.fretlogic
 
-import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 import android.app.Activity
 import android.app.Instrumentation
-import androidx.activity.result.contract.ActivityResultContracts
-import android.net.Uri
-import java.io.File
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.hujiayucc.fretlogic.data.ScoreImportMode
 import com.hujiayucc.fretlogic.data.WorkbenchStore
+import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -25,15 +25,11 @@ class ScoresPageTest {
         val context = instrumentation.targetContext
         val container = (context.applicationContext as FretLogicApplication).container
         val device = UiDevice.getInstance(instrumentation)
-        val previousTab = container.session.tablatureScore
-        val previousProgression = container.session.scoreProgression
-        val previousStartBar = container.session.scoreStartBar
+        val originalEditor = container.session.scores.value
         val previousPage = container.session.page
         instrumentation.runOnMainSync {
             container.audio.stop()
-            container.session.tablatureScore = null
-            container.session.scoreProgression = null
-            container.session.scoreStartBar = null
+            container.session.scores.replace()
         }
         var launch: ScoresActivityLaunch? = null
         try {
@@ -66,13 +62,11 @@ class ScoresPageTest {
                 device.click(addMeasureBounds.centerX(), addMeasureBounds.top + 8)
             )
             instrumentation.waitForIdleSync()
-            instrumentation.runOnMainSync { assertEquals(2, container.session.tablatureScore?.measureCount) }
+            instrumentation.runOnMainSync { assertEquals(2, container.session.scores.value.document.tab?.measureCount) }
         } finally {
             instrumentation.runOnMainSync {
                 container.audio.stop()
-                container.session.tablatureScore = previousTab
-                container.session.scoreProgression = previousProgression
-                container.session.scoreStartBar = previousStartBar
+                container.session.scores.update { originalEditor }
                 container.session.page = previousPage
             }
             launch?.close(instrumentation)
@@ -117,8 +111,8 @@ class ScoresPageTest {
             click(R.string.score_import_title)
             click(R.string.score_import_image)
             click(R.string.score_import_add_tab)
-            assertEquals(20, container.session.tablatureScore?.measureCount)
-            assertEquals(2, container.session.tablatureScore?.systemEndMeasures?.first())
+            assertEquals(20, container.session.scores.value.document.tab?.measureCount)
+            assertEquals(2, container.session.scores.value.document.tab?.systemEndMeasures?.first())
 
             requireNotNull(device.wait(Until.findObject(By.desc(context.getString(R.string.view_tab))), 10_000)) {
                 "TAB staff is missing"
@@ -141,7 +135,7 @@ class ScoresPageTest {
                 }
             }
             assertTrue("Scrolling reveals the next printed system", nextRow != null)
-            assertEquals(20, container.session.tablatureScore?.measureCount)
+            assertEquals(20, container.session.scores.value.document.tab?.measureCount)
         } finally {
             instrumentation.removeMonitor(picker)
             instrumentation.runOnMainSync { container.applyPreviewPreferences { it.copy(scoreImportMode = saved.scoreImportMode) } }
@@ -157,9 +151,7 @@ class ScoresPageTest {
         val saved = runBlocking { store.state.first().preferences }
         val container = (context.applicationContext as FretLogicApplication).container
         val device = UiDevice.getInstance(instrumentation)
-        val previousScore = container.session.tablatureScore
-        val previousScoreProgression = container.session.scoreProgression
-        val previousStartBar = container.session.scoreStartBar
+        val originalEditor = container.session.scores.value
         val launch = launchScoresActivity(context, instrumentation, tab = "lab")
         fun labeled(id: Int) = requireNotNull(device.wait(Until.findObject(By.text(context.getString(id)).enabled(true)), 12_000)) {
             "Missing enabled control ${context.getString(id)}"
@@ -191,7 +183,7 @@ class ScoresPageTest {
             instrumentation.runOnMainSync {
                 assertEquals(WorkbenchPage.SCORES, container.session.page)
                 assertEquals(original, container.session.progression)
-                assertEquals(symbols, container.session.scoreProgression?.bars?.map { it.chord.displayName() })
+                assertEquals(symbols, container.session.scores.value.document.chords?.bars?.map { it.chord.displayName() })
             }
             labeled(R.string.label_play).click()
             labeled(R.string.label_stop).click()
@@ -201,9 +193,7 @@ class ScoresPageTest {
         } finally {
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences { it.copy(scoreImportMode = saved.scoreImportMode) }
-                container.session.tablatureScore = previousScore
-                container.session.scoreProgression = previousScoreProgression
-                container.session.scoreStartBar = previousStartBar
+                container.session.scores.update { originalEditor }
             }
             launch.close(instrumentation)
         }

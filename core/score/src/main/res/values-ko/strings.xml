@@ -19,7 +19,9 @@
     <string name="ai_issue_json">응답이 완전한 JSON 문서가 아닙니다. 수신된 텍스트 끝부분을 확인하세요.</string>
     <string name="ai_issue_field">JSON 필드가 누락되었거나 형식이 잘못되었습니다: %1$s.</string>
     <string name="ai_issue_unreadable">모델이 이 페이지를 악보로 읽지 못했습니다.</string>
-    <string name="ai_issue_chords">이 페이지에 지원하지 않는 코드 기호 %1$d종이 포함되어 있습니다. 각 기호의 첫 등장 위치: %2$s</string>
+    <plurals name="ai_issue_chords">
+        <item quantity="other">이 페이지에 지원하지 않는 코드 기호 %1$d종이 포함되어 있습니다. 각 기호의 첫 등장 위치: %2$s</item>
+    </plurals>
     <string name="ai_issue_chord">%1$d번째 코드에 지원하지 않는 기호(%2$s)가 사용되었습니다.</string>
     <string name="ai_issue_meter">박자표는 분자 1–16, 분모 2·4·8·16만 지원합니다.</string>
     <string name="ai_issue_bpm">템포 %1$d BPM은 지원 범위(40–240)를 벗어났습니다.</string>
@@ -32,7 +34,9 @@
     <string name="ai_issue_tick">이 페이지 %1$d마디의 틱 위치가 %2$d입니다. 현재 박자표에서는 0–%3$d 범위여야 합니다.</string>
     <string name="ai_issue_no_notes">변환 결과에 재생 가능한 음표가 없습니다.</string>
     <string name="ai_stage_retry">재시도 대기 중</string>
-    <string name="ai_issue_page_count">%1$d페이지가 필요하지만 %2$d페이지가 반환되었습니다.</string>
+    <plurals name="ai_issue_page_count">
+        <item quantity="other">%1$d페이지가 필요하지만 %2$d페이지가 반환되었습니다.</item>
+    </plurals>
     <string name="ai_missing">변환하기 전에 API를 먼저 설정하세요.</string>
     <string name="ai_cancelled">변환이 취소되었습니다. 입력 자료로 바로 다시 시도할 수 있습니다.</string>
     <string name="ai_http_error">서비스가 HTTP %1$d 오류를 반환했습니다. API 설정을 확인하고 다시 시도하세요.</string>

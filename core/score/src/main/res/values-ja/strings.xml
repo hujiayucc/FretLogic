@@ -19,7 +19,9 @@
     <string name="ai_issue_json">応答が完全な JSON ドキュメントではありません。受信済みテキストの末尾を確認してください。</string>
     <string name="ai_issue_field">JSON フィールドが不足しているか形式が不正です：%1$s。</string>
     <string name="ai_issue_unreadable">モデルはこのページを楽譜として読み取れませんでした。</string>
-    <string name="ai_issue_chords">このページには未対応のコード記号が %1$d 種類含まれています。各記号の初出位置：%2$s</string>
+    <plurals name="ai_issue_chords">
+        <item quantity="other">このページには未対応のコード記号が %1$d 種類含まれています。各記号の初出位置：%2$s</item>
+    </plurals>
     <string name="ai_issue_chord">%1$d 番目のコードに未対応の記号（%2$s）が使われています。</string>
     <string name="ai_issue_meter">拍子は分子 1–16、分母 2・4・8・16 のいずれかである必要があります。</string>
     <string name="ai_issue_bpm">テンポ %1$d BPM は対応範囲（40–240）外です。</string>
@@ -32,7 +34,9 @@
     <string name="ai_issue_tick">このページの %1$d 小節目のティック位置が %2$d です。この拍子では 0–%3$d の範囲内である必要があります。</string>
     <string name="ai_issue_no_notes">変換結果に再生可能な音符が含まれていません。</string>
     <string name="ai_stage_retry">再試行を待機中</string>
-    <string name="ai_issue_page_count">%1$d ページを想定していましたが、%2$d ページ返されました。</string>
+    <plurals name="ai_issue_page_count">
+        <item quantity="other">%1$d ページを想定していましたが、%2$d ページ返されました。</item>
+    </plurals>
     <string name="ai_missing">変換する前に API を設定してください。</string>
     <string name="ai_cancelled">変換をキャンセルしました。入力データはそのまま再試行できます。</string>
     <string name="ai_http_error">サービスから HTTP %1$d が返されました。API 設定を確認して再試行してください。</string>

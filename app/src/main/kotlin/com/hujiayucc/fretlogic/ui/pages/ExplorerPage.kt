@@ -1,10 +1,7 @@
 package com.hujiayucc.fretlogic.ui.pages
-import com.hujiayucc.fretlogic.ui.shared.*
-import com.hujiayucc.fretlogic.ui.navigation.*
-import com.hujiayucc.fretlogic.ui.components.*
-import com.hujiayucc.fretlogic.ui.settings.IntervalBuilder
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -12,18 +9,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.BorderStroke
-import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.R
-import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.theory.engine.*
 import com.hujiayucc.fretlogic.core.theory.model.*
@@ -31,8 +26,12 @@ import com.hujiayucc.fretlogic.core.theory.model.ChordToneRole
 import com.hujiayucc.fretlogic.core.theory.registry.*
 import com.hujiayucc.fretlogic.core.theory.util.PitchSpelling
 import com.hujiayucc.fretlogic.ui.components.*
+import com.hujiayucc.fretlogic.ui.navigation.*
+import com.hujiayucc.fretlogic.ui.settings.IntervalBuilder
+import com.hujiayucc.fretlogic.ui.shared.*
 import com.hujiayucc.fretlogic.ui.theme.GlassSurface
 import com.hujiayucc.fretlogic.ui.theme.LocalReducedGraphicsEffects
+import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -132,7 +131,7 @@ internal fun ExplorerPage(
                     container.storageError = true
                 }
             }
-        }, modifier = Modifier.semantics { contentDescription = favoriteDescription }) {
+        }, enabled = container.canWriteLibrary, modifier = Modifier.semantics { contentDescription = favoriteDescription }) {
             Text(if (favorite) "♥" else "♡", style = MaterialTheme.typography.titleLarge)
         }
     }
@@ -330,4 +329,3 @@ internal fun ExplorerPage(
     if (customChord) IntervalBuilder(container, true, {}, { customChord = false })
     if (customScale) IntervalBuilder(container, false, { scaleId = it; overlay = OverlayScale.CUSTOM }, { customScale = false })
 }
-

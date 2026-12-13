@@ -3,6 +3,8 @@ package com.hujiayucc.fretlogic.core.transcribe.api
 import com.hujiayucc.fretlogic.core.transcribe.decode.AudioSignalConditioner
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.AcousticOnsetAnalyzer
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.WaveformEnvelopeExtractor
+import java.util.UUID
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -10,8 +12,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
-import java.util.UUID
-import kotlin.math.abs
 
 class TranscriptionPipeline(
     private val decoder: AudioDecoder,
@@ -139,10 +139,13 @@ class TranscriptionPipeline(
         raw: RawTranscription,
         config: TranscriptionConfig
     ): DraftTranscriptionResult {
-        val cleaned = cleaner.clean(raw.notes, config)
+        // The index in the immutable raw cache survives grid, tempo and fingering changes.
+        val indexed = raw.notes.mapIndexed { id, note -> note.copy(sourceIds = listOf(id)) }
+        val cleaned = cleaner.clean(indexed, config)
         val effectiveBpm = (config.manualBpm ?: raw.estimatedBpm).coerceIn(40f, 240f)
         val quantized = quantizer.quantize(cleaned, effectiveBpm, config)
-        val score = tabMapper.mapToTablatureScore(quantized, config)
-        return DraftTranscriptionResult(raw = raw, score = score, isAiDraft = true)
+        val origins = mutableListOf<NoteOrigin>()
+        val score = tabMapper.mapWithOrigins(quantized, config) { origins.add(it) }
+        return DraftTranscriptionResult(raw = raw, score = score, origins = origins)
     }
 }

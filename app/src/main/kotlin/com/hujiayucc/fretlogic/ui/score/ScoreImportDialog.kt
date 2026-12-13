@@ -42,6 +42,7 @@ import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.score.ConvertedScore
 import com.hujiayucc.fretlogic.core.score.MissingScoreApiConfig
+import com.hujiayucc.fretlogic.core.score.R as ScoreR
 import com.hujiayucc.fretlogic.core.score.ScoreConverter
 import com.hujiayucc.fretlogic.core.score.ScoreHttpException
 import com.hujiayucc.fretlogic.core.score.ScoreIssue
@@ -72,7 +73,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.hujiayucc.fretlogic.core.score.R as ScoreR
 
 private const val maxScoreTextLength = 200_000
 
@@ -209,16 +209,19 @@ internal fun ScoreImportDialog(
         container.updatePreferences { it.copy(scoreImportMode = next) }
     }
 
-    val canImport = if (tablaturePreview != null) reviewedTab != null && tablatureEvents.isNotEmpty() else preview != null
+    val canImport = if (tablaturePreview != null) reviewedTab != null && (tablatureEvents.isNotEmpty() || importedDocument is ImportedScoreDocument.Tablature) else preview != null
     fun commitDraft() {
         val document = importedDocument
         if (tablaturePreview != null) {
             val score = reviewedTab ?: return
-            importTab(score)
-            if (document is ImportedScoreDocument.Tablature) onImportDocument?.invoke(document.copy(score = score))
+            if (document is ImportedScoreDocument.Tablature && onImportDocument != null) {
+                onImportDocument(document.copy(score = score))
+            } else importTab(score)
         } else {
-            import(preview?.progression ?: return)
-            if (document is ImportedScoreDocument.ChordSheet) onImportDocument?.invoke(document)
+            val progression = preview?.progression ?: return
+            if (document is ImportedScoreDocument.ChordSheet && onImportDocument != null) {
+                onImportDocument(document.copy(progression = progression))
+            } else import(progression)
         }
         closeDialog()
     }
@@ -313,12 +316,16 @@ internal fun ScoreImportDialog(
             processing = true
             try {
                 val text = readScoreText(context, uri)
-                require(text.length <= maxScoreTextLength)
+                val (isScore, parsed) = withContext(Dispatchers.Default) {
+                    val isScore = ScoreDocumentCodec.looksLikeScoreJson(text)
+                    isScore to if (isScore) ScoreDocumentCodec.decode(text, customQualities).getOrNull() else null
+                }
+                require(isScore || text.length <= maxScoreTextLength)
                 imageUris = emptyList()
                 sourceText = text
                 resetPreview()
-                if (ScoreDocumentCodec.looksLikeScoreJson(text)) {
-                    val decoded = ScoreDocumentCodec.decode(text, customQualities).getOrNull()
+                if (isScore) {
+                    val decoded = parsed
                     importedDocument = decoded
                     when (decoded) {
                         is ImportedScoreDocument.Tablature -> {

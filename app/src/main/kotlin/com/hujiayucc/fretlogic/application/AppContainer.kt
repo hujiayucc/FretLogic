@@ -2,30 +2,32 @@ package com.hujiayucc.fretlogic.application
 
 import android.app.Application
 import android.content.Context
-import androidx.core.content.edit
-import com.hujiayucc.fretlogic.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import com.hujiayucc.fretlogic.core.audio.engine.AndroidGuitarAudioEngine
 import com.hujiayucc.fretlogic.core.theory.codec.FretLogicBackupCodec
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.*
-import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.registry.ChordQualityRegistry
 import com.hujiayucc.fretlogic.core.theory.registry.ScaleModeRegistry
 import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
-import com.hujiayucc.fretlogic.data.WorkbenchPreferences
 import com.hujiayucc.fretlogic.data.AppLanguage
 import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
+import com.hujiayucc.fretlogic.data.StorageHealth
+import com.hujiayucc.fretlogic.data.StoragePart
+import com.hujiayucc.fretlogic.data.WorkbenchPreferences
 import com.hujiayucc.fretlogic.data.WorkbenchStore
 import com.hujiayucc.fretlogic.data.currentPrivacyNoticeVersion
 import com.hujiayucc.fretlogic.data.mergeLibraries
 import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
-import com.hujiayucc.fretlogic.workbench.WorkbenchSession
 import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
 import com.hujiayucc.fretlogic.ui.theme.DarkModePreference
+import com.hujiayucc.fretlogic.workbench.WorkbenchSession
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,7 +35,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 
 /**
  * Process-level dependency container holding long-lived singletons
@@ -56,6 +57,11 @@ class AppContainer(val application: Application) {
     var ready by mutableStateOf(false)
         private set
     var storageError by mutableStateOf(false)
+    internal var libraryHealth by mutableStateOf(StorageHealth.UNAVAILABLE)
+        private set
+    internal var settingsHealth by mutableStateOf(StorageHealth.UNAVAILABLE)
+        private set
+    internal val canWriteLibrary get() = ready && libraryHealth == StorageHealth.OK
     internal val session = WorkbenchSession()
 
     private fun loadStartupPreferences(): WorkbenchPreferences {
@@ -85,16 +91,35 @@ class AppContainer(val application: Application) {
     }
 
     init {
-        scope.launch {
+        scope.launch { reloadStorage() }
+    }
+
+    private suspend fun readStorage() {
+        val stored = kotlinx.coroutines.withContext(Dispatchers.IO) { store.state.first() }
+        libraryHealth = stored.libraryHealth
+        settingsHealth = stored.settingsHealth
+        if (settingsHealth == StorageHealth.OK) {
+            preferences = stored.preferences
+            saveStartupThemeSnapshot(stored.preferences)
+        }
+        if (libraryHealth == StorageHealth.OK) {
+            installLibrary(stored.library)
+            if (TuningCatalog.findById(preferences.tuningId) == null && settingsHealth == StorageHealth.OK) {
+                preferences = store.updatePreferences { it.copy(tuningId = "standard") }
+            }
+        }
+        storageError = stored.corrupted
+    }
+
+    internal suspend fun reloadStorage() = preferencesWrites.withLock {
+        libraryWrites.withLock {
             try {
-                val stored = store.state.first()
-                preferences = stored.preferences
-                saveStartupThemeSnapshot(stored.preferences)
-                installLibrary(stored.library)
-                if (stored.corrupted) storageError = true
-            } catch (_: IllegalArgumentException) {
-                storageError = true
+                readStorage()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
+                libraryHealth = StorageHealth.UNAVAILABLE
+                settingsHealth = StorageHealth.UNAVAILABLE
                 storageError = true
             } finally {
                 ready = true
@@ -102,7 +127,19 @@ class AppContainer(val application: Application) {
         }
     }
 
+    internal suspend fun rawStorage(part: StoragePart) = store.raw(part)
+
+    internal suspend fun recover(part: StoragePart, replacement: FretLogicBackupPayload? = null) {
+        preferencesWrites.withLock {
+            libraryWrites.withLock {
+                store.recover(part, replacement)
+                readStorage()
+            }
+        }
+    }
+
     fun updatePreferences(change: (WorkbenchPreferences) -> WorkbenchPreferences) {
+        if (!ready || settingsHealth != StorageHealth.OK) return
         val before = preferences
         val after = change(before)
         preferences = after
@@ -152,7 +189,10 @@ class AppContainer(val application: Application) {
     }
 
     suspend fun updateLibrary(change: (FretLogicBackupPayload) -> FretLogicBackupPayload) {
-        libraryWrites.withLock { installLibrary(store.updateLibrary(change)) }
+        libraryWrites.withLock {
+            if (!canWriteLibrary) throw IOException()
+            installLibrary(store.updateLibrary(change))
+        }
     }
 
     suspend fun importBackup(data: FretLogicBackupPayload, overwrite: Boolean) {
@@ -160,7 +200,10 @@ class AppContainer(val application: Application) {
         if (TuningCatalog.findById(preferences.tuningId) == null) updatePreferences { it.copy(tuningId = "standard") }
     }
 
-    fun exportBackup(): String = FretLogicBackupCodec.encode(library.copy(exportedAtEpochMs = System.currentTimeMillis()))
+    fun exportBackup(): String {
+        if (!canWriteLibrary) throw IOException()
+        return FretLogicBackupCodec.encode(library.copy(exportedAtEpochMs = System.currentTimeMillis()))
+    }
 
     private fun installLibrary(data: FretLogicBackupPayload) {
         ChordQualityRegistry.clearCustom()

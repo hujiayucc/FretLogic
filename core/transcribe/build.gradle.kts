@@ -46,7 +46,11 @@ android {
 
     testOptions {
         unitTests.all { test ->
-            test.systemProperty("fretlogic.resampler.libPath", hostTestLibFile.get().asFile.absolutePath)
+            test.systemProperty("java.library.path", hostTestLibFile.get().asFile.parentFile.absolutePath)
+            System.getProperty("fretlogic.guitarset.dir")?.let {
+                test.systemProperty("fretlogic.guitarset.dir", it)
+            }
+            test.inputs.dir(file(System.getProperty("fretlogic.guitarset.dir", "src/test/resources/guitarset")))
             test.systemProperty("fretlogic.transcribe.assetsDir", file("src/main/assets").absolutePath)
             System.getProperty("fretlogic.generateGoldenWavs")?.let {
                 test.systemProperty("fretlogic.generateGoldenWavs", it)

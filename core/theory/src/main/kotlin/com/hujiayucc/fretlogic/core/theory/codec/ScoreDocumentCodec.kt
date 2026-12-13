@@ -23,7 +23,8 @@ import kotlinx.serialization.json.putJsonArray
 data class TablatureDraftMetadata(
     val isAiDraft: Boolean = false,
     val sourceAudioUri: String? = null,
-    val transcribeCacheId: String? = null
+    val transcribeCacheId: String? = null,
+    val transcribeEditHistoryId: String? = null
 )
 
 data class ScoreInstrument(
@@ -89,6 +90,7 @@ object ScoreDocumentCodec {
             put("isAiDraft", true)
             draftMetadata.sourceAudioUri?.takeIf(String::isNotBlank)?.let { put("sourceAudioUri", it) }
             draftMetadata.transcribeCacheId?.takeIf(String::isNotBlank)?.let { put("transcribeCacheId", it) }
+            draftMetadata.transcribeEditHistoryId?.takeIf(String::isNotBlank)?.let { put("transcribeEditHistoryId", it) }
         }
         put("timeSignatureNumerator", tab.timeSignatureNumerator)
         put("beatUnit", tab.beatUnit)
@@ -271,7 +273,8 @@ object ScoreDocumentCodec {
                     TablatureDraftMetadata(
                         isAiDraft = true,
                         sourceAudioUri = root.string("sourceAudioUri"),
-                        transcribeCacheId = root.string("transcribeCacheId")
+                        transcribeCacheId = root.string("transcribeCacheId"),
+                        transcribeEditHistoryId = root.string("transcribeEditHistoryId")
                     )
                 } else null
                 ImportedScoreDocument.Tablature(

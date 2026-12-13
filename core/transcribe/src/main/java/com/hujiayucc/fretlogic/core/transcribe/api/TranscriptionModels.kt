@@ -69,7 +69,8 @@ data class RawNoteEvent(
     val confidence: Float,
     val pitchBendCents: List<Float> = emptyList(),
     val onsetStrength: Float = 0f,
-    val isOnsetAnchored: Boolean = true
+    val isOnsetAnchored: Boolean = true,
+    @kotlinx.serialization.Transient val sourceIds: List<Int> = emptyList()
 )
 
 @Serializable
@@ -92,7 +93,8 @@ data class QuantizedNote(
     val startTick: Int,
     val durationTicks: Int,
     val velocity: Float,
-    val isTiedContinuation: Boolean = false
+    val isTiedContinuation: Boolean = false,
+    val sourceIds: List<Int> = emptyList()
 )
 
 data class QuantizedSequence(
@@ -108,7 +110,8 @@ data class QuantizedSequence(
 data class DraftTranscriptionResult(
     val raw: RawTranscription,
     val score: TablatureScore,
-    val isAiDraft: Boolean = true
+    val isAiDraft: Boolean = true,
+    val origins: List<NoteOrigin> = emptyList()
 )
 
 sealed interface TranscriptionStage {

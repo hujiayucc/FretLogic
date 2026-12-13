@@ -64,6 +64,12 @@ interface RhythmQuantizer {
 }
 
 interface TabMapper {
+    fun mapWithOrigins(
+        sequence: QuantizedSequence,
+        config: TranscriptionConfig,
+        record: (NoteOrigin) -> Unit
+    ): TablatureScore = mapToTablatureScore(sequence, config)
+
     fun mapToTablatureScore(
         sequence: QuantizedSequence,
         config: TranscriptionConfig

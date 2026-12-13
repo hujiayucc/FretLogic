@@ -8,9 +8,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,8 +59,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -73,7 +73,6 @@ import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
-import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.ui.shared.LocalWorkbenchPageActive
@@ -179,107 +178,9 @@ fun TablatureScoreCanvas(
             score, labels, rhythmLabels, numberedNotationMarkLabels, barNumberWidths, showNumberedNotation,
             numberedNotationMidiNote, numberedNotationTonicPitchClass, numberedNotationMode, numberedNotationPreferFlats, text, density
         ) {
-            val byMeasure = score.events.groupBy { it.measure }
-            val chordsByMeasure = score.chordMarks.groupBy { it.measure }
-            val numberedNotationMarksByMeasure = if (showNumberedNotation) score.numberedNotationMarks.groupBy { it.measure } else emptyMap()
-            with(density) {
-                (1..score.measureCount).map { number ->
-                    val events = byMeasure[number].orEmpty().filter { it.notes.isNotEmpty() }
-                    val numberedNotationMarks = numberedNotationMarksByMeasure[number].orEmpty()
-                    val numberedNotation = if (showNumberedNotation) {
-                        measureNumberedNotation(events, score.ticksPerBeat, score.measureTicks, numberedNotationTonicPitchClass, numberedNotationMode,
-                            numberedNotationPreferFlats, numberedNotationMidiNote, text,
-                            numberedNotationMarks.filter { it.kind.isGraceNote }
-                                .groupBy { it.startTick }.mapValues { (_, marks) -> marks.mapTo(hashSetOf()) { it.kind } },
-                            ticksPerMeterBeatNumerator = score.ticksPerBeat * 4,
-                            ticksPerMeterBeatDenominator = score.beatUnit)
-                    } else NumberedNotationMeasure(emptyMap(), emptyList())
-                    val chordMarks = chordsByMeasure[number].orEmpty()
-                    val leftHalfs = FloatArray(score.measureTicks)
-                    val rightHalfs = FloatArray(score.measureTicks)
-                    val minimumColumnWidth = 22.dp.toPx()
-                    val minimumHalf = minimumColumnWidth / 2f
-                    for (event in events) {
-                        val spans = connectedSweepSpans(event)
-                        val connectedStrings = spans.flatMapTo(hashSetOf()) { it.stringNumbers }
-                        val laneCount = assignSweepLanes(spans).maxOfOrNull { it.second + 1 } ?: 0
-                        val ink = event.notes.maxOf { note ->
-                            labels.getValue(
-                                note.displayLabel(
-                                    effectiveArt = effectiveSweepArt(event, note),
-                                    suppressSweepSuffix = note.stringNumber in connectedStrings
-                                )
-                            ).size.width
-                        }
-                        val rhythmInk = if (rhythmLabels.isEmpty()) 0 else
-                            rhythmLabels[eventRhythmLabel(event, score.ticksPerBeat)]?.size?.width ?: 0
-                        val half = maxOf(minimumHalf, (maxOf(ink, rhythmInk) + 8.dp.toPx()) / 2f)
-                        val sweepLeftHalf = if (laneCount > 0) {
-                            ink / 2f + laneCount * 8.dp.toPx() + 5.dp.toPx()
-                        } else {
-                            half
-                        }
-                        leftHalfs[event.startTick] = maxOf(leftHalfs[event.startTick], half, sweepLeftHalf)
-                        rightHalfs[event.startTick] = maxOf(rightHalfs[event.startTick], half)
-                    }
-                    for ((tick, glyphs) in numberedNotation.columns) {
-                        val sweepLanes = events.firstOrNull { it.startTick == tick }?.let {
-                            assignSweepLanes(connectedSweepSpans(it)).maxOfOrNull { (_, lane) -> lane + 1 }
-                        } ?: 0
-                        val left = glyphs.maxOf { it.left } + (4 + sweepLanes * 8).dp.toPx()
-                        val right = glyphs.maxOf { it.right } + 4.dp.toPx()
-                        leftHalfs[tick] = maxOf(leftHalfs[tick], minimumHalf, left)
-                        rightHalfs[tick] = maxOf(rightHalfs[tick], minimumHalf, right)
-                    }
-                    val positionedMarks = numberedNotationMarks.filterNot {
-                        it.kind.isBarline || it.kind == NumberedNotationMarkKind.CRESCENDO ||
-                            it.kind == NumberedNotationMarkKind.DIMINUENDO
-                    }
-                    for (mark in positionedMarks.filter { it.hasVisibleLabelIn(events) }) {
-                        val ink = numberedNotationMarkLabels.getValue(mark.displayLabel()).size.width.toFloat()
-                        val half = maxOf(minimumHalf, (ink + 8.dp.toPx()) / 2f)
-                        leftHalfs[mark.startTick] = maxOf(leftHalfs[mark.startTick], half)
-                        rightHalfs[mark.startTick] = maxOf(rightHalfs[mark.startTick], half)
-                    }
-                    val activeOnsets = (events.map { it.startTick } + chordMarks.map { it.startTick } +
-                        numberedNotation.columns.keys + positionedMarks.map { it.startTick }).distinct().sorted()
-                    val firstOnset = activeOnsets.firstOrNull()
-                    val numberWidth = barNumberWidths[number] ?: 12f
-                    for (mark in chordMarks) {
-                        val ink = labels.getValue(mark.displayLabel()).size.width.toFloat()
-                        val rightHalf = maxOf(minimumHalf, ink / 2f + 4.dp.toPx())
-                        val leftHalf = if (mark.startTick == firstOnset || mark.startTick == 0) {
-                            maxOf(rightHalf, numberWidth + 6.dp.toPx() + ink / 2f)
-                        } else {
-                            rightHalf
-                        }
-                        leftHalfs[mark.startTick] = maxOf(leftHalfs[mark.startTick], leftHalf)
-                        rightHalfs[mark.startTick] = maxOf(rightHalfs[mark.startTick], rightHalf)
-                    }
-                    val displayTicks = FloatArray(score.measureTicks) { Float.NaN }
-                    var x = 4.dp.toPx()
-                    for (onset in activeOnsets) {
-                        displayTicks[onset] = x + leftHalfs[onset]
-                        x += leftHalfs[onset] + rightHalfs[onset] + 8.dp.toPx()
-                    }
-                    val contentWidth = if (activeOnsets.isEmpty()) minimumColumnWidth + 8.dp.toPx() else x - 4.dp.toPx()
-                    val ticks = buildInterpolatedTicks(score.measureTicks, contentWidth, displayTicks)
-                    PrintedMeasure(
-                        number = number,
-                        events = events,
-                        numberedNotationColumns = numberedNotation.columns,
-                        numberedNotationTuplets = numberedNotation.tuplets,
-                        numberedNotationMarks = numberedNotationMarks,
-                        chordMarks = chordMarks,
-                        ticks = ticks,
-                        displayTicks = displayTicks,
-                        width = contentWidth,
-                        activeOnsets = activeOnsets,
-                        leftHalfs = leftHalfs,
-                        rightHalfs = rightHalfs
-                    )
-                }
-            }
+            layoutTabMeasures(score, labels, rhythmLabels, numberedNotationMarkLabels, barNumberWidths,
+                showNumberedNotation, numberedNotationMidiNote, numberedNotationTonicPitchClass,
+                numberedNotationMode, numberedNotationPreferFlats, text, density)
         }
         val dynamicNotationSpans = remember(measures, showNumberedNotation) {
             if (showNumberedNotation) numberedNotationDynamicSpans(measures) else emptyList()
@@ -524,23 +425,8 @@ fun TablatureScoreCanvas(
                                                     }
                                                 }
                                             } else if (tappedString) {
-                                                val visibleNote = bar.events.asSequence()
-                                                    .filter { event -> event.notes.any { it.stringNumber == stringIndex + 1 } }
-                                                    .minByOrNull { event ->
-                                                        abs(bar.displayTicks[event.startTick] * fit - localX)
-                                                    }
-                                                    ?.takeIf { event ->
-                                                        abs(bar.displayTicks[event.startTick] * fit - localX) <= noteHitHalfWidth
-                                                    }
-                                                val nearbyColumnTick = bar.activeOnsets.asSequence()
-                                                    .minByOrNull { onset ->
-                                                        abs(bar.displayTicks[onset] * fit - localX)
-                                                    }
-                                                    ?.takeIf { onset ->
-                                                        abs(bar.displayTicks[onset] * fit - localX) <= noteHitHalfWidth
-                                                    }
-                                                val mappedTick = mapContentXToTick(timelineX, bar.width, bar.displayTicks, score.measureTicks)
-                                                val tickIndex = visibleNote?.startTick ?: nearbyColumnTick ?: mappedTick
+                                                val (tickIndex, nearColumn) = bar.hitTick(
+                                                    stringIndex, fit, localX, timelineX, noteHitHalfWidth, score.measureTicks)
                                                 finishInlineEntry()
                                                 val stringNumber = stringIndex + 1
                                                 val existingNote = bar.events.asSequence()
@@ -551,7 +437,7 @@ fun TablatureScoreCanvas(
                                                     currentCellEditor.value?.invoke(measureNumber, tickIndex, stringNumber)
                                                 } else if (currentCellAdder.value != null) {
                                                     currentSelection.value?.invoke(index)
-                                                    val anchorLocalX = if (nearbyColumnTick != null && !bar.displayTicks[tickIndex].isNaN()) {
+                                                    val anchorLocalX = if (nearColumn && !bar.displayTicks[tickIndex].isNaN()) {
                                                         bar.displayTicks[tickIndex] * fit
                                                     } else {
                                                         contentLocalX
@@ -732,59 +618,8 @@ fun TablatureScoreCanvas(
                                     }
                                 }
                                 if (!showNumberedNotation) {
-                                    val rhythmEvents = bar.events.sortedBy { it.startTick }
-                                    fun displayedDuration(event: TablatureScoreEvent) = event.notes.minOf { note ->
-                                        note.durationTicks ?: event.durationTicks
-                                    }
-                                    val flagCounts = rhythmEvents.map { event ->
-                                        durationFlagCount(displayedDuration(event), score.ticksPerBeat)
-                                    }
-                                    val beamedLevels = IntArray(rhythmEvents.size)
-                                    for (eventIndex in 0 until rhythmEvents.lastIndex) {
-                                        val currentEvent = rhythmEvents[eventIndex]
-                                        val nextEvent = rhythmEvents[eventIndex + 1]
-                                        val continuous = currentEvent.startTick + displayedDuration(currentEvent) == nextEvent.startTick
-                                        val sharedLevels = if (continuous) {
-                                            minOf(flagCounts[eventIndex], flagCounts[eventIndex + 1])
-                                        } else 0
-                                        if (sharedLevels == 0) continue
-
-                                        val firstX = barLeft + bar.displayTicks[currentEvent.startTick] * fit
-                                        val secondX = barLeft + bar.displayTicks[nextEvent.startTick] * fit
-                                        for (level in 0 until sharedLevels) {
-                                            val beamY = rhythmStemEnd + level * 3.dp.toPx()
-                                            drawLine(
-                                                color = theme.boardText,
-                                                start = Offset(firstX, beamY),
-                                                end = Offset(secondX, beamY),
-                                                strokeWidth = 2.dp.toPx()
-                                            )
-                                        }
-                                        beamedLevels[eventIndex] = sharedLevels
-                                        beamedLevels[eventIndex + 1] = sharedLevels
-                                    }
-                                    rhythmEvents.forEachIndexed { eventIndex, event ->
-                                        val x = barLeft + bar.displayTicks[event.startTick] * fit
-                                        drawLine(
-                                            color = theme.boardText,
-                                            start = Offset(x, bottom),
-                                            end = Offset(x, rhythmStemEnd),
-                                            strokeWidth = 1.5.dp.toPx()
-                                        )
-                                        for (level in beamedLevels[eventIndex] until flagCounts[eventIndex]) {
-                                            val flagY = rhythmStemEnd + level * 3.dp.toPx()
-                                            drawLine(
-                                                color = theme.boardText,
-                                                start = Offset(x, flagY),
-                                                end = Offset(x + 5.dp.toPx(), flagY - 5.dp.toPx()),
-                                                strokeWidth = 1.5.dp.toPx()
-                                            )
-                                        }
-                                        if (notationMode == TablatureNotationMode.RHYTHM) {
-                                            val value = eventRhythmLabel(event, score.ticksPerBeat)
-                                            centerText(text, value, Offset(x, bottom + 32.dp.toPx()), theme.boardText, 10)
-                                        }
-                                    }
+                                    drawTabRhythm(bar, barLeft, fit, bottom, rhythmStemEnd,
+                                        score, notationMode, theme.boardText, text)
                                 }
                                 barLeft += bar.width * fit
                             }

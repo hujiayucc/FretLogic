@@ -623,4 +623,22 @@
     <string name="components_transcribe_licenses">오픈소스 라이선스 보기</string>
     <string name="components_transcribe_licenses_title">오프라인 채보 라이선스</string>
     <string name="transcribe_error_audio_too_long">오디오가 %1$d분 제한을 초과했습니다. 시작/종료 구간을 지정해 일부만 채보하세요.</string>
+    <string name="recovery_library">라이브러리 읽기 전용</string>
+    <string name="recovery_settings">설정 복구</string>
+    <string name="recovery_readonly">원본 데이터를 읽을 수 없어 변경 사항을 저장하지 않습니다.</string>
+    <string name="recovery_version">지원되지 않는 형식입니다. 초기화하기 전에 앱을 업데이트해 보세요.</string>
+    <string name="recovery_retry">다시 읽기</string>
+    <string name="recovery_export">원본 내보내기</string>
+    <string name="recovery_reset">기본값으로 초기화</string>
+    <string name="recovery_confirm">읽을 수 없는 데이터를 교체하고 앱 내부에 사본을 보관합니다. 별도 사본이 필요하면 원본을 먼저 내보내세요.</string>
+    <string name="draft_conflict">다시 계산한 변경 사항 검토</string>
+    <string name="draft_conflict_body">일부 편집 내용을 일치시킬 수 없습니다. 새 악보는 나머지 편집 내용을 유지하며 교체는 취소할 수 있습니다.</string>
+    <string name="draft_keep">현재 악보 유지</string>
+    <string name="draft_apply">새 악보 사용</string>
+    <string name="draft_history">편집 기록 없음</string>
+    <string name="draft_structure">마디 또는 박자 구조 변경</string>
+    <string name="draft_mapping">음표 또는 줄 위치 불확실</string>
+    <string name="draft_overlap">편집 위치 중복 또는 범위 초과</string>
+    <string name="draft_compare">현재 음표 수 %1$d · 새 음표 수 %2$d</string>
+    <string name="draft_measures">영향받는 마디 %1$s</string>
 </resources>

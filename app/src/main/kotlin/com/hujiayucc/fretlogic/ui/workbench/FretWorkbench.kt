@@ -1,18 +1,11 @@
 package com.hujiayucc.fretlogic.ui.workbench
-import com.hujiayucc.fretlogic.ui.navigation.*
-import com.hujiayucc.fretlogic.ui.onboarding.*
-import com.hujiayucc.fretlogic.ui.onboarding.IntroductionReference
-import com.hujiayucc.fretlogic.ui.pages.*
-import com.hujiayucc.fretlogic.ui.settings.*
-import com.hujiayucc.fretlogic.ui.shared.*
 
 import android.app.ActivityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,24 +14,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.hujiayucc.fretlogic.application.AppContainer
-import com.hujiayucc.fretlogic.data.currentPrivacyNoticeVersion
-import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
 import com.hujiayucc.fretlogic.R
-import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.theory.engine.CapoCalculator
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
@@ -51,10 +41,22 @@ import com.hujiayucc.fretlogic.core.theory.registry.ScaleModeRegistry
 import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
 import com.hujiayucc.fretlogic.core.theory.util.PitchSpelling
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
+import com.hujiayucc.fretlogic.data.StorageHealth
+import com.hujiayucc.fretlogic.data.StoragePart
+import com.hujiayucc.fretlogic.workbench.scoreEditor
+import com.hujiayucc.fretlogic.data.currentPrivacyNoticeVersion
+import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
+import com.hujiayucc.fretlogic.ui.navigation.*
+import com.hujiayucc.fretlogic.ui.onboarding.*
+import com.hujiayucc.fretlogic.ui.onboarding.IntroductionReference
+import com.hujiayucc.fretlogic.ui.pages.*
+import com.hujiayucc.fretlogic.ui.settings.*
+import com.hujiayucc.fretlogic.ui.shared.*
 import com.hujiayucc.fretlogic.ui.theme.*
+import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 internal fun shouldRetainInactiveWorkbenchPages(isLowRamDevice: Boolean, totalMemoryBytes: Long): Boolean =
     !isLowRamDevice && totalMemoryBytes >= 8L * 1024 * 1024 * 1024
@@ -75,6 +77,9 @@ internal fun FretWorkbench(
     val systemNavigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val contentBottomPadding = navigationClearance(navigationStyle) + systemNavigationInset
     val session = container.session
+    val editor = scoreEditor(container)
+    val editorState by editor.state.collectAsState()
+    val document = editorState.document
     val navigationScope = rememberCoroutineScope()
     val systemStatusInset = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val contentTopPadding = systemStatusInset + 48.dp
@@ -118,11 +123,7 @@ internal fun FretWorkbench(
         container.appliedDebugConfig = debug
         audio.stop()
         session.debugGeneration++
-        session.scoreMultiSelectMode = false
-        session.scoreMultiSelectedMeasures = emptySet()
-        session.scoreMeasureClipboard = null
-        session.scoreTabUndoStack = emptyList()
-        session.scoreChordUndoStack = emptyList()
+        editor.resetControls()
         session.page = when (debug.tab) {
             "harmony" -> WorkbenchPage.HARMONY
             "transpose" -> WorkbenchPage.TRANSPOSE
@@ -176,6 +177,13 @@ internal fun FretWorkbench(
         audio.qualityMode = prefs.audioQuality
         audio.metronomeEnabled = prefs.metronome
         audio.countInEnabled = prefs.countIn
+    }
+    if (container.ready && container.settingsHealth != StorageHealth.OK) {
+        FretLogicTheme(prefs.theme, prefs.darkMode, prefs.performance, prefs.glassMotion) {
+            systemBars(it.isDarkChrome)
+            StorageRecoveryDialog(container, StoragePart.SETTINGS, null)
+        }
+        return
     }
     if (showIntroduction) {
         FirstRunIntroduction(container, applyLanguage, systemBars)
@@ -241,8 +249,8 @@ internal fun FretWorkbench(
     val selectedVoicing = voicings?.let(session::selectedVoicing)
     val playbackPosition by audio.playbackPosition.collectAsState()
     val scoreHasPlaybackContent =
-        (session.tablatureScore?.events?.any { it.notes.isNotEmpty() } == true && tuning.stringCount == 6) ||
-        !session.scoreProgression?.bars.isNullOrEmpty()
+        (document.tab?.events?.any { it.notes.isNotEmpty() } == true && (document.tuning ?: tuning).stringCount == 6) ||
+        !document.chords?.bars.isNullOrEmpty()
     val audioButtonEnabled = stopCurrentPagePlayback || when (session.page) {
         WorkbenchPage.SCORES -> scoreHasPlaybackContent
         WorkbenchPage.LAB -> session.labAvailableVoicings.isNotEmpty()
@@ -253,27 +261,30 @@ internal fun FretWorkbench(
     LaunchedEffect(playing, playbackPosition?.barIndex, playbackPosition?.isCountIn, session.playbackPage, session.page) {
         val position = playbackPosition
         if (playing && session.page == WorkbenchPage.SCORES && session.playbackPage == WorkbenchPage.SCORES &&
-            position != null && !position.isCountIn && session.scoreStartBar != position.barIndex
+            position != null && !position.isCountIn && document.startBar != position.barIndex
         ) {
-            session.scoreStartBar = position.barIndex
+            editor.selectBar(position.barIndex)
         }
     }
 
     fun playScoreFromCurrentPosition() {
-        val startBar = (session.scoreStartBar ?: playbackPosition?.barIndex ?: 0).coerceAtLeast(0)
+        val scoreTuning = document.tuning ?: tuning
+        val scoreCapo = document.capo ?: prefs.capo
+        val scoreBpm = document.bpm(prefs.bpm)
+        val startBar = (document.startBar ?: playbackPosition?.barIndex ?: 0).coerceAtLeast(0)
         val resumePosition = playbackPosition?.takeIf { position ->
             session.playbackPage == WorkbenchPage.SCORES && !position.isCountIn && position.barIndex == startBar
         }
         val startTickInBar = resumePosition?.stepIndex ?: 0
-        val tabScore = session.tablatureScore
+        val tabScore = document.tab
         if (tabScore != null) {
-            if (tuning.stringCount != 6 || tabScore.events.none { it.notes.isNotEmpty() }) return
+            if (scoreTuning.stringCount != 6 || tabScore.events.none { it.notes.isNotEmpty() }) return
             session.playbackPage = WorkbenchPage.SCORES
             audio.startTablature(
                 tabScore,
-                tuning,
-                prefs.capo,
-                session.scoreBpm,
+                scoreTuning,
+                scoreCapo,
+                scoreBpm,
                 prefs.loop,
                 startBar.coerceAtMost(tabScore.measureCount - 1),
                 prefs.countIn,
@@ -282,20 +293,13 @@ internal fun FretWorkbench(
             return
         }
 
-        val progression = session.scoreProgression ?: return
-        val capo = prefs.capo
+        if (document.chords == null) return
         val rhythm = PresetCatalog.getRhythmPattern(prefs.rhythm)
-        val scoreBpm = session.scoreBpm
         val loop = prefs.loop
         val countIn = prefs.countIn
         navigationScope.launch {
-            val scoreVoicings = calculate {
-                val shapes = progression.bars.map { it.chord }.distinct().associateWith { chord ->
-                    VoicingGenerator.generateShapeOnCapo(chord, tuning, capo, limit = 1).firstOrNull()
-                }
-                progression.bars.map { bar -> shapes[bar.chord] ?: return@calculate emptyList() }
-            }
-            if (scoreVoicings.isEmpty()) return@launch
+            val scoreVoicings = calculate { document.voicings(scoreTuning, scoreCapo) }
+            if (scoreVoicings.isEmpty() || editor.doc != document) return@launch
             session.playbackPage = WorkbenchPage.SCORES
             audio.startScoreProgression(
                 scoreVoicings,
@@ -406,7 +410,7 @@ internal fun FretWorkbench(
                                                 } else {
                                                     // The owner of vertical scrolling applies the toolbar and navigation insets.
                                                     val scoresOwnVerticalScroll = page == WorkbenchPage.SCORES &&
-                                                        (session.tablatureScore != null || session.scoreProgression == null)
+                                                        (document.tab != null || document.chords == null)
                                                     val pageScroll = if (scoresOwnVerticalScroll) {
                                                         Modifier
                                                     } else Modifier.workbenchVerticalScroll(rememberScrollState(), navigationScroll.takeIf { activePage })
@@ -476,14 +480,17 @@ internal fun FretWorkbench(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        val scorePage = session.page == WorkbenchPage.SCORES
+                        val displayCapo = if (scorePage) document.capo ?: prefs.capo else prefs.capo
+                        val displayTuning = if (scorePage) document.tuning ?: tuning else tuning
                         val symbol = if (explorer) session.chord.displayName() else session.keyRoot.displayName()
                         val control = stringResource(if (explorer) R.string.label_type_chord else R.string.label_key)
                         val title = when {
-                            prefs.capo == 0 -> symbol
+                            displayCapo == 0 -> symbol
                             explorer && session.keepCapoShape -> stringResource(R.string.label_same_pitch, symbol)
                             explorer -> stringResource(R.string.label_sounding_chord, symbol)
                             else -> {
-                                val shape = PitchSpelling.canonicalMajorKeySpelling(session.keyRoot.pitchClass + -prefs.capo)
+                                val shape = PitchSpelling.canonicalMajorKeySpelling(session.keyRoot.pitchClass + -displayCapo)
                                 symbol + " · " + stringResource(R.string.label_same_pitch, shape.displayName())
                             }
                         }
@@ -497,24 +504,34 @@ internal fun FretWorkbench(
                                 session.keyRoot = root
                             }
                         }
-                        CapoMenu(prefs.capo, session.keepCapoShape.takeIf { explorer },
-                            { session.changeCapoMode(it, prefs.capo) }) { capo ->
-                            if (capo != prefs.capo) {
+                        CapoMenu(displayCapo, session.keepCapoShape.takeIf { explorer },
+                            { session.changeCapoMode(it, displayCapo) }) { capo ->
+                            if (capo != displayCapo) {
                                 audio.stop()
                                 if (!explorer || !session.keepCapoShape) session.selectedVoicingFrets = null
-                                container.updatePreferences { it.copy(capo = capo) }
+                                if (scorePage) {
+                                    editor.onStopSync?.invoke()
+                                    editor.instrument(capo = capo)
+                                } else container.updatePreferences { it.copy(capo = capo) }
                             }
                         }
-                        TuningMenu(container, tuning) {
+                        TuningMenu(container, displayTuning) {
                             if (it == null) customTuning = true else {
                                 audio.stop()
                                 session.selectedVoicingFrets = null
-                                container.updatePreferences { p -> p.copy(tuningId = it.id) }
+                                if (scorePage) {
+                                    editor.onStopSync?.invoke()
+                                    editor.instrument(tuning = it)
+                                } else container.updatePreferences { p -> p.copy(tuningId = it.id) }
                             }
                         }
                     }
                     IconButton(
                         onClick = {
+                            if (session.page == WorkbenchPage.SCORES) {
+                                editor.onStopSync?.invoke()
+                                audio.setScoreVolume(1f)
+                            }
                             if (stopCurrentPagePlayback) {
                                 audio.stop()
                                 return@IconButton
@@ -591,7 +608,14 @@ internal fun FretWorkbench(
         if (settings) SettingsSheet(container, tuning, applyLanguage,
             { customTuning = true }, { backup = true }, { manageLibrary = true }, { reference = it }, { settings = false })
         if (customTuning) CustomTuningDialog(container, tuning) { customTuning = false }
-        if (backup) BackupDialog(container) { backup = false }
+        val protected = container.ready && !container.canWriteLibrary
+        var recovery by rememberSaveable(protected) { mutableStateOf(protected) }
+        if (protected && (backup || recovery)) {
+            StorageRecoveryDialog(container, StoragePart.LIBRARY) {
+                backup = false
+                recovery = false
+            }
+        } else if (backup) BackupDialog(container) { backup = false }
         if (manageLibrary) CustomLibraryDialog(container) { manageLibrary = false }
         reference?.let { IntroductionDocument(it, container) { reference = null } }
     }
@@ -631,4 +655,3 @@ private fun CapoMenu(capo: Int, keepShape: Boolean?, onModeChange: (Boolean) -> 
         }
     }
 }
-

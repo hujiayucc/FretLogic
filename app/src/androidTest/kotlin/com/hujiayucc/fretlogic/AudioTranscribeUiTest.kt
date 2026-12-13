@@ -5,8 +5,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.ContextCompat
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
@@ -16,8 +16,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.audio.playback.WavExporter
+import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
@@ -31,6 +31,9 @@ import com.hujiayucc.fretlogic.core.transcribe.decode.MicAudioRecorder
 import com.hujiayucc.fretlogic.transcribe.AudioTranscribeWorker
 import com.hujiayucc.fretlogic.transcribe.DualTrackSyncController
 import com.hujiayucc.fretlogic.transcribe.TranscribePipelineFactory
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -49,9 +52,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.math.abs
 
 class AudioTranscribeUiTest {
 
@@ -161,6 +161,11 @@ class AudioTranscribeUiTest {
             val raw = TranscribePipelineFactory.createRawCache(context).load(cacheId!!)
             assertNotNull("Expected cached RawTranscription", raw)
             assertTrue("Expected introWaveformPeaks in cached RawTranscription", raw!!.introWaveformPeaks.isNotEmpty())
+            val historyId = requireNotNull(decoded.draftMetadata?.transcribeEditHistoryId)
+            assertEquals(historyId, finalInfo.outputData.getString(AudioTranscribeWorker.KEY_EDIT_HISTORY_ID))
+            val history = requireNotNull(TranscribePipelineFactory.createEditHistoryStore(context).load(raw, historyId))
+            assertEquals(decoded.score, history.score)
+            assertTrue(history.origins.isNotEmpty())
             Log.i(TAG, "Device Worker Draft verified: events=${decoded.score.events.size}, waveformBins=${raw.introWaveformPeaks.size}")
         } finally {
             wavFile.delete()
@@ -224,7 +229,6 @@ class AudioTranscribeUiTest {
             DualTrackSyncController(
                 context = context,
                 scope = scope,
-                pipeline = TranscribePipelineFactory.createLightRecomputePipeline(context),
                 onSynthVolumeChanged = {},
                 onSynthSeekAndSync = { tabTime, playing, _ -> callbacks += tabTime to playing }
             ).also { it.attachDraft(raw, TranscriptionConfig(tuningMidi = tuning.openMidiNotes), score) }
@@ -282,7 +286,6 @@ class AudioTranscribeUiTest {
             DualTrackSyncController(
                 context = context,
                 scope = scope,
-                pipeline = TranscribePipelineFactory.createLightRecomputePipeline(context),
                 onSynthVolumeChanged = { v -> container.audio.setScoreVolume(v * 0.05f) },
                 onSynthSeekAndSync = { tabSec, playing, speed ->
                     if (!playing) {

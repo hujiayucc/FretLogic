@@ -16,12 +16,14 @@ import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
+import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionEditHistory
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionStage
 import com.hujiayucc.fretlogic.core.transcribe.decode.AudioTooLongException
 import com.hujiayucc.fretlogic.core.transcribe.inference.BasicPitchOnnxTranscriber
+import java.io.File
+import java.util.UUID
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 
 class AudioTranscribeWorker(
     appContext: Context,
@@ -77,6 +79,16 @@ class AudioTranscribeWorker(
                         } else {
                             config
                         }
+                        val editHistoryId = UUID.randomUUID().toString()
+                        val hasHistory = try {
+                            TranscribePipelineFactory.createEditHistoryStore(applicationContext).save(
+                                res.raw.cacheId, editHistoryId,
+                                TranscriptionEditHistory(config = effectiveConfig, score = res.score, origins = res.origins)
+                            )
+                            true
+                        } catch (_: java.io.IOException) {
+                            false
+                        }
                         val encoded = ScoreDocumentCodec.encodeTablature(
                             tab = res.score,
                             tuningId = tuningId,
@@ -86,7 +98,8 @@ class AudioTranscribeWorker(
                             draftMetadata = TablatureDraftMetadata(
                                 isAiDraft = true,
                                 sourceAudioUri = audioUri,
-                                transcribeCacheId = res.raw.cacheId
+                                transcribeCacheId = res.raw.cacheId,
+                                transcribeEditHistoryId = editHistoryId.takeIf { hasHistory }
                             )
                         )
                         val draftFile = File(draftDir, "${res.raw.cacheId}.fretlogic.json")
@@ -94,6 +107,7 @@ class AudioTranscribeWorker(
                         outputData = workDataOf(
                             KEY_DRAFT_FILE_PATH to draftFile.absolutePath,
                             KEY_CACHE_ID to res.raw.cacheId,
+                            KEY_EDIT_HISTORY_ID to editHistoryId.takeIf { hasHistory }.orEmpty(),
                             KEY_CONFIG_JSON to Json.encodeToString(effectiveConfig)
                         )
                     }
@@ -171,6 +185,7 @@ class AudioTranscribeWorker(
         const val KEY_PROGRESS = "progress"
         const val KEY_DRAFT_FILE_PATH = "draft_file_path"
         const val KEY_CACHE_ID = "cache_id"
+        const val KEY_EDIT_HISTORY_ID = "edit_history_id"
         const val KEY_ERROR_MESSAGE = "error_message"
         const val KEY_ERROR_CODE = "error_code"
         const val KEY_AUDIO_DURATION_SEC = "audio_duration_sec"

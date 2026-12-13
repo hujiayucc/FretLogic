@@ -2,11 +2,11 @@ package com.hujiayucc.fretlogic.core.transcribe.cache
 
 import com.hujiayucc.fretlogic.core.transcribe.api.RawTranscription
 import com.hujiayucc.fretlogic.core.transcribe.api.RawTranscriptionCache
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 
 class FileRawTranscriptionCache(
     private val cacheDir: File,
@@ -19,9 +19,10 @@ class FileRawTranscriptionCache(
     }
 
     override suspend fun load(cacheId: String): RawTranscription? = withContext(Dispatchers.IO) {
+        if (!TranscriptionEditHistoryStore.isCacheId(cacheId)) return@withContext null
         val f = fileFor(cacheId)
         if (!f.exists()) return@withContext null
-        runCatching { json.decodeFromString<RawTranscription>(f.readText()) }.getOrNull()
+        runCatching { json.decodeFromString<RawTranscription>(f.readText()).takeIf { it.cacheId == cacheId } }.getOrNull()
     }
 
     override suspend fun delete(cacheId: String) = withContext(Dispatchers.IO) {
@@ -29,5 +30,8 @@ class FileRawTranscriptionCache(
         Unit
     }
 
-    private fun fileFor(cacheId: String): File = File(cacheDir, "$cacheId.json")
+    private fun fileFor(cacheId: String): File {
+        require(TranscriptionEditHistoryStore.isCacheId(cacheId))
+        return File(cacheDir, "$cacheId.json")
+    }
 }

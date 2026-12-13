@@ -651,4 +651,22 @@
     <string name="components_transcribe_licenses">Ver licencias de código abierto</string>
     <string name="components_transcribe_licenses_title">Licencias de transcripción</string>
     <string name="transcribe_error_audio_too_long">El audio supera el límite de %1$d minutos. Define un rango de inicio y fin para transcribir un fragmento.</string>
+    <string name="recovery_library">Biblioteca de solo lectura</string>
+    <string name="recovery_settings">Recuperar ajustes</string>
+    <string name="recovery_readonly">No se pudieron leer los datos originales. Se ha suspendido la escritura.</string>
+    <string name="recovery_version">Formato incompatible. Prueba a actualizar la aplicación antes de restablecer los datos.</string>
+    <string name="recovery_retry">Volver a leer</string>
+    <string name="recovery_export">Exportar datos originales</string>
+    <string name="recovery_reset">Restablecer</string>
+    <string name="recovery_confirm">Se sustituirán los datos ilegibles y se guardará una copia privada en la aplicación. Exporta el original primero si quieres otra copia.</string>
+    <string name="draft_conflict">Revisar los cambios del recálculo</string>
+    <string name="draft_conflict_body">No se han podido vincular algunas ediciones. La nueva partitura conserva las demás. Puedes deshacer el cambio.</string>
+    <string name="draft_keep">Conservar la actual</string>
+    <string name="draft_apply">Usar nueva partitura</string>
+    <string name="draft_history">Historial no disponible</string>
+    <string name="draft_structure">Cambios en compases o pulsos</string>
+    <string name="draft_mapping">Nota o cuerda ambigua</string>
+    <string name="draft_overlap">Ediciones superpuestas o fuera de rango</string>
+    <string name="draft_compare">Notas actuales %1$d · Notas nuevas %2$d</string>
+    <string name="draft_measures">Compases afectados %1$s</string>
 </resources>

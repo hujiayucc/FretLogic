@@ -19,7 +19,11 @@
     <string name="ai_issue_json">La respuesta no es un documento JSON completo. Revisa el final del texto recibido.</string>
     <string name="ai_issue_field">Campo JSON ausente o con formato incorrecto: %1$s.</string>
     <string name="ai_issue_unreadable">El modelo no pudo leer esta página como una partitura.</string>
-    <string name="ai_issue_chords">Esta página contiene %1$d símbolos de acorde no compatibles. Primera aparición de cada uno: %2$s</string>
+    <plurals name="ai_issue_chords">
+        <item quantity="one">Esta página contiene %1$d símbolo de acorde no compatible. Primera aparición en %2$s</item>
+        <item quantity="many">Esta página contiene %1$d símbolos de acorde no compatibles. Primera aparición de cada uno: %2$s</item>
+        <item quantity="other">Esta página contiene %1$d símbolos de acorde no compatibles. Primera aparición de cada uno: %2$s</item>
+    </plurals>
     <string name="ai_issue_chord">El acorde %1$d usa un símbolo no compatible (%2$s).</string>
     <string name="ai_issue_meter">La indicación de compás debe tener de 1 a 16 pulsos y denominador 2, 4, 8 o 16.</string>
     <string name="ai_issue_bpm">El tempo de %1$d BPM está fuera del rango admitido de 40–240.</string>
@@ -32,7 +36,11 @@
     <string name="ai_issue_tick">En esta página, el compás %1$d tiene subdivisión %2$d; la indicación de compás permite 0–%3$d.</string>
     <string name="ai_issue_no_notes">La transcripción no contiene notas reproducibles.</string>
     <string name="ai_stage_retry">Esperando para reintentar</string>
-    <string name="ai_issue_page_count">Se esperaban %1$d páginas y se recibieron %2$d.</string>
+    <plurals name="ai_issue_page_count">
+        <item quantity="one">Se esperaba %1$d página. Total recibido %2$d.</item>
+        <item quantity="many">Se esperaban %1$d páginas. Total recibido %2$d.</item>
+        <item quantity="other">Se esperaban %1$d páginas. Total recibido %2$d.</item>
+    </plurals>
     <string name="ai_missing">Configura la API antes de convertir.</string>
     <string name="ai_cancelled">Conversión cancelada. Tu entrada sigue lista para reintentar.</string>
     <string name="ai_http_error">El servicio devolvió HTTP %1$d. Revisa los ajustes de API y vuelve a intentarlo.</string>

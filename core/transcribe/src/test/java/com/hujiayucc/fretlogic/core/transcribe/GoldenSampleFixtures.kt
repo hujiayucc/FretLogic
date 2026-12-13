@@ -1,6 +1,7 @@
 package com.hujiayucc.fretlogic.core.transcribe
 
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
+import com.hujiayucc.fretlogic.core.audio.playback.RhythmSequencer
 import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.audio.playback.WavExporter
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
@@ -13,10 +14,12 @@ import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
 import com.hujiayucc.fretlogic.core.theory.registry.PresetCatalog
 import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
+import com.hujiayucc.fretlogic.core.transcribe.api.RawNoteEvent
 import com.hujiayucc.fretlogic.core.transcribe.decode.SpeexResampler
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToLong
 
 internal object GoldenSampleFixtures {
 
@@ -26,6 +29,7 @@ internal object GoldenSampleFixtures {
         val capo: Int = 0,
         val trueBpm: Double,
         val groundTruthScore: TablatureScore? = null,
+        val plucks: List<RawNoteEvent> = emptyList(),
         val render44100Mono: () -> FloatArray
     )
 
@@ -106,11 +110,34 @@ internal object GoldenSampleFixtures {
         )
     )
 
+    // Use the exact step schedule and stroke delays of the synthesizer, independent of inference.
+    private fun plucks(patternId: RhythmPatternId, bpm: Int): List<RawNoteEvent> {
+        val pattern = PresetCatalog.getRhythmPattern(patternId)
+        val seconds = 60.0 / bpm * pattern.beatsPerBar / pattern.stepsPerBar
+        return buildList {
+            listOf("C", "G", "Am", "F").forEachIndexed { bar, symbol ->
+                val shape = VoicingGenerator.generate(ChordParser.parse(symbol)!!, standard, 0, 1).first()
+                for (step in pattern.steps) {
+                    val index = bar * pattern.stepsPerBar + step.stepIndex
+                    val plans = RhythmSequencer.planRhythmStep(step, shape, index, bpm)
+                    val delayScale = minOf(0.001, seconds * 0.85 / (plans.lastOrNull()?.delayMs ?: 0f))
+                    for (pluck in plans) {
+                        val pitch = pluck.midiNote ?: continue
+                        val start = ((index * seconds * 44100).roundToLong() +
+                            (pluck.delayMs * delayScale * 44100).roundToLong()) / 44100.0
+                        add(RawNoteEvent(pitch, start, start + seconds, 1f))
+                    }
+                }
+            }
+        }
+    }
+
     fun allCases(): List<GoldenCase> = listOf(
         GoldenCase("01_single_note_scale", standard, trueBpm = 100.0, groundTruthScore = scaleScore) {
             renderTablatureMono44100(scaleScore, standard, 0)
         },
-        GoldenCase("02_arpeggio_cgamf", standard, trueBpm = 90.0) {
+        GoldenCase("02_arpeggio_cgamf", standard, trueBpm = 90.0,
+            plucks = plucks(RhythmPatternId.ARPEGGIO_53231323, 90)) {
             val voicings = listOf("C", "G", "Am", "F").map { symbol ->
                 VoicingGenerator.generate(ChordParser.parse(symbol)!!, standard, 0, 1).first()
             }
@@ -124,7 +151,8 @@ internal object GoldenSampleFixtures {
                 maxVoices = 12
             )
         },
-        GoldenCase("03_strum_cgamf", standard, trueBpm = 100.0) {
+        GoldenCase("03_strum_cgamf", standard, trueBpm = 100.0,
+            plucks = plucks(RhythmPatternId.FOLK_STRUM, 100)) {
             val voicings = listOf("C", "G", "Am", "F").map { symbol ->
                 VoicingGenerator.generate(ChordParser.parse(symbol)!!, standard, 0, 1).first()
             }

@@ -142,7 +142,8 @@ class DefaultRhythmQuantizer : RhythmQuantizer {
             val midiPitch: Int,
             val startTick: Int,
             var durationTicks: Int,
-            val velocity: Float
+            val velocity: Float,
+            var sourceIds: List<Int>
         )
 
         val dedup = LinkedHashMap<Pair<Int, Int>, GlobalNote>()
@@ -157,8 +158,11 @@ class DefaultRhythmQuantizer : RhythmQuantizer {
                     midiPitch = n.midiPitch,
                     startTick = startGlobal,
                     durationTicks = max(durTicks, prev?.durationTicks ?: 1),
-                    velocity = velocity
+                    velocity = velocity,
+                    sourceIds = prev?.let { it.sourceIds + n.sourceIds } ?: n.sourceIds
                 )
+            } else {
+                prev.sourceIds = prev.sourceIds + n.sourceIds
             }
         }
 
@@ -195,7 +199,7 @@ class DefaultRhythmQuantizer : RhythmQuantizer {
                     startTick = tickInMeasure,
                     durationTicks = sliceDur,
                     velocity = g.velocity,
-                    isTiedContinuation = isTie
+                    isTiedContinuation = isTie, sourceIds = g.sourceIds
                 )
                 maxMeasure = max(maxMeasure, measure)
                 cursor += sliceDur

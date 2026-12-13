@@ -623,4 +623,22 @@
     <string name="components_transcribe_licenses">查看开源协议全文</string>
     <string name="components_transcribe_licenses_title">离线扒谱组件开源协议</string>
     <string name="transcribe_error_audio_too_long">音频超过 %1$d 分钟上限，请设置起止时间裁剪片段后再扒谱。</string>
+    <string name="recovery_library">资料库处于只读状态</string>
+    <string name="recovery_settings">恢复设置</string>
+    <string name="recovery_readonly">无法解析原始数据，已停止向其中写入更改。</string>
+    <string name="recovery_version">当前版本不支持此资料库格式。建议先更新应用，再考虑重建。</string>
+    <string name="recovery_retry">重新读取</string>
+    <string name="recovery_export">导出原始数据</string>
+    <string name="recovery_reset">重建为默认数据</string>
+    <string name="recovery_confirm">将替换无法读取的数据，并在应用私有目录保留副本。如需另存，请先导出原始数据。</string>
+    <string name="draft_conflict">确认重算后的更改</string>
+    <string name="draft_conflict_body">部分手改无法匹配，新稿会保留其余可匹配的修改。替换后可撤销。</string>
+    <string name="draft_keep">保留当前谱面</string>
+    <string name="draft_apply">采用新稿</string>
+    <string name="draft_history">缺少可验证的编辑历史</string>
+    <string name="draft_structure">小节或节拍结构已变动</string>
+    <string name="draft_mapping">音符或弦位无法唯一确定</string>
+    <string name="draft_overlap">修改位置冲突或超出范围</string>
+    <string name="draft_compare">当前音符数 %1$d · 新稿音符数 %2$d</string>
+    <string name="draft_measures">受影响的小节 %1$s</string>
 </resources>

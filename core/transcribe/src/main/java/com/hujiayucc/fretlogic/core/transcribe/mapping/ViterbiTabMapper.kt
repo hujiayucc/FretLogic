@@ -4,6 +4,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.transcribe.api.NoteOrigin
 import com.hujiayucc.fretlogic.core.transcribe.api.PlayingStyle
 import com.hujiayucc.fretlogic.core.transcribe.api.QuantizedNote
 import com.hujiayucc.fretlogic.core.transcribe.api.QuantizedSequence
@@ -28,6 +29,12 @@ class ViterbiTabMapper : TabMapper {
     override fun mapToTablatureScore(
         sequence: QuantizedSequence,
         config: TranscriptionConfig
+    ): TablatureScore = mapWithOrigins(sequence, config) {}
+
+    override fun mapWithOrigins(
+        sequence: QuantizedSequence,
+        config: TranscriptionConfig,
+        record: (NoteOrigin) -> Unit
     ): TablatureScore {
         val beatsPerBar = sequence.timeSignatureNum * 4f / sequence.beatUnit
         val chordRegions = if (config.detectChords) {
@@ -157,6 +164,9 @@ class ViterbiTabMapper : TabMapper {
                         p.note.isTiedContinuation -> "TIE"
                         isBassLetRing -> "LET_RING"
                         else -> "PICK"
+                    }
+                    if (p.note.sourceIds.isNotEmpty()) {
+                        record(NoteOrigin(first.measure, first.startTick, stringCount - p.stringIdx, p.note.sourceIds))
                     }
                     TablatureNoteEvent(
                         stringNumber = stringCount - p.stringIdx,

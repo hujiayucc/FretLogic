@@ -2,10 +2,6 @@ package com.hujiayucc.fretlogic.core.audio.engine
 
 import android.app.ActivityManager
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
@@ -13,14 +9,18 @@ import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
 import com.hujiayucc.fretlogic.core.audio.model.ResolvedAudioConfig
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
-import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.audio.playback.RhythmSequencer
+import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.audio.playback.triggerPluck
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPattern
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,10 +28,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 class AndroidGuitarAudioEngine(
     context: Context
@@ -43,7 +39,7 @@ class AndroidGuitarAudioEngine(
     }
 
     private val appContext = context.applicationContext
-    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val focus = AndroidAudioFocus(appContext, ::stop)
     private val isLowRamOrLegacy: Boolean = run {
         val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         (am?.isLowRamDevice == true) || (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P)
@@ -116,26 +112,15 @@ class AndroidGuitarAudioEngine(
     @Volatile private var scoreOutputVolume: Float = 1.0f
     private var latestScorePlayedFrames: Long = 0L
     private var workerThread: Thread? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
-
-    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-        when (focusChange) {
-            AudioManager.AUDIOFOCUS_LOSS,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                stop()
-            }
-        }
-    }
-
     @Synchronized
     override fun playNote(midi: Int, velocity: Float) {
-        if (released.get() || !requestAudioFocus() || !ensureAudioThreadStarted()) return
+        if (released.get() || !focus.request() || !ensureAudioThreadStarted()) return
         synth.triggerNote(midi = midi, velocity = velocity, stringIndex = -1)
     }
 
     @Synchronized
     override fun playVoicing(voicing: ChordVoicing, strumMode: StrumMode, bpm: Int) {
-        if (released.get() || !requestAudioFocus() || !ensureAudioThreadStarted()) return
+        if (released.get() || !focus.request() || !ensureAudioThreadStarted()) return
         val plucks = RhythmSequencer.planVoicingStrum(voicing, strumMode, humanizeSeed = ++strokeNumber, bpm = bpm)
         queuedStrum.set(QueuedStrum(voicing, plucks))
     }
@@ -152,7 +137,7 @@ class AndroidGuitarAudioEngine(
 
     private fun startProgressionAt(voicings: List<ChordVoicing>, pattern: RhythmPattern, bpm: Int,
         loop: Boolean, startBarIndex: Int, countIn: Boolean, startTickInBar: Int = 0) {
-        if (released.get() || voicings.isEmpty() || !requestAudioFocus() || !ensureAudioThreadStarted()) return
+        if (released.get() || voicings.isEmpty() || !focus.request() || !ensureAudioThreadStarted()) return
         synth.fadeOutAllActive()
 
         synchronized(timelineLock) {
@@ -290,8 +275,6 @@ class AndroidGuitarAudioEngine(
         true
     }
 
-    private data class TimedTick(val frame: Long, val position: PlaybackTick)
-
     private fun startScore(
         initial: ScoreStart,
         acquireFocus: Boolean = true,
@@ -299,7 +282,7 @@ class AndroidGuitarAudioEngine(
     ) {
         if (released.get()) return
         stop()
-        if (workerThread?.isAlive == true || (acquireFocus && !requestAudioFocus())) return
+        if (workerThread?.isAlive == true || (acquireFocus && !focus.request())) return
         lastScoreUnderruns = 0
         scoreStart = initial
         _playbackPosition.value = PlaybackTick(initial.barIndex, initial.tickInBar, emptySet())
@@ -359,71 +342,13 @@ class AndroidGuitarAudioEngine(
         worker.start()
     }
 
-    private fun streamScore(
-        output: AudioTrack,
-        score: ScorePcmRenderer,
-        pcm: ShortArray,
-        position: ScoreStart
-    ) {
+    private fun streamScore(output: AudioTrack, score: ScorePcmRenderer, pcm: ShortArray, position: ScoreStart) {
         fun current() = running.get() && scoreStart === position
-        val ticks = ArrayDeque<TimedTick>()
-        var lastHead = 0L
-        var played = 0L
-        fun updatePosition() {
-            val head = output.playbackHeadPosition.toLong() and 0xffffffffL
-            played += (head - lastHead) and 0xffffffffL
-            lastHead = head
+        streamScore(output, score, pcm, ::current, { soundBank }, { played ->
             synchronized(trackLock) {
-                if (activeScoreTrack === output && activeScoreRenderer === score) {
-                    latestScorePlayedFrames = played
-                }
+                if (activeScoreTrack === output && activeScoreRenderer === score) latestScorePlayedFrames = played
             }
-            synchronized(timelineLock) {
-                if (current()) {
-                    while (ticks.isNotEmpty() && ticks.first().frame <= played) emitTick(ticks.removeFirst().position)
-                }
-            }
-        }
-        // Start before a blocking write could overfill a stopped track.
-        val blockFrames = pcm.size / 2
-        val prefill = minOf(12 * blockFrames, output.bufferSizeInFrames / blockFrames * blockFrames)
-            .coerceAtLeast(1)
-        var totalFrames = 0L
-        var started = false
-        while (current() && !score.finished) {
-            score.selectInstrument(soundBank)
-            val frames = score.renderTimed(pcm) { frame, tick -> ticks.addLast(TimedTick(frame, tick)) }
-            var copied = 0
-            while (current() && copied < frames * 2) {
-                val n = output.write(pcm, copied, frames * 2 - copied)
-                if (n <= 0) return
-                copied += n
-            }
-            totalFrames += frames
-            // Prime the device buffer before starting the audio clock.
-            if (!started && (totalFrames >= prefill || score.finished)) {
-                output.play()
-                started = true
-            }
-            if (started) updatePosition()
-        }
-        // A streaming track keeps requesting samples until it is stopped. Queue a short
-        // silent guard after the musical tail so draining the last frame is not an underrun.
-        if (current() && score.finished) {
-            pcm.fill(0)
-            repeat(2) {
-                var offset = 0
-                while (current() && offset < pcm.size) {
-                    val n = output.write(pcm, offset, pcm.size - offset)
-                    if (n <= 0) return
-                    offset += n
-                }
-            }
-        }
-        while (current() && played < totalFrames) {
-            Thread.sleep(8)
-            updatePosition()
-        }
+        }, { tick -> synchronized(timelineLock) { if (current()) emitTick(tick) } })
     }
 
     @Synchronized
@@ -438,7 +363,7 @@ class AndroidGuitarAudioEngine(
         queuedStrum.set(null)
         workerThread?.interrupt()
         workerThread?.join(250)
-        abandonAudioFocus()
+        focus.abandon()
     }
 
     /**
@@ -466,7 +391,7 @@ class AndroidGuitarAudioEngine(
     private fun ensureAudioThreadStarted(): Boolean {
         if (scoreStart != null) {
             stop()
-            if (!requestAudioFocus()) return false
+            if (!focus.request()) return false
         }
         if (running.get()) return true
         if (workerThread?.isAlive == true) return false
@@ -621,48 +546,6 @@ class AndroidGuitarAudioEngine(
         }
     }
 
-    private fun framesPerBlock(rate: Int) = if (rate >= 96000) 2 * FRAMES_PER_BUFFER else FRAMES_PER_BUFFER
-
-    private fun openOutput(requestedRate: Int, stereo: Boolean = false): AudioTrack? =
-        createAudioTrack(requestedRate, stereo) ?: if (requestedRate == 96000) {
-            createAudioTrack(ScorePcmRenderer.SAMPLE_RATE, stereo)
-        } else null
-
-    private fun createAudioTrack(sampleRate: Int, stereo: Boolean = false): AudioTrack? {
-        val channels = if (stereo) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
-        val minBufBytes = AudioTrack.getMinBufferSize(
-            sampleRate,
-            channels,
-            AudioFormat.ENCODING_PCM_16BIT
-        )
-        if (minBufBytes <= 0) return null
-
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
-
-        val format = AudioFormat.Builder()
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setSampleRate(sampleRate)
-            .setChannelMask(channels)
-            .build()
-
-        val bufferBytes = if (stereo) 16 * framesPerBlock(sampleRate) * 4 else framesPerBlock(sampleRate) * 4
-        val builder = AudioTrack.Builder()
-            .setAudioAttributes(attrs)
-            .setAudioFormat(format)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(maxOf(minBufBytes, bufferBytes))
-            .setPerformanceMode(if (stereo) AudioTrack.PERFORMANCE_MODE_NONE else AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-
-        return try {
-            builder.build()
-        } catch (_: UnsupportedOperationException) {
-            null
-        }
-    }
-
     private fun registerActiveTrack(track: AudioTrack, scoreRenderer: ScorePcmRenderer? = null): Boolean = synchronized(trackLock) {
         if (!running.get()) return false
         activeScoreTrack = track
@@ -696,34 +579,4 @@ class AndroidGuitarAudioEngine(
         }
     }
 
-    private fun releaseAudioTrack(t: AudioTrack?) {
-        if (t != null) {
-            try {
-                if (t.state == AudioTrack.STATE_INITIALIZED) {
-                    t.pause()
-                    t.flush()
-                }
-                t.release()
-            } catch (_: IllegalStateException) {
-            }
-        }
-    }
-
-    private fun requestAudioFocus(): Boolean {
-        if (audioFocusRequest == null) {
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build()
-            audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener(focusChangeListener)
-                .build()
-        }
-        return audioFocusRequest?.let { audioManager.requestAudioFocus(it) } == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-    }
-
-    private fun abandonAudioFocus() {
-        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-    }
 }

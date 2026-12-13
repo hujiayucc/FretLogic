@@ -6,14 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.*
-import com.hujiayucc.fretlogic.core.theory.codec.TablatureMeasureClipboard
-import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
-import com.hujiayucc.fretlogic.core.transcribe.api.RawTranscription
-import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
 
 internal enum class WorkbenchPage { EXPLORER, HARMONY, TRANSPOSE, LAB, SCORES }
-
-internal data class TablatureEditSnapshot(val score: TablatureScore?, val selectedMeasure: Int)
 
 internal fun ChordVoicing.relativeFrets(): List<Int?> = strings.map { it.displayFret(capo) }
 
@@ -37,21 +31,7 @@ internal class WorkbenchSession {
     var harmonyFocusedChord by mutableStateOf<ChordSpec?>(null)
     var transposeAuditionChord by mutableStateOf<ChordSpec?>(null)
     var labAvailableVoicings by mutableStateOf<List<ChordVoicing>>(emptyList())
-    var tablatureScore by mutableStateOf<TablatureScore?>(null)
-    var scoreProgression by mutableStateOf<Progression?>(null)
-    var scoreTuning by mutableStateOf<Tuning?>(null)
-    var scoreCapo by mutableStateOf<Int?>(null)
-    var scoreStartBar by mutableStateOf<Int?>(null)
-    var scoreBpm by mutableIntStateOf(96)
-    var scoreMultiSelectMode by mutableStateOf(false)
-    var scoreMultiSelectedMeasures by mutableStateOf<Set<Int>>(emptySet())
-    var scoreMeasureClipboard by mutableStateOf<TablatureMeasureClipboard?>(null)
-    var scoreTabUndoStack by mutableStateOf<List<TablatureEditSnapshot>>(emptyList())
-    var scoreChordUndoStack by mutableStateOf<List<Progression>>(emptyList())
-    var transcribeCacheId by mutableStateOf<String?>(null)
-    var transcribeRaw by mutableStateOf<RawTranscription?>(null)
-    var transcribeConfig by mutableStateOf<TranscriptionConfig?>(null)
-    var isAiAudioDraft by mutableStateOf(false)
+    val scores = ScoreEditorStore()
 
     fun showChord(selected: ChordSpec) {
         chord = selected

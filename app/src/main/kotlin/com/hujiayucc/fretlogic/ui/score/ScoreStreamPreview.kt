@@ -13,12 +13,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
+import com.hujiayucc.fretlogic.core.score.R as ScoreR
 import com.hujiayucc.fretlogic.core.score.ScoreIssue
 import com.hujiayucc.fretlogic.core.score.ScoreStage
 import com.hujiayucc.fretlogic.core.score.ScoreStreamDelta
 import com.hujiayucc.fretlogic.core.score.ScoreStreamKind
-import kotlinx.coroutines.channels.Channel
 import kotlin.math.ceil
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 
 internal class ScoreStreamFrame(val page: Int, val count: Int, val stage: ScoreStage, val thoughts: List<String>, val score: List<String>,
@@ -130,7 +131,14 @@ internal fun ScoreStreamPreview(output: ScoreStreamOutput, receiving: Boolean, i
     if (frame.stage == ScoreStage.RETRY_WAIT) {
         Text(stringResource(R.string.ai_retry_wait, frame.retry, 5, frame.retrySeconds))
     }
-    issue?.let { Text(stringResource(it.reason, *it.arguments), color = MaterialTheme.colorScheme.error) }
+    issue?.let {
+        val message = when (it.reason) {
+            ScoreR.plurals.ai_issue_chords, ScoreR.plurals.ai_issue_page_count ->
+                pluralStringResource(it.reason, it.arguments.first() as Int, *it.arguments)
+            else -> stringResource(it.reason, *it.arguments)
+        }
+        Text(message, color = MaterialTheme.colorScheme.error)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (frame.thoughts.isNotEmpty()) StreamPane(R.string.ai_stream_thoughts, frame.thoughts, 86.dp)
         if (frame.score.isNotEmpty()) StreamPane(R.string.ai_stream_result, frame.score, 112.dp)

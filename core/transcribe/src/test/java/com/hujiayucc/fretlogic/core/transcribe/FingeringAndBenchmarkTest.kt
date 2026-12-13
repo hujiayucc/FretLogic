@@ -9,6 +9,8 @@ import com.hujiayucc.fretlogic.core.transcribe.api.RawNoteEvent
 import com.hujiayucc.fretlogic.core.transcribe.api.RawTranscription
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionPipeline
+import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionEditHistory
+import com.hujiayucc.fretlogic.core.transcribe.mapping.TranscriptionScoreRebaser
 import com.hujiayucc.fretlogic.core.transcribe.inference.BasicPitchConstants
 import com.hujiayucc.fretlogic.core.transcribe.inference.BasicPitchPostProcessor
 import com.hujiayucc.fretlogic.core.transcribe.mapping.ViterbiTabMapper
@@ -87,6 +89,10 @@ class FingeringAndBenchmarkTest {
         val warm = pipeline.recomputeFromRaw(raw, baseConfig)
         assertTrue(warm.score.events.isNotEmpty())
 
+        val history = TranscriptionEditHistory(config = baseConfig, score = warm.score, origins = warm.origins)
+        val first = warm.origins.first()
+        val edited = warm.score.withNoteAt(first.measure, first.tick, first.stringNumber, null).getOrThrow()
+        TranscriptionScoreRebaser.merge(history, edited, history)
         val scenarios = listOf(
             "change_bpm" to baseConfig.copy(manualBpm = 132f),
             "change_offset" to baseConfig.copy(gridOffsetSec = 0.125),
@@ -99,7 +105,10 @@ class FingeringAndBenchmarkTest {
         for ((label, cfg) in scenarios) {
             val t0 = System.nanoTime()
             val result = pipeline.recomputeFromRaw(raw, cfg)
+            val fresh = TranscriptionEditHistory(config = cfg, score = result.score, origins = result.origins)
+            val merged = TranscriptionScoreRebaser.merge(history, edited, fresh)
             val elapsedMs = (System.nanoTime() - t0) / 1_000_000.0
+            assertTrue(merged.history.removedSources.containsAll(first.ids))
             println("Recompute [$label] (180s/720 notes): ${"%.2f".format(elapsedMs)} ms, events=${result.score.events.size}")
             assertTrue(result.score.events.isNotEmpty(), "Expected non-empty score for $label")
             assertTrue(

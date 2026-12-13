@@ -6,9 +6,9 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
 import com.hujiayucc.fretlogic.core.theory.model.ChordSpec
+import java.util.Locale
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
-import java.util.Locale
 
 enum class ScoreStage(val label: Int) {
     PREPARE(R.string.ai_stage_prepare), RECEIVE(R.string.ai_stage_receive), RETRY_WAIT(R.string.ai_stage_retry),
@@ -144,7 +144,7 @@ private fun readChordSpecs(list: JsonArray, qualities: List<ChordQualitySpec>): 
     }
     if (unsupported.isNotEmpty()) {
         val locations = unsupported.entries.joinToString(" · ") { (symbol, index) -> "#$index ${symbol.take(32)}" }
-        throw ScoreIssue(R.string.ai_issue_chords, unsupported.size, locations)
+        throw ScoreIssue(R.plurals.ai_issue_chords, unsupported.size, locations)
     }
     return chords.mapNotNull { it }
 }

@@ -1,6 +1,8 @@
 package com.hujiayucc.fretlogic.core.theory
 
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
+import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreInstrument
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
@@ -8,18 +10,16 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
-import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
-import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 class ScoreDocumentCodecTest {
     @Test
@@ -161,7 +161,8 @@ class ScoreDocumentCodecTest {
         val meta = TablatureDraftMetadata(
             isAiDraft = true,
             sourceAudioUri = "content://audio/solo.wav",
-            transcribeCacheId = "cache-123"
+            transcribeCacheId = "cache-123",
+            transcribeEditHistoryId = "edit-234"
         )
         val encodedWithMeta = ScoreDocumentCodec.encodeTablature(
             tab = base,
@@ -173,6 +174,9 @@ class ScoreDocumentCodecTest {
         )
         val decodedWithMeta = ScoreDocumentCodec.decode(encodedWithMeta).getOrThrow() as ImportedScoreDocument.Tablature
         assertEquals(meta, decodedWithMeta.draftMetadata)
+        val oldDraft = encodedWithMeta.replace(",\"transcribeEditHistoryId\":\"edit-234\"", "")
+        val decodedOld = ScoreDocumentCodec.decode(oldDraft).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(meta.copy(transcribeEditHistoryId = null), decodedOld.draftMetadata)
 
         val encodedLegacy = ScoreDocumentCodec.encodeTablature(
             tab = base,

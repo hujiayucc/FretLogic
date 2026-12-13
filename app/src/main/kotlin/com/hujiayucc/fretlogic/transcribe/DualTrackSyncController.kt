@@ -13,9 +13,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.transcribe.api.RawTranscription
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
-import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionPipeline
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.WaveformEnvelopeExtractor
-import kotlinx.coroutines.CancellationException
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,8 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 data class SyncReviewUiState(
     val isPlaying: Boolean = false,
@@ -61,11 +58,9 @@ internal class RecomputeRequestGeneration {
 class DualTrackSyncController(
     context: Context,
     private val scope: CoroutineScope,
-    private val pipeline: TranscriptionPipeline,
     private val onSynthVolumeChanged: (Float) -> Unit,
     private val onSynthSeekAndSync: (tabTimeSec: Double, isPlaying: Boolean, speed: Float) -> Unit,
     private val getSynthTimeSec: (() -> Double?)? = null,
-    private val onScoreRecomputed: ((TablatureScore, TranscriptionConfig) -> Unit)? = null,
     private val onError: () -> Unit = {}
 ) {
     private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
@@ -83,8 +78,6 @@ class DualTrackSyncController(
 
     private var cachedRaw: RawTranscription? = null
     private var currentConfig: TranscriptionConfig = TranscriptionConfig()
-    private var recomputeJob: Job? = null
-    private val recomputeGeneration = RecomputeRequestGeneration()
     private var released = false
     private var syncJob: Job? = null
     private var lastSynthSyncElapsedMs: Long = 0L
@@ -190,61 +183,20 @@ class DualTrackSyncController(
         player.prepare()
     }
 
-    fun recompute(change: (TranscriptionConfig) -> TranscriptionConfig) {
-        val raw = cachedRaw ?: return
-        val newConfig = change(_state.value.requestedConfig)
-        if (newConfig == _state.value.requestedConfig) return
-        val version = recomputeGeneration.begin()
-        recomputeJob?.cancel()
-        _state.value = _state.value.copy(requestedConfig = newConfig)
-        recomputeJob = scope.launch {
-            try {
-                delay(16)
-                val recomputed = withContext(Dispatchers.Default) {
-                    pipeline.recomputeFromRaw(raw, newConfig).score
-                }
-                if (!recomputeGeneration.isCurrent(version) || cachedRaw !== raw) return@launch
-                val previous = _state.value.score
-                val updated = if (previous != null && previous.numberedNotationMarks.isNotEmpty()) {
-                    recomputed.withNumberedNotationMarksFrom(previous)
-                } else recomputed
-                currentConfig = newConfig
-                val tabTime = (currentAudioPositionMs() / 1000.0 - newConfig.gridOffsetSec).coerceAtLeast(0.0)
-                _state.value = _state.value.copy(score = updated, config = newConfig, currentTabTimeSec = tabTime)
-                onScoreRecomputed?.invoke(updated, newConfig)
-                if (player.isPlaying) forceSynthSync()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (recomputeGeneration.isCurrent(version) && cachedRaw === raw) {
-                    _state.value = _state.value.copy(requestedConfig = currentConfig)
-                    onError()
-                }
-            }
-        }
-    }
-
-    fun updateEditedScore(score: TablatureScore) {
+    fun updateScore(score: TablatureScore, config: TranscriptionConfig) {
         if (cachedRaw == null) return
-        invalidateRecompute()
-        stopPlayback()
-        currentConfig = currentConfig.copy(manualBpm = score.bpm.toFloat())
-        _state.value = _state.value.copy(score = score, config = currentConfig, requestedConfig = currentConfig)
+        currentConfig = config
+        val tabTime = (currentAudioPositionMs() / 1000.0 - config.gridOffsetSec).coerceAtLeast(0.0)
+        _state.value = _state.value.copy(score = score, config = config, requestedConfig = config, currentTabTimeSec = tabTime)
+        if (player.isPlaying) forceSynthSync()
     }
 
     fun detachDraft() {
-        invalidateRecompute()
         stopPlayback()
         cachedRaw = null
         player.clearMediaItems()
         currentConfig = TranscriptionConfig()
         _state.value = SyncReviewUiState(speed = _state.value.speed, mixBalance = _state.value.mixBalance)
-    }
-
-    private fun invalidateRecompute() {
-        recomputeGeneration.invalidate()
-        recomputeJob?.cancel()
-        _state.value = _state.value.copy(requestedConfig = currentConfig)
     }
 
     fun setSpeed(speed: Float) {
@@ -320,6 +272,7 @@ class DualTrackSyncController(
             } else {
                 resetSynchronizedAudioClock(player.currentPosition.coerceAtLeast(0L))
             }
+            applyMix(_state.value.mixBalance)
             _state.value = _state.value.copy(isPlaying = true)
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
             player.play()

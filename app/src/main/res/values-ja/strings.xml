@@ -623,4 +623,22 @@
     <string name="components_transcribe_licenses">オープンソースライセンスを表示</string>
     <string name="components_transcribe_licenses_title">オフライン採譜ライセンス</string>
     <string name="transcribe_error_audio_too_long">音声が上限の%1$d分を超えています。開始・終了秒を指定して一部を切り出してください。</string>
+    <string name="recovery_library">ライブラリは読み取り専用です</string>
+    <string name="recovery_settings">設定を復元</string>
+    <string name="recovery_readonly">元のデータを読み取れないため、変更の保存を停止しました。</string>
+    <string name="recovery_version">この形式には未対応です。初期化の前にアプリを更新してください。</string>
+    <string name="recovery_retry">再読み込み</string>
+    <string name="recovery_export">元のデータを書き出す</string>
+    <string name="recovery_reset">初期化</string>
+    <string name="recovery_confirm">読み取れないデータを置き換え、アプリ内にコピーを残します。別途必要な場合は先に元のデータを書き出してください。</string>
+    <string name="draft_conflict">再計算の変更を確認</string>
+    <string name="draft_conflict_body">一部の編集を対応付けられません。新しい譜面には他の編集が残り、置き換えは取り消せます。</string>
+    <string name="draft_keep">現在の譜面を保持</string>
+    <string name="draft_apply">新しい譜面を使う</string>
+    <string name="draft_history">編集履歴がありません</string>
+    <string name="draft_structure">小節または拍の構成が変更されました</string>
+    <string name="draft_mapping">音符または弦の位置が不明です</string>
+    <string name="draft_overlap">編集位置が重複または範囲外です</string>
+    <string name="draft_compare">現在の音符数 %1$d · 新しい音符数 %2$d</string>
+    <string name="draft_measures">対象の小節 %1$s</string>
 </resources>

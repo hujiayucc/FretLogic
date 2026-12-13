@@ -12,13 +12,13 @@ import com.hujiayucc.fretlogic.core.transcribe.mapping.ChromaChordDetector
 import com.hujiayucc.fretlogic.core.transcribe.mapping.ViterbiTabMapper
 import com.hujiayucc.fretlogic.core.transcribe.postprocess.DefaultGuitarNoteCleaner
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.DefaultRhythmQuantizer
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 
 class GroundTruthAccuracyBenchmarkTest {
 
@@ -111,6 +111,10 @@ class GroundTruthAccuracyBenchmarkTest {
                         "GT[${c.id}] F1=${"%.3f".format(report.f1)} < 0.80 (tp=${report.truePositives}, ref=${report.referenceCount}, pred=${report.predictedCount})"
                     )
                 } else {
+                    assertTrue(c.plucks.isNotEmpty())
+                    val report = GoldenNoteF1Verifier.evaluate(c.plucks, cleaner.clean(raw.notes, config))
+                    assertTrue(report.f1 >= 0.75, "Scheduled pluck F1 below 0.75 for ${c.id}")
+                    println("Plucks [${c.id}] F1=${report.f1} reference=${c.plucks.size}")
                     println(
                         "GT[${c.id}]: trueBPM=${c.trueBpm} estBPM=$estBpm (err=${"%.1f".format(estBpm - c.trueBpm)}), " +
                             "offset=${"%.3f".format(estOffset)}s, raw=${raw.notes.size}, cleaned=${cleaner.clean(raw.notes, config).size}"

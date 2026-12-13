@@ -6,6 +6,7 @@ import com.hujiayucc.fretlogic.core.transcribe.api.NoteTranscriber
 import com.hujiayucc.fretlogic.core.transcribe.api.RawNoteEvent
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionPipeline
 import com.hujiayucc.fretlogic.core.transcribe.cache.FileRawTranscriptionCache
+import com.hujiayucc.fretlogic.core.transcribe.cache.TranscriptionEditHistoryStore
 import com.hujiayucc.fretlogic.core.transcribe.decode.MediaCodecAudioDecoder
 import com.hujiayucc.fretlogic.core.transcribe.inference.BasicPitchOnnxTranscriber
 import com.hujiayucc.fretlogic.core.transcribe.mapping.ViterbiTabMapper
@@ -27,6 +28,9 @@ internal object TranscribePipelineFactory {
 
     fun createRawCache(context: Context): FileRawTranscriptionCache =
         FileRawTranscriptionCache(rawCacheDir(context))
+
+    fun createEditHistoryStore(context: Context): TranscriptionEditHistoryStore =
+        TranscriptionEditHistoryStore(File(context.cacheDir, "transcribe_edit_history"))
 
     fun createStemModelManager(context: Context): StemModelManager =
         StemModelManager(modelsDir(context))

@@ -1,25 +1,27 @@
 package com.hujiayucc.fretlogic
 
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
-import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
-import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.model.PerformanceMode
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
-import com.hujiayucc.fretlogic.ui.workbench.FretWorkbench
-import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
 import com.hujiayucc.fretlogic.ui.components.TablatureScoreCanvas
 import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
 import com.hujiayucc.fretlogic.ui.theme.DarkModePreference
 import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
+import com.hujiayucc.fretlogic.ui.workbench.FretWorkbench
+import com.hujiayucc.fretlogic.workbench.ScoreContent
+import com.hujiayucc.fretlogic.workbench.ScoreDocument
+import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -67,18 +69,14 @@ class ScoreNavigationInsetsTest {
         val session = container.session
         val previousPreferences = container.preferences
         val previousDebug = container.appliedDebugConfig
-        val previousScore = session.tablatureScore
-        val previousProgression = session.scoreProgression
-        val previousStartBar = session.scoreStartBar
+        val originalEditor = session.scores.value
         val previousPage = session.page
         val score = TablatureScore(96, 4, 4, 4f, 8, 32, 40, emptyList(), (2..40 step 2).toList())
         val debug = DebugLaunchConfig(tab = "scores", theme = "classic", darkMode = "light", lang = "en")
         try {
             compose.runOnUiThread {
                 container.appliedDebugConfig = null
-                session.tablatureScore = score
-                session.scoreProgression = null
-                session.scoreStartBar = 0
+                session.scores.replace(ScoreDocument(ScoreContent.Tab(score), startBar = 0))
                 session.page = WorkbenchPage.SCORES
                 container.applyPreviewPreferences {
                     it.copy(bottomNavigationAppearance = BottomNavigationAppearance.FLAT,
@@ -122,9 +120,7 @@ class ScoreNavigationInsetsTest {
             }
         } finally {
             compose.runOnUiThread {
-                session.tablatureScore = previousScore
-                session.scoreProgression = previousProgression
-                session.scoreStartBar = previousStartBar
+                session.scores.update { originalEditor }
                 session.page = previousPage
                 container.appliedDebugConfig = previousDebug
                 container.applyPreviewPreferences { previousPreferences }

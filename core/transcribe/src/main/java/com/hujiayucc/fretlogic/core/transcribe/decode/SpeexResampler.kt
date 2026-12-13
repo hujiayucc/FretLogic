@@ -50,12 +50,7 @@ class SpeexResampler(
 
     companion object {
         init {
-            val overridePath = System.getProperty("fretlogic.resampler.libPath")
-            if (!overridePath.isNullOrBlank()) {
-                System.load(overridePath)
-            } else {
-                System.loadLibrary("fretlogic_resampler")
-            }
+            System.loadLibrary("fretlogic_resampler")
         }
     }
 }

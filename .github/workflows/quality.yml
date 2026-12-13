@@ -1,0 +1,75 @@
+name: Android quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check translations and website
+        run: |
+          python3 -B scripts/verify_i18n.py
+          node --check websize/js/app.js
+      - name: Prepare Android and JNI tools
+        shell: bash
+        run: |
+          command -v clang
+          command -v clang++
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$sdkmanager" --licenses >/dev/null
+          yes | "$sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+      - name: Test all modules, run lint and build debug and test APKs
+        shell: bash
+        run: |
+          ./gradlew --no-daemon --console=plain --continue \
+            -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/37.0.0/aapt2" \
+            :core:theory:test :core:audio:testDebugUnitTest :core:score:testDebugUnitTest \
+            :core:transcribe:testDebugUnitTest :app:testDebugUnitTest \
+            :app:lintDebug :core:audio:lintDebug :core:score:lintDebug :core:transcribe:lintDebug \
+            :app:assembleDebug :app:assembleDebugAndroidTest :core:transcribe:assembleDebugAndroidTest \
+            | tee "$RUNNER_TEMP/fretlogic-build.log"
+          if grep -E '^w: (file:|/)' "$RUNNER_TEMP/fretlogic-build.log"; then exit 1; fi
+      - name: Verify WAVs, benchmark reports, lint and native binaries
+        run: |
+          python3 -B scripts/verify_audio.py
+          python3 -B scripts/verify_debug_apks.py --allow-existing-mlkit
+          test -s core/transcribe/build/reports/guitarset/metrics.txt
+          python3 - <<'PY'
+          from xml.etree import ElementTree
+          for module in ["app", "core/score", "core/audio", "core/transcribe"]:
+              issues = ElementTree.parse(f"{module}/build/reports/lint-results-debug.xml").findall("issue")
+              if issues:
+                  raise SystemExit(f"{module} has {len(issues)} lint issues")
+          PY
+      - name: Retain verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/reports/tests/**
+            **/build/reports/lint-results-debug.*
+            core/transcribe/build/reports/guitarset/**
+          retention-days: 14

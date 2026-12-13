@@ -19,11 +19,14 @@
     <string name="ai_issue_json">The reply is not a complete JSON document. Check the end of the received text.</string>
     <string name="ai_issue_field">Missing or malformed JSON field: %1$s.</string>
     <string name="ai_issue_unreadable">The model could not read this page as a score.</string>
-    <string name="ai_issue_chords">This page contains %1$d unsupported chord symbols. First occurrence of each: %2$s</string>
-    <string name="ai_issue_chord">Chord %1$d uses an unsupported symbol (%2$s).</string>
+    <plurals name="ai_issue_chords">
+        <item quantity="one">This page contains %1$d unsupported chord symbol. First occurrence at %2$s</item>
+        <item quantity="other">This page contains %1$d unsupported chord symbols. First occurrences at %2$s</item>
+    </plurals>
+    <string name="ai_issue_chord">Unsupported chord symbol %2$s at position %1$d.</string>
     <string name="ai_issue_meter">The meter must have 1–16 beats and a denominator of 2, 4, 8 or 16.</string>
     <string name="ai_issue_bpm">Tempo %1$d BPM is outside the supported range of 40–240.</string>
-    <string name="ai_issue_position">Measure %1$d, note %2$d on this page has string %3$d and fret %4$d. Use strings 1–6 and frets 0–24.</string>
+    <string name="ai_issue_position">Invalid string (%3$d) or fret (%4$d) in measure %1$d, note %2$d. Use strings 1–6 and frets 0–24.</string>
     <string name="ai_issue_technique">Measure %1$d, note %2$d on this page has an unsupported technique (%3$s).</string>
     <string name="ai_issue_collision">Measure %1$d on this page has conflicting notes at tick %2$d on string %3$d.</string>
     <string name="ai_issue_mixed">These pages mix chord sheets and TAB. Import each type separately.</string>
@@ -32,7 +35,10 @@
     <string name="ai_issue_tick">Measure %1$d on this page has tick %2$d; the meter allows 0–%3$d.</string>
     <string name="ai_issue_no_notes">The transcription contains no playable notes.</string>
     <string name="ai_stage_retry">Waiting to retry</string>
-    <string name="ai_issue_page_count">Expected %1$d pages, received %2$d.</string>
+    <plurals name="ai_issue_page_count">
+        <item quantity="one">Expected %1$d page, received %2$d.</item>
+        <item quantity="other">Expected %1$d pages, received %2$d.</item>
+    </plurals>
     <string name="ai_missing">Configure the API before converting.</string>
     <string name="ai_cancelled">Conversion canceled. Your input is ready to retry.</string>
     <string name="ai_http_error">The service returned HTTP %1$d. Check the API settings and retry.</string>

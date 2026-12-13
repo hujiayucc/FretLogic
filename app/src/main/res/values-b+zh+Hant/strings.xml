@@ -623,4 +623,22 @@
     <string name="components_transcribe_licenses">檢視開源授權全文</string>
     <string name="components_transcribe_licenses_title">離線扒譜元件開源授權</string>
     <string name="transcribe_error_audio_too_long">音訊超過 %1$d 分鐘上限，請設定起止時間裁剪片段後再扒譜。</string>
+    <string name="recovery_library">資料庫處於唯讀狀態</string>
+    <string name="recovery_settings">復原設定</string>
+    <string name="recovery_readonly">無法解析原始資料，已停止寫入變更。</string>
+    <string name="recovery_version">目前版本不支援此資料庫格式。建議先更新應用程式，再考慮重建。</string>
+    <string name="recovery_retry">重新讀取</string>
+    <string name="recovery_export">匯出原始資料</string>
+    <string name="recovery_reset">重設為預設資料</string>
+    <string name="recovery_confirm">將取代無法讀取的資料，並在應用程式私有目錄保留副本。如需另存，請先匯出原始資料。</string>
+    <string name="draft_conflict">確認重新計算後的變更</string>
+    <string name="draft_conflict_body">部分手動修改無法比對，新稿會保留其他可比對的變更。取代後可復原。</string>
+    <string name="draft_keep">保留目前譜面</string>
+    <string name="draft_apply">使用新稿</string>
+    <string name="draft_history">缺少可驗證的編輯記錄</string>
+    <string name="draft_structure">小節或節拍結構已變動</string>
+    <string name="draft_mapping">音符或弦位無法唯一確定</string>
+    <string name="draft_overlap">修改位置衝突或超出範圍</string>
+    <string name="draft_compare">目前音符數 %1$d · 新稿音符數 %2$d</string>
+    <string name="draft_measures">受影響的小節 %1$s</string>
 </resources>

@@ -32,6 +32,7 @@ kotlin {
 
 dependencies {
     api(project(":core:theory"))
+    implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 

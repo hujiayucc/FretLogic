@@ -19,7 +19,9 @@
     <string name="ai_issue_json">回覆不是完整的 JSON 文件，可檢視已接收文字的結尾。</string>
     <string name="ai_issue_field">JSON 欄位缺漏或格式有誤：%1$s。</string>
     <string name="ai_issue_unreadable">模型未能從本頁讀出曲譜。</string>
-    <string name="ai_issue_chords">本頁有 %1$d 種不支援的和弦符號，各符號首次出現的位置為 %2$s</string>
+    <plurals name="ai_issue_chords">
+        <item quantity="other">本頁有 %1$d 種不支援的和弦符號，各符號首次出現的位置為 %2$s</item>
+    </plurals>
     <string name="ai_issue_chord">第 %1$d 個和弦的符號不受支援（%2$s）。</string>
     <string name="ai_issue_meter">拍號的分子須為 1–16，分母須為 2、4、8 或 16。</string>
     <string name="ai_issue_bpm">速度 %1$d BPM 超出支援範圍 40–240。</string>
@@ -32,7 +34,9 @@
     <string name="ai_issue_tick">本頁第 %1$d 小節的起音刻度為 %2$d，依拍號應在 0–%3$d 之間。</string>
     <string name="ai_issue_no_notes">傳回的六線譜中沒有可播放的音符。</string>
     <string name="ai_stage_retry">等待重試</string>
-    <string name="ai_issue_page_count">應有 %1$d 頁，實際傳回 %2$d 頁。</string>
+    <plurals name="ai_issue_page_count">
+        <item quantity="other">應有 %1$d 頁，實際傳回 %2$d 頁。</item>
+    </plurals>
     <string name="ai_missing">請先設定轉譜 API，再進行轉換。</string>
     <string name="ai_cancelled">已取消轉譜，原始資料可重新轉換。</string>
     <string name="ai_http_error">服務傳回 HTTP %1$d。請檢查 API 設定後重試。</string>

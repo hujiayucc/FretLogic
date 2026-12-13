@@ -7,16 +7,16 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.*
 import java.io.IOException
 import java.util.Base64
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
 
 sealed interface ScoreSource {
     class Text(val text: String) : ScoreSource
@@ -109,7 +109,7 @@ class ScoreConverter(
             val initial = try {
                 val root = receive(0)
                 val pages = root["pages"] as? JsonArray ?: badField("pages")
-                if (pages.size != count) throw ScoreIssue(R.string.ai_issue_page_count, count, pages.size)
+                if (pages.size != count) throw ScoreIssue(R.plurals.ai_issue_page_count, count, pages.size)
                 history += scoreMessage("assistant", root.toString())
                 pages
             } catch (failure: Exception) {

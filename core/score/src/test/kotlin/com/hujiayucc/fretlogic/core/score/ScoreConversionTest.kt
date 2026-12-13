@@ -1,16 +1,16 @@
 package com.hujiayucc.fretlogic.core.score
 
 import com.hujiayucc.fretlogic.core.score.*
-import java.net.ServerSocket
-import java.net.InetAddress
 import java.io.DataInputStream
-import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
-import java.net.HttpURLConnection
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.SocketTimeoutException
 import java.net.URL
 import kotlin.test.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 import org.junit.Test
 
 class ScoreConversionTest {
@@ -332,7 +332,7 @@ class ScoreConversionTest {
         val failure = assertFailsWith<ScoreIssue> {
             convertChords(symbols + listOf("F#mQ", "Gwhat", "F#mQ"))
         }
-        assertEquals(R.string.ai_issue_chords, failure.reason)
+        assertEquals(R.plurals.ai_issue_chords, failure.reason)
         assertEquals(listOf(2, "#26 F#mQ · #27 Gwhat"), failure.arguments.toList())
     }
 
@@ -673,4 +673,3 @@ class ScoreConversionTest {
         assertEquals(listOf(3), result.preview.score.events.flatMap { it.notes }.map { it.fret })
     }
 }
-

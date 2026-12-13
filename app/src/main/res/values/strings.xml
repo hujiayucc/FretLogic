@@ -637,4 +637,22 @@
     <string name="components_transcribe_licenses">View open-source licenses</string>
     <string name="components_transcribe_licenses_title">Audio transcription licenses</string>
     <string name="transcribe_error_audio_too_long">Audio exceeds the %1$d-minute limit. Set a start/end clip range to transcribe a section.</string>
+    <string name="recovery_library">Library is read-only</string>
+    <string name="recovery_settings">Recover settings</string>
+    <string name="recovery_readonly">The original data could not be read. No changes will be saved to it.</string>
+    <string name="recovery_version">This version cannot read the library. Try updating the app before resetting it.</string>
+    <string name="recovery_retry">Read again</string>
+    <string name="recovery_export">Export original data</string>
+    <string name="recovery_reset">Reset to defaults</string>
+    <string name="recovery_confirm">This will replace the unreadable data. A copy will be kept in private app storage. Export the original first if you need a separate copy.</string>
+    <string name="draft_conflict">Review changes before recalculating</string>
+    <string name="draft_conflict_body">Some edits could not be matched. The new score keeps the other edits. You can undo the replacement.</string>
+    <string name="draft_keep">Keep current score</string>
+    <string name="draft_apply">Use new score</string>
+    <string name="draft_history">Original edit history unavailable</string>
+    <string name="draft_structure">Measure or beat structure changed</string>
+    <string name="draft_mapping">Ambiguous note or string position</string>
+    <string name="draft_overlap">Overlapping or out-of-range edits</string>
+    <string name="draft_compare">Current notes %1$d · New notes %2$d</string>
+    <string name="draft_measures">Affected measures %1$s</string>
 </resources>
