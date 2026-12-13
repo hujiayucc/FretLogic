@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.core.theory.codec
 
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -36,7 +37,8 @@ data class TablatureChordMark(
 data class TablatureMeasureSlice(
     val events: List<TablatureScoreEvent>,
     val chordMarks: List<TablatureChordMark>,
-    val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList()
+    val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList(),
+    val instruments: List<InstrumentId> = emptyList()
 )
 
 @Serializable
@@ -62,7 +64,8 @@ data class TablatureScore(
     val systemEndMeasures: List<Int> = emptyList(),
     val chordMarks: List<TablatureChordMark> = emptyList(),
     val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList(),
-    val techniqueSpans: List<TablatureTechniqueSpan> = emptyList()
+    val techniqueSpans: List<TablatureTechniqueSpan> = emptyList(),
+    val measureInstruments: List<MeasureInstruments> = emptyList()
 ) {
     fun beatStartTicks(): List<Int> {
         val ticksPerMeterBeat = ticksPerMeterBeat()
@@ -247,7 +250,8 @@ data class TablatureScore(
                 systemEndMeasures = systemEndMeasures.takeIf { it.isEmpty() } ?: listOf(1),
                 chordMarks = emptyList(),
                 numberedNotationMarks = emptyList(),
-                techniqueSpans = emptyList()
+                techniqueSpans = emptyList(),
+                measureInstruments = emptyList()
             )
         }
         val indexMap = keptMeasures.mapIndexed { idx, oldMeasure -> oldMeasure to (idx + 1) }.toMap()
@@ -276,6 +280,9 @@ data class TablatureScore(
         }
         copy(
             measureCount = newMeasureCount,
+            measureInstruments = measureInstruments.mapNotNull { entry ->
+                indexMap[entry.measure]?.let { entry.copy(measure = it) }
+            },
             systemEndMeasures = shiftedSystemEnds,
             chordMarks = shiftedChordMarks,
             numberedNotationMarks = shiftedNumberedNotationMarks,

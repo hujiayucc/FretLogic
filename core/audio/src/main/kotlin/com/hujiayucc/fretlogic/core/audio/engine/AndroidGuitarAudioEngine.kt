@@ -13,9 +13,12 @@ import com.hujiayucc.fretlogic.core.audio.playback.RhythmSequencer
 import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.audio.playback.triggerPluck
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.model.BeatActionType
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPattern
+import com.hujiayucc.fretlogic.core.theory.model.RhythmStep
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -179,6 +182,26 @@ class AndroidGuitarAudioEngine(
         }
     }
 
+    /** Previews use the score buses without changing the live default, click or count-in settings. */
+    @Synchronized
+    fun auditionTablature(score: TablatureScore, tuning: Tuning, capo: Int) {
+        if (tuning.stringCount != 6) return
+        startScore(ScoreStart(0, score.measureCount)) { bank, rate ->
+            ScorePcmRenderer.tablature(score, tuning, capo, score.bpm, bank, bank.brightness,
+                loop = false, countIn = false, metronome = false, sampleRate = rate)
+        }
+    }
+
+    @Synchronized
+    fun auditionVoicing(voicing: ChordVoicing, bpm: Int, instruments: List<InstrumentId>) {
+        val pattern = RhythmPattern("audition", beatsPerBar = 2, stepsPerBar = 1,
+            steps = listOf(RhythmStep(0, BeatActionType.STRUM_DOWN)))
+        startScore(ScoreStart(0, 1)) { bank, rate ->
+            ScorePcmRenderer.chords(listOf(voicing), pattern, bpm, bank, bank.brightness,
+                loop = false, countIn = false, metronome = false, sampleRate = rate, instruments = listOf(instruments))
+        }
+    }
+
     /** Starts tablature playback aligned to an arbitrary musical timestamp and playback speed for dual-track sync. */
     @Synchronized
     fun startTablatureAtTime(
@@ -192,7 +215,7 @@ class AndroidGuitarAudioEngine(
         if (score.events.isEmpty() || tuning.stringCount != 6) return
         val secPerTick = 60.0 / (score.bpm.coerceIn(40, 240) * score.ticksPerBeat)
         val totalTicks = score.measureCount * score.measureTicks
-        val targetTick = (startAtSec / secPerTick).roundToInt().coerceIn(0, (totalTicks - 1).coerceAtLeast(0))
+        val targetTick = (startAtSec / secPerTick).toInt().coerceIn(0, (totalTicks - 1).coerceAtLeast(0))
         val barIdx = (targetTick / score.measureTicks).coerceIn(0, score.measureCount - 1)
         val tickInBar = (targetTick % score.measureTicks).coerceIn(0, score.measureTicks - 1)
         startScore(
@@ -249,18 +272,15 @@ class AndroidGuitarAudioEngine(
 
     @Synchronized
     fun startScoreProgression(voicings: List<ChordVoicing>, pattern: RhythmPattern, bpm: Int, loop: Boolean,
-        startBarIndex: Int = 0, countIn: Boolean = countInEnabled, startTickInBar: Int = 0) {
+        startBarIndex: Int = 0, countIn: Boolean = countInEnabled, startTickInBar: Int = 0,
+        instruments: List<List<InstrumentId>> = emptyList()) {
         if (startBarIndex !in voicings.indices) return
         if (startTickInBar !in 0 until pattern.stepsPerBar) return
-        if (voicings.first().tuning.stringCount != 6) {
-            stop() // Discard the queued mono output as well when repositioning an alternate tuning.
-            startProgressionAt(voicings, pattern, bpm, loop, startBarIndex, countIn, startTickInBar)
-            return
-        }
+        require(instruments.isEmpty() || instruments.size == voicings.size)
         startScore(ScoreStart(startBarIndex, voicings.size, startTickInBar)) { bank, rate ->
             ScorePcmRenderer.chords(
                 voicings, pattern, bpm, bank, bank.brightness, loop, countIn, metronomeEnabled,
-                startBarIndex, rate, startTickInBar
+                startBarIndex, rate, startTickInBar, instruments
             )
         }
     }

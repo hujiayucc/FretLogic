@@ -231,6 +231,28 @@ def verify_matrix(directory):
     print("[PASS] ±5 cents, sample-rate drift, instrument spectra and decay ordering")
 
 
+def verify_ensemble(directory):
+    # Six half-second bars and a one-second release. Inspect both channels at each change.
+    for rate in (22050, 44100, 48000, 96000):
+        path = directory / f"changes_{rate}.wav"
+        pcm, _ = read_pcm(path, 2, rate)
+        if len(pcm) != 8 * rate:
+            raise AssertionError(f"{path.name}: incorrect score duration")
+        for channel in range(2):
+            samples = pcm[channel::2]
+            for bar in range(1, 6):
+                i = bar * rate // 2
+                if rms(samples[i:i + rate // 4]) < 30:
+                    raise AssertionError(f"{path.name}: silent bar {bar + 1}")
+                def delta(j):
+                    return abs(samples[j] - samples[j - 1])
+                edge = max(delta(j) for j in range(i - 1, i + 2))
+                reference = max(delta(j) for j in range(i - rate // 50, i + rate // 50) if abs(i - j) > 2)
+                if edge > max(.02 * 32768, 2.5 * reference):
+                    raise AssertionError(f"{path.name} ch{channel}: step at bar {bar + 1}")
+    print("[PASS] Stereo ensembles, slides, tied bends, fallback and transitions at four rates")
+
+
 def check_file_basics(path: Path):
     if not path.exists():
         raise AssertionError(f"Missing WAV file: {path}")
@@ -294,6 +316,7 @@ def main():
     print(f"[PASS] low_power_22k.wav   sr={sr_lp}Hz f0={f0_lp:.2f}Hz (err={err_lp:.2f}Hz) peak={peak_lp:.4f}")
 
     verify_matrix(audio_dir / "matrix")
+    verify_ensemble(audio_dir / "ensemble")
     print("\nALL AUDIO VERIFICATION CHECKS PASSED.")
 
 

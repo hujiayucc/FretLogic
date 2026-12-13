@@ -39,6 +39,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
+import com.hujiayucc.fretlogic.ui.shared.instrumentFretLimits
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.score.ConvertedScore
 import com.hujiayucc.fretlogic.core.score.MissingScoreApiConfig
@@ -520,6 +521,7 @@ internal fun ScoreImportDialog(
                             TablatureEventEditor(
                                 events = tablatureEvents,
                                 score = original,
+                                measureFretLimits = original.instrumentFretLimits(importedDocument?.instrument?.capo ?: container.preferences.capo),
                                 maximumFret = (container.preferences.soundBank.maxPlayableFret - (importedDocument?.instrument?.capo ?: container.preferences.capo))
                                     .coerceAtLeast(0),
                                 onEventChanged = { index, event ->

@@ -6,12 +6,13 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
-import com.hujiayucc.fretlogic.core.theory.codec.performanceEvents
 import com.hujiayucc.fretlogic.core.theory.codec.noteConnections
+import com.hujiayucc.fretlogic.core.theory.codec.performanceEvents
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.model.BeatActionType
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPattern
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
@@ -22,8 +23,8 @@ import kotlin.math.roundToLong
 class ScorePcmRenderer private constructor(
     private val createSynth: (SoundBankPreset, Float) -> ScoreSynth,
     val sampleRate: Int,
-    initialBank: SoundBankPreset,
-    initialBrightness: Float,
+    private val initialBank: SoundBankPreset,
+    private val initialBrightness: Float,
     private val bars: Int,
     startBarIndex: Int,
     startTickInBar: Int,
@@ -37,42 +38,51 @@ class ScorePcmRenderer private constructor(
     private val metronome: Boolean,
     private val notes: Map<Int, List<Pluck>>,
     private val chucks: Map<Int, Double>,
-    private val chordShapes: List<IntArray>
+    private val chordShapes: List<IntArray>,
+    private val instruments: ScoreInstrumentPlan,
+    private val stringCount: Int
 ) {
     private data class Pluck(val string: Int, val fret: Int, val art: ScoreSynth.Art, val velocity: Double,
         val duration: Double, val delay: Double = 0.0, val pickPosition: Double? = null, val auxFret: Int = -1,
-        val gate: StringGate? = null)
+        val gate: StringGate? = null, val ringUntil: Int = 0)
     private val clampedSpeed = playbackSpeed.coerceIn(0.25f, 2.0f)
     private val framesPerTick = sampleRate * 60.0 / (baseBpm * clampedSpeed.toDouble()) / ticksPerBeat
     private val totalTicks = bars.toLong() * ticksPerBar
     private var bank = initialBank
-    private var brightness = initialBrightness
-    private var synth = createSynth(bank, brightness)
-    internal val peakBeforePcm get() = maxOf(pastPeak, synth.peakBeforePcm(), previousSynth?.peakBeforePcm() ?: 0.0)
-    internal val nonFiniteSamples get() = pastFaults + synth.nonFiniteSamples() + (previousSynth?.nonFiniteSamples() ?: 0)
+    private var mixer = newMixer()
     private var pastPeak = 0.0
     private var pastFaults = 0
+    internal val peakBeforePcm get() = maxOf(pastPeak, mixer.peakBeforePcm())
+    internal val nonFiniteSamples get() = pastFaults + mixer.nonFiniteSamples()
 
-    private fun retire(voice: ScoreSynth?) {
-        if (voice == null) return
-        pastPeak = maxOf(pastPeak, voice.peakBeforePcm())
-        pastFaults += voice.nonFiniteSamples()
+    private fun newMixer() = ScoreMixer(sampleRate).also { output ->
+        for (preset in instruments.explicit) {
+            output.prepare(preset, createSynth(preset, preset.brightness))
+        }
+        if (instruments.followsDefault && output.instrument(bank) == null) {
+            output.prepare(bank, createSynth(bank, if (bank == initialBank) initialBrightness else bank.brightness))
+        }
     }
-    private var soundingBank = initialBank
-    private var previousSynth: ScoreSynth? = null
-    private val transitionFrames = sampleRate / 125 // 8 ms between instruments
-    private val transitionPcm = ShortArray(2 * transitionFrames)
-    private var transitionRemaining = 0
 
-    /** Called by the score worker between buffers. New notes use the new bank at the current tick. */
+    /** Warm sample banks on the score worker before AudioTrack starts consuming buffers. */
+    internal fun prepareLiveDefaults() {
+        if (instruments.followsDefault) for (preset in SoundBankPreset.entries) {
+            if (mixer.instrument(preset) == null) mixer.prepare(preset, createSynth(preset, preset.brightness))
+        }
+    }
+
+    /** Only the fallback changes. Already sounding strings keep their original effect chain. */
     internal fun selectInstrument(selected: SoundBankPreset) {
         if (bank == selected) return
         bank = selected
-        brightness = selected.brightness
+        if (instruments.followsDefault && mixer.instrument(selected) == null) {
+            mixer.prepare(selected, createSynth(selected, selected.brightness))
+        }
     }
 
-    // Actual sounding origins in the current pass. A seek may enter a chain on its continuation.
-    private val origins = IntArray(7) { -1 }
+    private val origins = IntArray(stringCount + 1) { -1 }
+    private val owners = Array(stringCount + 1) { emptyList<SoundBankPreset>() }
+    private var pendingResume = true
     private var firstScoreTick: Long
     private var startLeadFrames: Long
     private var introTicks = if (countIn && startAtSec == null) ticksPerBar else 0
@@ -115,13 +125,11 @@ class ScorePcmRenderer private constructor(
     /** Start a fresh audio clock with the existing note plan and no voices from before the jump. */
     internal fun seekToBar(index: Int) {
         require(index in 0 until bars)
-        retire(synth)
-        retire(previousSynth)
-        synth = createSynth(bank, brightness)
-        soundingBank = bank
-        origins.fill(-1)
-        previousSynth = null
-        transitionRemaining = 0
+        pastPeak = peakBeforePcm
+        pastFaults = nonFiniteSamples
+        mixer = newMixer()
+        resetConnections()
+        pendingResume = true
         firstScoreTick = index.toLong() * ticksPerBar
         startLeadFrames = 0L
         introTicks = 0
@@ -133,6 +141,91 @@ class ScorePcmRenderer private constructor(
         tailStart = ((totalTicks - firstScoreTick) * framesPerTick).roundToLong()
     }
 
+    private fun resetConnections() {
+        origins.fill(-1)
+        owners.fill(emptyList())
+    }
+
+    private fun pluck(p: Pluck, index: Int, layers: List<SoundBankPreset>, elapsed: Double = 0.0,
+        layerCount: Int = layers.size) {
+        val gate = p.gate
+        val delay = (p.delay - elapsed).coerceAtLeast(0.0)
+        val age = (elapsed - p.delay).coerceAtLeast(0.0)
+        val secondsPerTick = framesPerTick / sampleRate
+        val stop = gate?.stop?.let { (it - index) * secondsPerTick - elapsed - delay }
+        val hold = if (gate == null) 0.0 else (gate.through - index) * secondsPerTick - elapsed - delay
+        val art = if (p.art == ScoreSynth.Art.TIE) ScoreSynth.Art.PICK else p.art
+        for (layer in layers) {
+            val synth = mixer.attack(layer, layerCount)
+            synth.pick(p.string, p.fret, p.duration, art, delay, p.velocity, p.pickPosition ?: 0.0,
+                p.auxFret, stop ?: Double.POSITIVE_INFINITY, hold, layer in owners[p.string])
+            if (age > 0.0) synth.resumeGesture(p.string, age)
+        }
+        origins[p.string] = gate?.origin ?: index
+        owners[p.string] = layers
+    }
+
+    /** A later pluck on the same written string can replace one layer while others still ring. */
+    private fun resumeAtStart() {
+        pendingResume = false
+        if (firstScoreTick == 0L) return
+        val start = firstScoreTick - startLeadFrames / framesPerTick
+        val latest = Array(SoundBankPreset.entries.size) { IntArray(stringCount + 1) { -1 } }
+        for ((index, group) in notes) {
+            if (index > start) continue
+            val layers = instruments.at(index / ticksPerBar, bank)
+            for (p in group) {
+                if (p.art == ScoreSynth.Art.TIE && p.gate?.origin != index) continue
+                for (layer in layers) {
+                    val at = latest[layer.ordinal]
+                    at[p.string] = maxOf(at[p.string], index)
+                }
+            }
+        }
+        // Keep the original attack order for shared buses and resume only written sustain, never old room tails.
+        val starts = sortedSetOf<Int>()
+        for (strings in latest) for (index in strings) if (index >= 0 && index < start) starts.add(index)
+        for (origin in starts) {
+            val layers = instruments.at(origin / ticksPerBar, bank)
+            for (p in notes.getValue(origin)) {
+                if (p.art == ScoreSynth.Art.TIE && p.gate?.origin != origin) continue
+                if (p.art == ScoreSynth.Art.DEAD_NOTE || p.art == ScoreSynth.Art.PERC_SLAP ||
+                    p.art == ScoreSynth.Art.PERC_TAP) continue
+                val gate = p.gate
+                val last = gate?.through ?: origin
+                val end = gate?.stop?.toDouble() ?: run {
+                    val final = notes[last]?.firstOrNull { it.string == p.string } ?: p
+                    // Inferred onset lengths cannot carry beyond the last bar of the tie.
+                    val barEnd = (last / ticksPerBar + 1) * ticksPerBar
+                    minOf(last + final.duration * sampleRate / framesPerTick, barEnd.toDouble())
+                }
+                if (start + 1e-6 >= maxOf(end, p.ringUntil.toDouble())) continue
+                val active = layers.filter { latest[it.ordinal][p.string] == origin }
+                if (active.isNotEmpty()) {
+                    pluck(p, origin, active, (start - origin) * framesPerTick / sampleRate, layers.size)
+                }
+            }
+        }
+    }
+
+    private fun dispatch(index: Int, plucks: List<Pluck>) {
+        val bar = index / ticksPerBar
+        val layers = instruments.at(bar, bank)
+        val chuck = chucks[index]
+        val hasAttack = plucks.any { it.art != ScoreSynth.Art.TIE || origins[it.string] != it.gate?.origin }
+        val used = if (hasAttack && chordShapes.isEmpty()) plucks.fold(0) { mask, p -> mask or (1 shl p.string) } else 0
+        for (layer in layers) {
+            val synth = mixer.instrument(layer)
+            if (chuck != null) mixer.attack(layer, layers.size).chuck(chuck)
+            if (chordShapes.isNotEmpty() && index % ticksPerBar == 0) synth.changeChord(chordShapes[bar])
+            if (used != 0) synth.dampUnused(used)
+        }
+        for (p in plucks) {
+            if (p.art == ScoreSynth.Art.TIE && origins[p.string] == p.gate?.origin) continue
+            pluck(p, index, layers)
+        }
+    }
+
     val finished: Boolean get() = !loop && cursor >= tailStart + sampleRate
 
     fun render(pcm: ShortArray, onTick: (PlaybackTick) -> Unit): Int =
@@ -142,11 +235,12 @@ class ScorePcmRenderer private constructor(
         var written = 0
         val capacity = pcm.size / 2
         while (written < capacity && !finished) {
+            if (pendingResume && cursor >= (introTicks * framesPerTick).roundToLong()) resumeAtStart()
             val tail = !loop && cursor >= tailStart
             if (!tail && cursor == nextBoundary) {
                 val countIn = tick < introTicks
                 val index = if (countIn) tick.toInt() else ((firstScoreTick + tick - introTicks) % totalTicks).toInt()
-                if (index == 0 && !countIn) origins.fill(-1)
+                if (index == 0 && !countIn) resetConnections()
                 val step = index % ticksPerBar
                 val beat = (step / ticksPerBeat).roundToLong()
                 if ((metronome || countIn) && (beat * ticksPerBeat).roundToLong().toInt() == step) {
@@ -154,61 +248,20 @@ class ScorePcmRenderer private constructor(
                     accent = step == 0
                 }
                 val plucks = if (countIn) emptyList() else notes[index].orEmpty()
-                val chuck = if (countIn) null else chucks[index]
-                val hasAttack = plucks.any { it.art != ScoreSynth.Art.TIE || origins[it.string] != it.gate?.origin }
-                if (soundingBank != bank && (hasAttack || chuck != null)) {
-                    retire(previousSynth)
-                    previousSynth = synth
-                    transitionRemaining = transitionFrames
-                    synth = createSynth(bank, brightness)
-                    soundingBank = bank
-                    origins.fill(-1)
-                }
-                chuck?.let(synth::chuck)
-                if (!countIn && step == 0 && chordShapes.isNotEmpty()) synth.changeChord(chordShapes[index / ticksPerBar])
-                if (chordShapes.isEmpty() && hasAttack) {
-                    synth.dampUnused(plucks.fold(0) { mask, p -> mask or (1 shl p.string) })
-                }
-                for (p in plucks) {
-                    val gate = p.gate
-                    if (gate != null) {
-                        if (p.art == ScoreSynth.Art.TIE && origins[p.string] == gate.origin) continue
-                        origins[p.string] = gate.origin
-                    }
-                    val secondsPerTick = framesPerTick / sampleRate
-                    val stop = gate?.stop?.let { (it - index) * secondsPerTick - p.delay }
-                    val hold = if (gate == null) 0.0 else (gate.through - index) * secondsPerTick - p.delay
-                    val art = if (p.art == ScoreSynth.Art.TIE) ScoreSynth.Art.PICK else p.art
-                    synth.pick(p.string, p.fret, p.duration, art, p.delay, p.velocity, p.pickPosition ?: 0.0,
-                        p.auxFret, stop ?: Double.POSITIVE_INFINITY, hold)
-                }
+                if (!countIn) dispatch(index, plucks)
                 onTick(cursor, PlaybackTick(if (countIn) -1 else index / ticksPerBar, step,
-                    plucks.mapTo(mutableSetOf()) { 6 - it.string }, countIn))
+                    plucks.mapTo(mutableSetOf()) { stringCount - it.string }, countIn))
                 tick++
-                nextBoundary = startLeadFrames + (tick * framesPerTick).roundToLong()
+                // Two independently rounded sub-tick lengths can otherwise wrap a frame early.
+                nextBoundary = if (!loop && firstScoreTick + tick - introTicks == totalTicks) tailStart
+                    else startLeadFrames + (tick * framesPerTick).roundToLong()
             }
             val end = if (tail) tailStart + sampleRate else nextBoundary
             val n = minOf((capacity - written).toLong(), end - cursor).toInt()
             val clickAge = (cursor - lastClick).coerceAtMost(sampleRate.toLong()).toInt()
             val tailFrame = if (tail) (cursor - tailStart).toInt() else -1
             val clicking = clickAge < sampleRate / 25
-            synth.render(pcm, written, n, tailFrame, clicking, clickAge, accent)
-            previousSynth?.let { previous ->
-                val frames = minOf(n, transitionRemaining)
-                previous.render(transitionPcm, 0, frames, tailFrame, clicking, clickAge, accent)
-                for (frame in 0 until frames) {
-                    val oldGain = (transitionRemaining - frame).toFloat() / transitionFrames
-                    for (channel in 0..1) {
-                        val i = (written + frame) * 2 + channel
-                        pcm[i] = (pcm[i] + oldGain * (transitionPcm[frame * 2 + channel] - pcm[i])).toInt().toShort()
-                    }
-                }
-                transitionRemaining -= frames
-                if (transitionRemaining == 0) {
-                    retire(previous)
-                    previousSynth = null
-                }
-            }
+            mixer.render(pcm, written, n, tailFrame, clicking, clickAge, accent)
             cursor += n
             written += n
         }
@@ -218,9 +271,8 @@ class ScorePcmRenderer private constructor(
     companion object {
         const val SAMPLE_RATE = 48000
         private fun instrument(tuning: Tuning, capo: Int, bank: SoundBankPreset, brightness: Float, rate: Int): ScoreSynth {
-            require(tuning.stringCount == 6)
             val offset = bank.writtenOffset(tuning)
-            val open = IntArray(7) { if (it == 0) 0 else tuning.openMidiNotes[6 - it] + offset }
+            val open = IntArray(tuning.stringCount + 1) { if (it == 0) 0 else tuning.openMidiNotes[tuning.stringCount - it] + offset }
             val type = when (bank) {
                 SoundBankPreset.ACOUSTIC_STEEL -> ScoreSynth.Instrument.STEEL_ACOUSTIC
                 SoundBankPreset.NYLON_CLASSICAL -> ScoreSynth.Instrument.NYLON_CLASSICAL
@@ -236,6 +288,7 @@ class ScorePcmRenderer private constructor(
             brightness: Float, loop: Boolean, countIn: Boolean, metronome: Boolean, startBarIndex: Int = 0,
             sampleRate: Int = SAMPLE_RATE, startTickInBar: Int = 0,
             playbackSpeed: Float = 1.0f, startAtSec: Double? = null): ScorePcmRenderer {
+            require(tuning.stringCount == 6)
             require(startBarIndex in 0 until score.measureCount)
             require(startTickInBar in 0 until score.measureTicks)
             val tempo = bpm.coerceIn(40, 240)
@@ -269,17 +322,24 @@ class ScorePcmRenderer private constructor(
                     ?.notes?.firstOrNull { it.stringNumber == span.start.stringNumber }
                 (span.end.absoluteTick(score.measureTicks) to span.end.stringNumber) to source?.fret
             }
+            val rings = score.techniqueSpans.filter { it.art == "LET_RING" }
+                .sortedBy { it.start.absoluteTick(score.measureTicks) }
             val noteMap = noteEvents.groupBy {
                 (it.measure - 1) * score.measureTicks + it.startTick
             }.mapValues { (tick, events) ->
                 events.flatMap { tabPlucks(it, tuning, capo, tempo, score.ticksPerBeat, tick, clampedSpeed) }.map { pluck ->
                     val key = tick to pluck.string
-                    pluck.copy(auxFret = slideSources[key] ?: pluck.auxFret, gate = gates[key])
+                    val ringUntil = if (pluck.art == ScoreSynth.Art.LET_RING && rings.isNotEmpty()) {
+                        val i = rings.binarySearchBy(tick) { it.start.absoluteTick(score.measureTicks) }
+                        rings.getOrNull(if (i < 0) -i - 2 else i)?.end?.absoluteTick(score.measureTicks)?.plus(1) ?: 0
+                    } else 0
+                    pluck.copy(auxFret = slideSources[key] ?: pluck.auxFret, gate = gates[key], ringUntil = ringUntil)
                 }
             }
             return ScorePcmRenderer({ next, tone -> instrument(tuning, capo, next, tone, sampleRate) }, sampleRate, bank, brightness,
                 score.measureCount, startBarIndex, startTickInBar, score.measureTicks,
-                score.ticksPerBeat.toDouble(), tempo, clampedSpeed, startAtSec, loop, countIn, metronome, noteMap, emptyMap(), emptyList())
+                score.ticksPerBeat.toDouble(), tempo, clampedSpeed, startAtSec, loop, countIn, metronome, noteMap, emptyMap(), emptyList(),
+                ScoreInstrumentPlan.tablature(score), tuning.stringCount)
         }
 
         private val strokes = setOf("STRUM_DOWN", "STRUM_UP", "ARP_ROLL", "ARP_DOWN")
@@ -319,7 +379,7 @@ class ScorePcmRenderer private constructor(
             val secondsPerMs = RhythmSequencer.secondsPerDelayMs(plans, duration)
             return plans.map { plan ->
                 val fret = plan.midiNote?.minus(tuning.openMidiNotes[plan.stringIndex] + capo)
-                Pluck(6 - plan.stringIndex, fret ?: 0, if (fret == null) ScoreSynth.Art.DEAD_NOTE else ScoreSynth.Art.PICK,
+                Pluck(tuning.stringCount - plan.stringIndex, fret ?: 0, if (fret == null) ScoreSynth.Art.DEAD_NOTE else ScoreSynth.Art.PICK,
                     plan.velocity.toDouble(), duration, plan.delayMs * secondsPerMs, plan.pickPositionOffset)
             }
         }
@@ -327,9 +387,12 @@ class ScorePcmRenderer private constructor(
         @JvmOverloads
         fun chords(voicings: List<ChordVoicing>, pattern: RhythmPattern, bpm: Int, bank: SoundBankPreset,
             brightness: Float, loop: Boolean, countIn: Boolean, metronome: Boolean, startBarIndex: Int = 0,
-            sampleRate: Int = SAMPLE_RATE, startTickInBar: Int = 0): ScorePcmRenderer {
+            sampleRate: Int = SAMPLE_RATE, startTickInBar: Int = 0,
+            instruments: List<List<InstrumentId>> = emptyList()): ScorePcmRenderer {
             require(startBarIndex in voicings.indices)
             require(startTickInBar in 0 until pattern.stepsPerBar)
+            val first = voicings.first()
+            require(voicings.all { it.strings.size == first.tuning.stringCount })
             val tempo = bpm.coerceIn(40, 200)
             val ticksPerBeat = pattern.stepsPerBar.toDouble() / pattern.beatsPerBar
             val duration = 60.0 / tempo / ticksPerBeat
@@ -344,12 +407,12 @@ class ScorePcmRenderer private constructor(
                 }
             }
             val chordShapes = voicings.map { voicing ->
-                IntArray(6) { s -> voicing.strings[s].displayFret(voicing.capo) ?: -1 }
+                IntArray(voicing.strings.size) { s -> voicing.strings[s].displayFret(voicing.capo) ?: -1 }
             }
-            val first = voicings.first()
             return ScorePcmRenderer({ next, tone -> instrument(first.tuning, first.capo, next, tone, sampleRate) }, sampleRate, bank, brightness,
                 voicings.size, startBarIndex, startTickInBar,
-                pattern.stepsPerBar, ticksPerBeat, tempo, 1.0f, null, loop, countIn, metronome, noteMap, chucks, chordShapes)
+                pattern.stepsPerBar, ticksPerBeat, tempo, 1.0f, null, loop, countIn, metronome, noteMap, chucks, chordShapes,
+                ScoreInstrumentPlan.chords(voicings.size, instruments), first.tuning.stringCount)
         }
     }
 }

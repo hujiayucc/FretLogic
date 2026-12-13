@@ -1,11 +1,14 @@
 package com.hujiayucc.fretlogic
 
 import com.hujiayucc.fretlogic.core.theory.codec.*
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId.*
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.core.transcribe.api.*
 import com.hujiayucc.fretlogic.workbench.*
 import com.hujiayucc.fretlogic.ui.pages.ScoreMeasureActions
 import com.hujiayucc.fretlogic.ui.pages.ScoreCellActions
+import com.hujiayucc.fretlogic.ui.pages.auditionMeasure
+import com.hujiayucc.fretlogic.ui.shared.instrumentFretLimits
 import com.hujiayucc.fretlogic.ui.pages.TablatureCellPosition
 import kotlin.test.*
 import kotlinx.coroutines.*
@@ -37,6 +40,50 @@ class ScoreEditorViewModelTest {
         editor.replace(doc)
     }
     @AfterTest fun cleanup() = Dispatchers.resetMain()
+
+    @Test fun explicitSelectionsControlFretLimitsAndPreviewWithoutChangingTheScore() {
+        val score = base.withMeasureInstruments(setOf(2), listOf(ELECTRIC_CLEAN, NYLON_CLASSICAL))
+        assertEquals(mapOf(2 to 17), score.instrumentFretLimits(2))
+        val audition = score.auditionMeasure(1, listOf(ACOUSTIC_STEEL, FINGERSTYLE_BASS))
+        assertEquals(1, audition.measureCount)
+        assertEquals(listOf(ACOUSTIC_STEEL, FINGERSTYLE_BASS), audition.instrumentsAt(1))
+        assertTrue(score.instrumentsAt(1).isEmpty())
+        val rest = score.auditionMeasure(2, emptyList())
+        assertTrue(rest.events.any { it.notes.isNotEmpty() })
+        assertTrue(rest.measureInstruments.isEmpty())
+    }
+
+    @Test fun instrumentBatchIsOneUndoableEditAndNewEditsInvalidateRedo() = runTest(dispatcher) {
+        val both = setOf(1, 2)
+        editor.select(both)
+        val before = editor.doc
+        editor.setMeasureInstruments(both, listOf(ELECTRIC_CLEAN, FINGERSTYLE_BASS))
+        assertEquals(1, store.value.undo.size)
+        val after = editor.doc
+        assertNull(after.selection)
+        assertEquals(2, after.tab!!.measureInstruments.size)
+        assertNull(after.draft!!.history!!.structureChangedAt)
+        editor.undo()
+        assertEquals(before, editor.doc)
+        editor.setMeasureInstruments(both, emptyList())
+        assertEquals(1, store.value.redo.size)
+        editor.setTempo(140)
+        editor.redo()
+        advanceUntilIdle()
+        assertEquals(after, editor.doc)
+        editor.setMeasureInstruments(both, emptyList())
+        assertTrue(editor.doc.tab!!.measureInstruments.isEmpty())
+        editor.undo()
+        editor.setMeasureInstruments(setOf(1), listOf(ACOUSTIC_STEEL))
+        assertTrue(store.value.redo.isEmpty())
+        assertEquals(0, calls)
+        repeat(34) { editor.setMeasureInstruments(both, listOf(if (it % 2 == 0) NYLON_CLASSICAL else ELECTRIC_CLEAN)) }
+        assertEquals(30, store.value.undo.size)
+        repeat(30) { editor.undo() }
+        assertEquals(30, store.value.redo.size)
+        editor.resetControls()
+        assertTrue(store.value.redo.isEmpty())
+    }
 
     @Test fun onlyLatestRequestSurvivesAndUndoRestoresSelectionAndTempo() = runTest(dispatcher) {
         editor.select(setOf(1, 2))
@@ -151,7 +198,7 @@ class ScoreEditorViewModelTest {
     }
 
     @Test fun samePitchStringSwitchAndTechniqueSurviveRecompute() = runTest(dispatcher) {
-        val cells = ScoreCellActions(editor, base, 22, emptyList(), null, {}, {}, {}, { fail("Edit failed") }, editor::edit)
+        val cells = ScoreCellActions(editor, base, { 22 }, emptyList(), null, {}, {}, {}, { fail("Edit failed") }, editor::edit)
         cells.saveCellNote(TablatureCellPosition(1, 4, 1), note, 4, 2, 5, "VIBRATO", false, 2)
         editor.setTempo(121)
         advanceUntilIdle()
@@ -161,6 +208,21 @@ class ScoreEditorViewModelTest {
         assertEquals("VIBRATO", moved.art)
         assertEquals(2, moved.durationTicks)
         assertNull(store.value.pending)
+    }
+
+    @Test fun chordInstrumentEditsAreUndoableWithoutChangingVoicingsOrTheClipboard() {
+        val progression = ChordSheetTextImporter.parse("C | G | F").getOrThrow().progression
+        editor.replace(ScoreDocument(ScoreContent.Chords(progression)))
+        editor.clipboard(base.copyMeasures(setOf(1)).getOrThrow())
+        editor.setMeasureInstruments(setOf(1, 3), listOf(ELECTRIC_CLEAN, NYLON_CLASSICAL))
+        val assigned = listOf(NYLON_CLASSICAL, ELECTRIC_CLEAN)
+        assertEquals(listOf(assigned, emptyList(), assigned), editor.doc.chords!!.bars.map { it.instruments })
+        editor.undo()
+        assertEquals(progression, editor.doc.chords)
+        editor.redo()
+        assertEquals(assigned, editor.doc.chords!!.bars.last().instruments)
+        assertNotNull(store.value.clipboard)
+        assertEquals(progression.bars.map { it.chord }, editor.doc.chords!!.bars.map { it.chord })
     }
 
     @Test fun importedChordSheetOverridesGlobalInstrumentAndTempoForPlayback() {

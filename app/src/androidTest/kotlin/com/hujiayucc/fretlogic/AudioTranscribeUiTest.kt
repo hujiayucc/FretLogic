@@ -18,6 +18,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.hujiayucc.fretlogic.core.audio.playback.WavExporter
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
+import com.hujiayucc.fretlogic.core.theory.codec.withMeasureInstruments
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
@@ -204,6 +206,61 @@ class AudioTranscribeUiTest {
             assertTrue("Decoded mic WAV too short: ${decoded.size}", decoded.size > 20_000)
         } finally {
             outFile.delete()
+        }
+    }
+
+    @Test fun layeredScoreFollowsAbLoopAndSpeedChanges(): Unit = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val audio = (context.applicationContext as FretLogicApplication).container.audio
+        val tuning = TuningCatalog.get(TuningPresetId.STANDARD)
+        val wav = File.createTempFile("ensemble-sync", ".wav", context.cacheDir)
+        val events = (1..6).map { bar ->
+            val note = TablatureNoteEvent(3, 5, if (bar == 2) "TIE" else "PICK")
+            TablatureScoreEvent(bar, 0, 4, note.art, listOf(note))
+        }
+        val score = TablatureScore(120, 1, 4, 1f, 4, 4, 6, events)
+            .withMeasureInstruments(setOf(1, 3), listOf(InstrumentId.ELECTRIC_CLEAN, InstrumentId.FINGERSTYLE_BASS))
+            .withMeasureInstruments(setOf(2), listOf(InstrumentId.NYLON_CLASSICAL))
+        WavExporter.writeMono16BitWav(wav, FloatArray(3 * 22050), 22050)
+        val raw = RawTranscription("ensemble-loop", Uri.fromFile(wav).toString(), 3.0, 120f, 0.0, emptyList())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val starts = CopyOnWriteArrayList<Pair<Double, Float>>()
+        val controller = withContext(Dispatchers.Main) {
+            DualTrackSyncController(context, scope, { audio.setScoreVolume(it * .08f) },
+                { sec, playing, speed ->
+                    if (playing) {
+                        starts += sec to speed
+                        audio.startTablatureAtTime(score, tuning, 0, sec, speed)
+                    } else audio.stop()
+                }, audio::currentScoreTimeSec).also {
+                it.attachDraft(raw, TranscriptionConfig(tuningMidi = tuning.openMidiNotes, gridOffsetSec = 0.0), score)
+            }
+        }
+        try {
+            withContext(Dispatchers.Main) {
+                controller.setAbLoop(617L, 1730L)
+                controller.setSpeed(.75f)
+                controller.togglePlayPause()
+            }
+            withTimeout(10000) {
+                controller.state.first { it.isPlaying && it.currentAudioMs > 1400 }
+                controller.state.first { it.isPlaying && it.currentAudioMs in 617L..1100L }
+                controller.state.first { it.isPlaying && it.currentAudioMs > 1200 }
+            }
+            assertTrue(starts.count { it.first in .6..1.05 && it.second == .75f } >= 2)
+            withContext(Dispatchers.Main) { controller.setSpeed(1.25f) }
+            withTimeout(5000) {
+                while (starts.none { it.second == 1.25f } || audio.currentScoreTimeSec() == null) delay(20)
+            }
+            assertTrue(audio.isPlaying.value)
+        } finally {
+            withContext(Dispatchers.Main) {
+                controller.release()
+                audio.stop()
+                audio.setScoreVolume(1f)
+            }
+            scope.cancel()
+            wav.delete()
         }
     }
 

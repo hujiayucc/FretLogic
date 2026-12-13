@@ -11,6 +11,7 @@ import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.theory.codec.*
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPatternId
 import com.hujiayucc.fretlogic.core.theory.registry.PresetCatalog
 import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
@@ -123,7 +124,13 @@ class ScorePlaybackTest {
 
     @Test fun ultraQualityPlaysDenseScoreThroughAudioTrack() = playDenseScore(AudioQualityMode.ULTRA_96K_12V)
 
-    private fun playDenseScore(quality: AudioQualityMode) {
+    @Test fun fiveLayerChangesKeepUpWithTheAudioClock() {
+        for (quality in listOf(AudioQualityMode.LOW_POWER_22K_6V, AudioQualityMode.AUTO, AudioQualityMode.ULTRA_96K_12V)) {
+            playDenseScore(quality, ensemble = true)
+        }
+    }
+
+    private fun playDenseScore(quality: AudioQualityMode, ensemble: Boolean = false) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val tuning = TuningCatalog.get(TuningPresetId.STANDARD)
@@ -136,7 +143,10 @@ class ScorePlaybackTest {
                 add(TablatureScoreEvent(bar, beat * 8, 8, "CHORD", notes))
             }
         }
-        val score = TablatureScore(144, 4, 4, 4f, 8, 32, 6, events)
+        val plain = TablatureScore(144, 4, 4, 4f, 8, 32, 6, events)
+        val score = if (ensemble) plain
+            .withMeasureInstruments(setOf(1, 2, 4, 5), InstrumentId.entries)
+            .withMeasureInstruments(setOf(3), listOf(InstrumentId.ELECTRIC_OVERDRIVE)) else plain
         val launch = launchScoresActivity(context, instrumentation)
         val container = (context.applicationContext as FretLogicApplication).container
         val audio = container.audio
@@ -153,6 +163,7 @@ class ScorePlaybackTest {
                 audio.playbackTicks.first { it.barIndex == 5 && it.stepIndex >= 24 }
                 audio.isPlaying.first { !it }
             } }
+            android.util.Log.i("ScorePlaybackTest", "Ensemble=$ensemble quality=$quality")
             android.util.Log.i("ScorePlaybackTest", "Dense TAB underruns = ${audio.lastScoreUnderruns}")
             assertEquals("AudioTrack ran out of rendered score samples", 0, audio.lastScoreUnderruns)
         } finally {

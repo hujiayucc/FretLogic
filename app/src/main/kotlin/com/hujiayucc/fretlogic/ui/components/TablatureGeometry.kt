@@ -198,3 +198,18 @@ internal fun layoutTabRow(
     }
     return placeTabSymbols(segments, metrics)
 }
+
+/** The number and chord remain in the first header line when a narrow bar needs a badge below. */
+internal data class MeasureHeader(val titleWidth: Float, val badgeLeft: Float, val extraHeight: Float)
+
+internal fun measureHeader(
+    numberWidth: Float, badge: TabGlyphSize?, maxChordWidth: Float,
+    availableWidth: Float, dp: Float, multiSelect: Boolean
+): MeasureHeader {
+    if (badge == null) return MeasureHeader(numberWidth, 0f, 0f)
+    val left = numberWidth + 12f * dp
+    val title = left + badge.width + 8f * dp
+    val needed = title + maxChordWidth + (if (multiSelect) 34f else 18f) * dp
+    return if (needed <= availableWidth) MeasureHeader(title, left, 0f)
+        else MeasureHeader(numberWidth, 4f * dp, badge.height + 8f * dp)
+}

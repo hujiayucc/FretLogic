@@ -8,7 +8,7 @@ import com.hujiayucc.fretlogic.workbench.ScoreEditorViewModel
 internal class ScoreCellActions(
     private val editor: ScoreEditorViewModel,
     private val tab: TablatureScore?,
-    private val maximumFret: Int,
+    private val maximumFret: (Int) -> Int,
     private val qualities: List<ChordQualitySpec>,
     private val editingNumberedNotationMark: NumberedNotationScoreMark?,
     private val showCell: (TablatureCellPosition?) -> Unit,
@@ -57,7 +57,7 @@ internal class ScoreCellActions(
     fun addCellNote(measure: Int, tick: Int, stringNumber: Int, value: String) {
         val score = editor.doc.tab ?: tab ?: return
         val chordReference = value.equals("X", ignoreCase = true)
-        val fret = if (chordReference || value == "×") 0 else value.toIntOrNull()?.takeIf { it in 0..maximumFret } ?: return
+        val fret = if (chordReference || value == "×") 0 else value.toIntOrNull()?.takeIf { it in 0..maximumFret(measure) } ?: return
         if (chordReference && score.effectiveChordMarkFor(measure, tick) == null) {
             onError(R.string.score_chord_reference_missing)
             return

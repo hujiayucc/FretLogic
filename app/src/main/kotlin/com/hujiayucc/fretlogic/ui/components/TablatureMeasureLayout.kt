@@ -24,7 +24,9 @@ internal fun layoutTabMeasures(
     density: Density,
     annotations: TabAnnotations,
     metrics: TabMetrics,
-    multiSelect: Boolean
+    multiSelect: Boolean,
+    badges: Map<Int, TextLayoutResult>,
+    availableWidth: Float
 ): List<PrintedMeasure> {
     val byMeasure = score.events.groupBy { it.measure }
     val chordsByMeasure = score.chordMarks.groupBy { it.measure }
@@ -93,11 +95,15 @@ internal fun layoutTabMeasures(
             val activeOnsets = (events.map { it.startTick } + chordMarks.map { it.startTick } +
                 numberedNotation.columns.keys + positionedMarks.map { it.startTick }).distinct().sorted()
             val firstOnset = activeOnsets.firstOrNull()
-            val numberWidth = barNumberWidths[number] ?: 12f
+            val badge = badges[number]?.size?.let { TabGlyphSize(it.width.toFloat(), it.height.toFloat()) }
+            val header = measureHeader(barNumberWidths[number] ?: 12f, badge,
+                chordMarks.maxOfOrNull { labels.getValue(it.displayLabel()).size.width.toFloat() } ?: 0f,
+                availableWidth, metrics.dp, multiSelect)
+            val numberWidth = header.titleWidth
             for (mark in chordMarks) {
                 val ink = labels.getValue(mark.displayLabel()).size.width.toFloat()
                 val rightHalf = maxOf(minimumHalf, ink / 2f + 4.dp.toPx())
-                val leftHalf = if (mark.startTick == firstOnset || mark.startTick == 0) {
+                val leftHalf = if (mark.startTick == firstOnset || mark.startTick == 0 || (badge != null && mark == chordMarks.first())) {
                     maxOf(rightHalf, numberWidth + 6.dp.toPx() + ink / 2f)
                 } else {
                     rightHalf
@@ -113,11 +119,12 @@ internal fun layoutTabMeasures(
                 x += leftHalfs[onset] + rightHalfs[onset] + 8.dp.toPx()
             }
             val numberSpace = numberWidth + (if (multiSelect) 28.dp else 10.dp).toPx()
-            val contentWidth = maxOf(numberSpace,
+            val contentWidth = maxOf(numberSpace, (badge?.width ?: 0f) + 16.dp.toPx(),
                 if (activeOnsets.isEmpty()) minimumColumnWidth + 8.dp.toPx() else x - 4.dp.toPx())
             val ticks = buildInterpolatedTicks(score.measureTicks, contentWidth, displayTicks)
             PrintedMeasure(
                 number = number,
+                header = header,
                 events = events,
                 numberedNotationColumns = numberedNotation.columns,
                 numberedNotationTuplets = numberedNotation.tuplets,

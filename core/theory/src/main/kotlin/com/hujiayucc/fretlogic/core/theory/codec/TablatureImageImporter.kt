@@ -263,11 +263,13 @@ object TablatureImageImporter {
         val pageEndMeasures = mutableListOf<Int>()
         var ignoredSum = 0
 
+        val combinedInstruments = mutableListOf<MeasureInstruments>()
         val combinedSpans = mutableListOf<TablatureTechniqueSpan>()
         for (preview in pages) {
             val s = preview.score
             fun relocate(p: TablaturePosition) = p.copy(measure = measureOffset + p.measure,
                 tick = (p.tick.toFloat() * first.measureTicks / s.measureTicks).roundToInt().coerceIn(0, first.measureTicks - 1))
+            combinedInstruments += s.measureInstruments.map { it.copy(measure = it.measure + measureOffset) }
             combinedSpans += s.techniqueSpans.map { it.copy(start = relocate(it.start), end = relocate(it.end)) }
             ignoredSum += preview.ignoredNumbers
             preview.confirmedRestMeasures.forEach { m -> combinedRestMeasures += measureOffset + m }
@@ -303,6 +305,7 @@ object TablatureImageImporter {
                 measureCount = measureOffset,
                 systemEndMeasures = systemEndMeasures,
                 techniqueSpans = combinedSpans,
+                measureInstruments = combinedInstruments,
                 events = completeMeasures(measureOffset, first.measureTicks, combinedEvents)
             ).also { it.validateTechniqueSpans() },
             ignoredNumbers = ignoredSum,

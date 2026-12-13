@@ -106,7 +106,12 @@ internal fun LabPage(container: AppContainer, tuning: Tuning, onReady: () -> Uni
             } else {
                 session.playingVoicings = voicings
                 session.playbackPage = WorkbenchPage.LAB
-                audio.startProgression(voicings, pattern, bpm, prefs.loop)
+                val parts = progression.bars.map { it.instruments }
+                if (parts.any { it.isNotEmpty() }) {
+                    audio.startScoreProgression(voicings, pattern, bpm, prefs.loop, instruments = parts)
+                } else {
+                    audio.startProgression(voicings, pattern, bpm, prefs.loop)
+                }
             }
         }, enabled = labPlaying || (voicings.isNotEmpty() && (!optimize || optimized != null)),
             colors = themeActionButtonColors(ChordToneRole.ROOT)) {
@@ -228,7 +233,8 @@ internal fun LabPage(container: AppContainer, tuning: Tuning, onReady: () -> Uni
             stringResource(R.string.label_type_chord) + " / " + stringResource(R.string.label_degree),
             stringResource(R.string.label_invalid_chord), { parseBar(it) != null }, { input ->
                 parseBar(input)?.let { (chord, roman) ->
-                    val bar = ProgressionBar(old?.id ?: UUID.randomUUID().toString(), chord, romanHint = roman)
+                    val bar = old?.copy(chord = chord, romanHint = roman, customVoicing = null)
+                        ?: ProgressionBar(UUID.randomUUID().toString(), chord, romanHint = roman)
                     val bars = progression.bars.toMutableList()
                     if (old == null) bars.add(bar) else bars[index] = bar
                     change(progression.copy(bars = bars))

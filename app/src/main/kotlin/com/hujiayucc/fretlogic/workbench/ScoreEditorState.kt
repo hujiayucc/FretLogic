@@ -60,6 +60,7 @@ internal data class ScoreEditorState(
     val document: ScoreDocument = ScoreDocument(),
     val clipboard: TablatureMeasureClipboard? = null,
     val undo: List<ScoreDocument> = emptyList(),
+    val redo: List<ScoreDocument> = emptyList(),
     val requested: TranscriptionConfig? = null,
     val pending: PendingScoreRecompute? = null,
     val error: Boolean = false,
@@ -83,13 +84,20 @@ internal class ScoreEditorStore {
     fun selectBar(index: Int?) = update { it.copy(document = it.document.copy(startBar = index)) }
 
     fun commit(doc: ScoreDocument, group: Boolean = false) = update {
-        it.copy(document = doc, requested = null, pending = null, error = false, revision = it.revision + 1,
+        if (doc == it.document) return@update it.copy(requested = null, pending = null, error = false)
+        it.copy(document = doc, redo = emptyList(), requested = null, pending = null, error = false, revision = it.revision + 1,
             undo = if (group) it.undo else (it.undo + it.document).takeLast(30))
     }
 
     fun undo() = update {
         val previous = it.undo.lastOrNull() ?: return@update it
-        it.copy(document = previous, undo = it.undo.dropLast(1), pending = null, requested = null,
-            error = false, revision = it.revision + 1)
+        it.copy(document = previous, undo = it.undo.dropLast(1), redo = (it.redo + it.document).takeLast(30),
+            pending = null, requested = null, error = false, revision = it.revision + 1)
+    }
+
+    fun redo() = update {
+        val next = it.redo.lastOrNull() ?: return@update it
+        it.copy(document = next, redo = it.redo.dropLast(1), undo = (it.undo + it.document).takeLast(30),
+            pending = null, requested = null, error = false, revision = it.revision + 1)
     }
 }

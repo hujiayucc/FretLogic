@@ -71,7 +71,7 @@ internal class ScoreEditorViewModel(
 
     fun resetControls() {
         invalidate()
-        store.update { it.copy(document = doc.copy(selection = null), clipboard = null, undo = emptyList()) }
+        store.update { it.copy(document = doc.copy(selection = null), clipboard = null, undo = emptyList(), redo = emptyList()) }
     }
 
     fun edit(score: TablatureScore, measure: Int, structure: Int? = null) {
@@ -124,6 +124,33 @@ internal class ScoreEditorViewModel(
     fun undo() {
         invalidate()
         store.undo()
+    }
+
+    fun redo() {
+        invalidate()
+        store.redo()
+    }
+
+    /** One document snapshot per operation, including non-contiguous selections and blank scores. */
+    fun setMeasureInstruments(measures: Set<Int>, ids: Collection<InstrumentId>, blank: TablatureScore? = null) {
+        val original = doc
+        val chords = original.chords
+        val tab = original.tab ?: blank
+        val count = chords?.bars?.size ?: tab?.measureCount ?: return
+        if (measures.isEmpty() || measures.any { it !in 1..count }) return
+        val selection = ids.orderedInstruments()
+        val updated = if (chords != null) {
+            val bars = chords.bars.mapIndexed { index, bar ->
+                if (index + 1 in measures) bar.copy(instruments = selection) else bar
+            }
+            original.copy(content = ScoreContent.Chords(chords.copy(bars = bars)))
+        } else {
+            if (tab == null || (original.tab == null && selection.isEmpty())) return
+            original.withTab(tab.withMeasureInstruments(measures, selection))
+        }
+        if (updated.content == original.content) return
+        invalidate()
+        store.commit(updated.copy(selection = null))
     }
 
     fun resolve(accept: Boolean) {

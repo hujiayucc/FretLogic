@@ -191,7 +191,8 @@ internal class PrintedMeasure(
     val width: Float,
     val activeOnsets: List<Int>,
     val leftHalfs: FloatArray,
-    val rightHalfs: FloatArray
+    val rightHalfs: FloatArray,
+    val header: MeasureHeader = MeasureHeader(0f, 0f, 0f)
 )
 
 internal fun buildInterpolatedTicks(
@@ -257,6 +258,7 @@ internal fun justifyMeasureRow(
         if (onsets.isEmpty()) {
             return@mapIndexed PrintedMeasure(
                 number = measure.number,
+                header = measure.header,
                 events = measure.events,
                 numberedNotationColumns = measure.numberedNotationColumns,
                 numberedNotationTuplets = measure.numberedNotationTuplets,
@@ -306,6 +308,7 @@ internal fun justifyMeasureRow(
         val updatedTicks = buildInterpolatedTicks(measureTicks, expandedWidth, updatedDisplayTicks)
         PrintedMeasure(
             number = measure.number,
+            header = measure.header,
             events = measure.events,
             numberedNotationColumns = measure.numberedNotationColumns,
             numberedNotationTuplets = measure.numberedNotationTuplets,

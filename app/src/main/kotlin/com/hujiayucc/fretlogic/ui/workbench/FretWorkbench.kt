@@ -308,7 +308,8 @@ internal fun FretWorkbench(
                 loop,
                 startBar.coerceAtMost(scoreVoicings.lastIndex),
                 countIn,
-                startTickInBar.coerceIn(0, rhythm.stepsPerBar - 1)
+                startTickInBar.coerceIn(0, rhythm.stepsPerBar - 1),
+                instruments = document.chords?.bars.orEmpty().map { it.instruments }
             )
         }
     }
@@ -543,12 +544,13 @@ internal fun FretWorkbench(
                                     if (labVoicings.isNotEmpty()) {
                                         session.playingVoicings = labVoicings
                                         session.playbackPage = WorkbenchPage.LAB
-                                        audio.startProgression(
-                                            labVoicings,
-                                            PresetCatalog.getRhythmPattern(prefs.rhythm),
-                                            prefs.bpm,
-                                            prefs.loop
-                                        )
+                                        val rhythm = PresetCatalog.getRhythmPattern(prefs.rhythm)
+                                        val parts = session.progression.bars.map { it.instruments }
+                                        if (parts.size == labVoicings.size && parts.any { it.isNotEmpty() }) {
+                                            audio.startScoreProgression(labVoicings, rhythm, prefs.bpm, prefs.loop, instruments = parts)
+                                        } else {
+                                            audio.startProgression(labVoicings, rhythm, prefs.bpm, prefs.loop)
+                                        }
                                     }
                                 }
                                 WorkbenchPage.EXPLORER -> {

@@ -15,6 +15,25 @@ class TablatureGeometryTest {
     private val arc = TabAnnotation(TabSymbol.ARC, HAMMER, 12, 16, 1, "H")
     private val score = TablatureScore(120, 4, 4, 4f, 4, 16, 2, emptyList(), listOf(1, 2))
 
+    @Test fun instrumentHeaderReservesTheTitleOrAddsASeparateLane() {
+        for (dp in listOf(1f, 2.5f, 4f)) for (scale in listOf(1f, 1.5f, 2f)) {
+            val number = 16 * dp * scale
+            val badge = TabGlyphSize(48 * dp * scale, 12 * dp * scale)
+            val chord = 30 * dp * scale
+            val unchanged = measureHeader(number, null, chord, 80 * dp, dp, true)
+            assertEquals(number, unchanged.titleWidth)
+            assertEquals(0f, unchanged.extraHeight)
+            val inline = measureHeader(number, badge, chord, 400 * dp, dp, true)
+            assertTrue(inline.badgeLeft > number + 6 * dp)
+            assertTrue(inline.titleWidth >= inline.badgeLeft + badge.width + 8 * dp)
+            val stacked = measureHeader(number, badge, chord, 80 * dp, dp, true)
+            assertTrue(stacked.extraHeight > badge.height)
+            val layout = metrics(dp, scale)
+            val withBadge = placeTabSymbols(emptyList(), layout.copy(headerHeight = layout.headerHeight + stacked.extraHeight))
+            assertTrue(withBadge.top > layout.headerHeight + stacked.extraHeight)
+        }
+    }
+
     @Test fun twoDigitAndHarmonicWidthsAreReservedAtBothEndsInEveryDensity() {
         for (density in listOf(1f, 1.5f, 3.25f, 4f)) for (font in listOf(1f, 1.5f)) {
             val scale = density * font

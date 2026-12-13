@@ -10,6 +10,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.core.theory.codec.*
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import com.hujiayucc.fretlogic.core.theory.model.PerformanceMode
 import com.hujiayucc.fretlogic.ui.components.*
 import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
@@ -56,7 +57,8 @@ class TablatureTechniquesUiTest {
     @Test fun tabTechniquesAppearInAllPalettesAndAtLargeFontScale() {
         val activity = compose.activity
         compose.waitUntil(10000) { (activity.application as FretLogicApplication).container.ready }
-        val example = example()
+        val example = example().withMeasureInstruments(setOf(2), InstrumentId.entries)
+            .withMeasureInstruments(setOf(3), listOf(InstrumentId.NYLON_CLASSICAL))
         var palette by mutableStateOf(AppThemeStyle.CLASSIC_STUDIO to DarkModePreference.LIGHT)
         var scale by mutableFloatStateOf(1f)
         var contrast = 0f
@@ -74,6 +76,8 @@ class TablatureTechniquesUiTest {
         }
         val sheet = compose.onNodeWithContentDescription("technique sheet")
         val first = compose.onNodeWithContentDescription(activity.getString(R.string.score_import_tab_measure, 1), useUnmergedTree = true)
+        compose.onNodeWithContentDescription(activity.getString(R.string.sound_bass),
+            substring = true, useUnmergedTree = true).assertExists()
         val initialHeight = first.fetchSemanticsNode().size.height
         for (style in AppThemeStyle.entries) for (mode in listOf(DarkModePreference.LIGHT, DarkModePreference.DARK)) {
             compose.runOnIdle { palette = style to mode }

@@ -3,6 +3,7 @@ package com.hujiayucc.fretlogic.ui.pages
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,9 +16,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,15 +28,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
-import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
-import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablaturePosition
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
+import com.hujiayucc.fretlogic.core.theory.codec.instrumentsAt
+import com.hujiayucc.fretlogic.core.theory.codec.withMeasureInstruments
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
@@ -95,6 +99,8 @@ internal fun ScoresPage(
         )
     }
     val tab = doc.tab ?: blankTab.takeIf { chords == null }
+    val fretLimits = remember(tab?.measureInstruments, scoreCapo) { tab?.instrumentFretLimits(scoreCapo).orEmpty() }
+    var instrumentTargets by remember(state.revision) { mutableStateOf<Set<Int>>(emptySet()) }
     val timeSignatures = remember {
         listOf(2 to 4, 3 to 4, 4 to 4, 5 to 4, 6 to 4, 2 to 8, 3 to 8, 4 to 8, 5 to 8, 6 to 8, 7 to 8, 9 to 8, 12 to 8)
     }
@@ -199,7 +205,8 @@ internal fun ScoresPage(
         audio.setScoreVolume(1f)
         session.playbackPage = WorkbenchPage.SCORES
         if (tab != null) audio.startTablature(tab, tuning, scoreCapo, bpm, prefs.loop, index, countIn)
-        else audio.startScoreProgression(voicings, PresetCatalog.getRhythmPattern(prefs.rhythm), bpm, prefs.loop, index, countIn)
+        else audio.startScoreProgression(voicings, PresetCatalog.getRhythmPattern(prefs.rhythm), bpm, prefs.loop, index, countIn,
+            instruments = chords?.bars.orEmpty().map { it.instruments })
     }
 
     fun selectBar(index: Int) {
@@ -212,6 +219,23 @@ internal fun ScoresPage(
     fun stopScore() {
         syncController.stopPlayback()
         if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
+    }
+
+    fun openInstruments(targets: Set<Int>) {
+        if (targets.isEmpty()) return
+        stopScore()
+        instrumentTargets = targets
+    }
+
+    fun startAudition() {
+        stopScore()
+        session.playbackPage = null
+        audio.setScoreVolume(1f)
+    }
+
+    fun auditionVoicing(voicing: ChordVoicing, instruments: List<InstrumentId>) {
+        startAudition()
+        audio.auditionVoicing(voicing, bpm, instruments)
     }
 
     fun applyTablatureUpdate(updated: TablatureScore, selectedMeasure: Int = selectedMeasureForActions,
@@ -242,6 +266,7 @@ internal fun ScoresPage(
     fun exitMultiSelect() = editor.select(null)
 
     fun resetDocumentUi() {
+        instrumentTargets = emptySet()
         stopScore()
         syncController.detachDraft()
         audio.setScoreVolume(1f)
@@ -280,6 +305,7 @@ internal fun ScoresPage(
             syncController.stopPlayback()
             audio.setScoreVolume(1f)
             exitMultiSelect()
+            instrumentTargets = emptySet()
             editingCell = null
             editingChordPosition = null
             editingNumberedNotationMarkMeasure = 0
@@ -329,7 +355,7 @@ internal fun ScoresPage(
     }
 
     val cells = ScoreCellActions(
-        editor, tab, maximumFret, container.library.customChordQualities, editingNumberedNotationMark,
+        editor, tab, { fretLimits[it] ?: maximumFret }, container.library.customChordQualities, editingNumberedNotationMark,
         showCell = { editingCell = it },
         closeChord = { editingChordPosition = null },
         closeMark = {
@@ -346,7 +372,8 @@ internal fun ScoresPage(
         val stringIndex = tuning.stringCount - note.stringNumber
         if (stringIndex !in tuning.openMidiNotes.indices) return
         fun play(fret: Int) {
-            if (note.art == "PICK" || tuning.stringCount != 6) {
+            val instruments = score.instrumentsAt(measure)
+            if (tuning.stringCount != 6) {
                 audio.playWrittenNote(tuning.openMidiNotes[stringIndex] + scoreCapo + fret, tuning)
                 return
             }
@@ -354,9 +381,12 @@ internal fun ScoresPage(
                 score.events.firstOrNull { it.measure == at.measure && it.startTick == at.tick }
                     ?.notes?.firstOrNull { it.stringNumber == at.stringNumber }?.fret
             }
-            session.playbackPage = null
-            audio.setScoreVolume(1f)
-            audio.startTablature(techniquePhrase(note.copy(fret = fret), bpm, previous), tuning, scoreCapo, countIn = false)
+            startAudition()
+            val phrase = techniquePhrase(note.copy(fret = fret), bpm, previous)
+                .withMeasureInstruments(setOf(1), if (note.art == "TIE" && source != null) {
+                    score.instrumentsAt(source.measure)
+                } else instruments)
+            audio.auditionTablature(phrase, tuning, scoreCapo)
         }
         if (!note.chordReference) return play(note.fret)
         val mark = score.effectiveChordMarkFor(measure, tick) ?: return
@@ -409,9 +439,14 @@ internal fun ScoresPage(
                         editor.instrument(capo = capo)
                     }
                 }
-                val canUndo = state.undo.isNotEmpty()
-                if (canUndo) {
+                if (state.undo.isNotEmpty()) {
                     OutlinedButton(::undoLastEdit) { Text(stringResource(R.string.score_undo), maxLines = 1) }
+                }
+                if (state.redo.isNotEmpty()) {
+                    OutlinedButton({
+                        stopScore()
+                        editor.redo()
+                    }) { Text(stringResource(R.string.score_redo), maxLines = 1) }
                 }
                 Box {
                     val exportMenuDescription = stringResource(R.string.score_export_menu)
@@ -531,7 +566,8 @@ internal fun ScoresPage(
             }
         }
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-        val extraMultiSelectBottom = if (multiSelect) 128.dp else 0.dp
+        var selectionBarHeight by remember { mutableIntStateOf(0) }
+        val extraMultiSelectBottom = if (multiSelect) with(LocalDensity.current) { selectionBarHeight.toDp() } else 0.dp
         val effectiveStaffPadding = PaddingValues(
             top = staffPadding.calculateTopPadding(),
             bottom = staffPadding.calculateBottomPadding() +
@@ -576,6 +612,7 @@ internal fun ScoresPage(
                 Toast.makeText(context, resources.getString(R.string.score_fret_limit_hint, maxFret), Toast.LENGTH_SHORT).show()
             },
             maximumFret = maximumFret,
+            measureFretLimits = fretLimits,
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     controls()
@@ -716,6 +753,7 @@ internal fun ScoresPage(
                             editingNumberedNotationMarkMeasure = measure
                         }
                     } else null,
+                    onEditInstruments = { openInstruments(setOf(it)) },
                     onEnterMultiSelect = ::enterMultiSelect,
                     onPasteAfter = measures::pasteMeasuresAfter,
                     onPasteReplace = measures::pasteMeasuresReplace,
@@ -738,13 +776,9 @@ internal fun ScoresPage(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(bottom = maxOf(staffPadding.calculateBottomPadding(), imeBottom))
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
-                                }
-                            }
-                        }
+                        .onSizeChanged { selectionBarHeight = it.height }
+                        // Intercept taps on empty panel space only. Consuming the final pass cancels child clicks.
+                        .pointerInput(Unit) { detectTapGestures(onTap = {}) }
                 ) {
                     MultiMeasureSelectionBar(
                         measureCount = tab.measureCount,
@@ -753,6 +787,7 @@ internal fun ScoresPage(
                             editor.select(if (selectedMeasures.size == tab.measureCount) emptySet() else (1..tab.measureCount).toSet())
                         },
                         onFillRange = measures::fillMeasureSelectionRange,
+                        onEditInstruments = { openInstruments(selectedMeasures) },
                         onCopy = measures::copySelectedMeasures,
                         onCut = measures::cutSelectedMeasures,
                         onClear = measures::clearSelectedMeasures,
@@ -777,8 +812,16 @@ internal fun ScoresPage(
         }
         LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(chords.bars) { index, bar ->
-                FilterChip(selected = activeBarIndex == index, onClick = { selectBar(index) },
-                    label = { Text("${index + 1} · ${bar.chord.displayName()}") })
+                val number = index + 1
+                val badge = instrumentBadge(bar.instruments)
+                FilterChip(selected = if (multiSelect) number in selectedMeasures else activeBarIndex == index,
+                    onClick = {
+                        if (!multiSelect) selectBar(index)
+                        else editor.select(if (number in selectedMeasures) selectedMeasures - number else selectedMeasures + number)
+                    },
+                    label = {
+                        Text(listOfNotNull("$number · ${bar.chord.displayName()}", badge).joinToString(" · "))
+                    })
             }
         }
         FlowRow(
@@ -786,6 +829,21 @@ internal fun ScoresPage(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            OutlinedButton({ openInstruments(if (multiSelect) selectedMeasures else setOf(activeBarIndex + 1)) },
+                enabled = !multiSelect || selectedMeasures.isNotEmpty()) {
+                Text(stringResource(R.string.score_instruments))
+            }
+            if (multiSelect) {
+                val all = (1..chords.bars.size).toSet()
+                FilterChip(selected = selectedMeasures == all,
+                    onClick = { editor.select(if (selectedMeasures == all) emptySet() else all) },
+                    label = { Text(stringResource(R.string.score_multi_select_all)) })
+                TextButton(onClick = ::exitMultiSelect) { Text(stringResource(R.string.score_multi_done)) }
+                return@FlowRow
+            }
+            TextButton({ editor.select(setOf(activeBarIndex + 1)) }) {
+                Text(stringResource(R.string.score_multi_select))
+            }
             OutlinedButton({ editingProgressionBarIndex = activeBarIndex }) {
                 Text(stringResource(R.string.score_chord_edit_bar, activeBarIndex + 1), maxLines = 1)
             }
@@ -814,6 +872,38 @@ internal fun ScoresPage(
                 session.page = WorkbenchPage.LAB
             }) { Text(stringResource(R.string.scores_edit_in_lab), maxLines = 1) }
         }
+    }
+
+    if (pageActive && instrumentTargets.isNotEmpty()) {
+        val targets = instrumentTargets
+        val first = targets.min()
+        val initial = remember(targets, tab?.measureInstruments, chords) {
+            val assignments = tab?.measureInstruments.orEmpty().associate { it.measure to it.instruments }
+            targets.map { chords?.bars?.getOrNull(it - 1)?.instruments ?: assignments[it].orEmpty() }
+                .distinct().singleOrNull()
+        }
+        var previewing by remember(targets) { mutableStateOf(false) }
+        fun closeInstruments() {
+            if (previewing) audio.stop()
+            instrumentTargets = emptySet()
+        }
+        ScoreInstrumentSheet(targets, initial, prefs.soundBank,
+            canPreview = if (tab != null) tuning.stringCount == 6 else first - 1 in voicings.indices,
+            onPreview = { instruments ->
+                val voicing = voicings.getOrNull(first - 1)
+                if (voicing != null) {
+                    auditionVoicing(voicing, instruments)
+                } else if (tab != null && tuning.stringCount == 6) {
+                    startAudition()
+                    audio.auditionTablature(tab.auditionMeasure(first, instruments), tuning, scoreCapo)
+                }
+                previewing = true
+            },
+            onApply = { instruments ->
+                closeInstruments()
+                editor.setMeasureInstruments(targets, instruments, blankTab)
+            },
+            onDismiss = ::closeInstruments)
     }
 
     fun openDocument(next: ScoreDocument) {
@@ -870,6 +960,7 @@ internal fun ScoresPage(
     }
     if (pageActive && chords != null && (editingProgressionBarIndex in chords.bars.indices || addingProgressionChord)) {
         val editingIndex = editingProgressionBarIndex.takeIf { it in chords.bars.indices && !addingProgressionChord }
+        val instruments = editingIndex?.let { chords.bars[it].instruments }.orEmpty()
         ProgressionChordEditorDialog(
             chords = chords,
             editingIndex = editingIndex,
@@ -880,8 +971,7 @@ internal fun ScoresPage(
             capo = scoreCapo,
             leftHanded = prefs.leftHanded,
             currentStartBar = doc.startBar,
-            onAuditionVoicing = { audio.playVoicing(it, StrumMode.DOWN, bpm) },
-            onAuditionNote = { audio.playWrittenNote(it, tuning) },
+            onAuditionVoicing = { auditionVoicing(it, instruments) },
             onSave = ::applyChordSheetUpdate,
             onDismiss = {
                 editingProgressionBarIndex = -1
@@ -895,7 +985,7 @@ internal fun ScoresPage(
         TablatureCellEditorDialog(
             cellPosition = cellPosition,
             cellScore = cellScore,
-            maximumFret = maximumFret,
+            maximumFret = fretLimits[cellPosition.measure] ?: maximumFret,
             tuning = tuning,
             capo = scoreCapo,
             referenceChordVoicings = referenceChordVoicings,
@@ -910,6 +1000,7 @@ internal fun ScoresPage(
     val chordPosition = editingChordPosition
     val chordScore = doc.tab ?: tab
     if (pageActive && chordPosition != null && chordScore != null) {
+        val instruments = chordScore.instrumentsAt(chordPosition.measure)
         TablatureChordMarkEditorDialog(
             chordPosition = chordPosition,
             chordScore = chordScore,
@@ -918,8 +1009,7 @@ internal fun ScoresPage(
             tuning = tuning,
             capo = scoreCapo,
             leftHanded = prefs.leftHanded,
-            onAuditionVoicing = { audio.playVoicing(it, StrumMode.DOWN, bpm) },
-            onAuditionNote = { audio.playWrittenNote(it, tuning) },
+            onAuditionVoicing = { auditionVoicing(it, instruments) },
             onDelete = cells::deleteChordMark,
             onSave = cells::saveChordMark,
             onDismiss = { editingChordPosition = null }

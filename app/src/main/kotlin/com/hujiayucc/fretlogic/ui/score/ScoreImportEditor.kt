@@ -40,7 +40,8 @@ internal fun TablatureEventEditor(
     onNoteAdded: (TablatureScoreEvent) -> Unit,
     onNoteRemoved: (Int) -> Unit,
     onNoteDurationChanged: (Int, Int, Int) -> Unit = { _, _, _ -> },
-    initialMeasure: Int = 1
+    initialMeasure: Int = 1,
+    measureFretLimits: Map<Int, Int> = emptyMap()
 ) {
     var measure by remember(score, initialMeasure) {
         mutableIntStateOf(initialMeasure.coerceIn(1, score.measureCount))
@@ -49,8 +50,9 @@ internal fun TablatureEventEditor(
     val beatTickOptions = (0 until score.measureTicks).map { tick -> score.beatPositionLabel(tick) }
     val strings = remember { (1..6).map(Int::toString) }
     val chordReferenceOption = stringResource(R.string.score_chord_reference_x)
-    val frets = remember(maximumFret, chordReferenceOption) {
-        (0..maximumFret).map(Int::toString) + chordReferenceOption
+    val limit = measureFretLimits[measure] ?: maximumFret
+    val frets = remember(limit, chordReferenceOption) {
+        (0..limit).map(Int::toString) + chordReferenceOption
     }
     val notesInMeasure = events.withIndex().filter { it.value.measure == measure }
     val occupied = notesInMeasure.mapTo(hashSetOf()) { (_, event) ->
@@ -117,7 +119,7 @@ internal fun TablatureEventEditor(
                             onEventChanged(index, event.copy(notes = listOf(note.copy(stringNumber = it + 1))))
                         }
                         OptionMenu("$fretLabelPrefix $fretLabel", frets, Modifier.weight(1f)) {
-                            val updatedNote = if (it > maximumFret) {
+                            val updatedNote = if (it > limit) {
                                 val type = note.technique
                                 val compatible = if (type.isConnection || type.isUnpitched || type.hasNode)
                                     TablatureTechnique.PICK else type

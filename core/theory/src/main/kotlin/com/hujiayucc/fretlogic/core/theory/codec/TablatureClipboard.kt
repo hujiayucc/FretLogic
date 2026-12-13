@@ -8,6 +8,7 @@ internal fun TablatureScore.copySelection(measures: Set<Int>): Result<TablatureM
         .filter { it.notes.isNotEmpty() }.groupBy { it.measure }
     val marksByMeasure = chordMarks.groupBy { it.measure }
     val numberedNotationMarksByMeasure = numberedNotationMarks.groupBy { it.measure }
+    val instruments = measureInstruments.associate { it.measure to it.instruments }
     val copiedMeasure = ordered.mapIndexed { index, measure -> measure to (index + 1) }.toMap()
     val slices = ordered.mapIndexed { index, measureNumber ->
         val barEvents = eventsByMeasure[measureNumber].orEmpty().map { event ->
@@ -29,7 +30,8 @@ internal fun TablatureScore.copySelection(measures: Set<Int>): Result<TablatureM
         val barNumberedNotationMarks = numberedNotationMarksByMeasure[measureNumber].orEmpty().map { mark ->
             mark.copy(measure = 0)
         }
-        TablatureMeasureSlice(events = barEvents, chordMarks = barMarks, numberedNotationMarks = barNumberedNotationMarks)
+        TablatureMeasureSlice(events = barEvents, chordMarks = barMarks, numberedNotationMarks = barNumberedNotationMarks,
+            instruments = instruments[measureNumber].orEmpty())
     }
     TablatureMeasureClipboard(
         measureTicks = measureTicks,
@@ -82,6 +84,9 @@ internal fun TablatureScore.insertSelection(
     copy(
         measureCount = newMeasureCount,
         systemEndMeasures = updatedSystemEnds,
+        measureInstruments = (measureInstruments.map {
+            if (it.measure > afterMeasure) it.copy(measure = it.measure + insertCount) else it
+        } + clipboard.assignments(afterMeasure + 1)).sortedBy { it.measure },
         chordMarks = (shiftedMarks + insertedMarks)
             .sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick }),
         numberedNotationMarks = (shiftedNumberedNotationMarks + insertedNumberedNotationMarks)
@@ -119,6 +124,8 @@ internal fun TablatureScore.replaceSelection(
     copy(
         measureCount = newMeasureCount,
         systemEndMeasures = updatedSystemEnds,
+        measureInstruments = (measureInstruments.filterNot { it.measure in targetRange } +
+            clipboard.assignments(startMeasure)).sortedBy { it.measure },
         chordMarks = (keptMarks + replacedMarks)
             .sortedWith(compareBy<TablatureChordMark> { it.measure }.thenBy { it.startTick }),
         numberedNotationMarks = (keptNumberedNotationMarks + replacedNumberedNotationMarks)
@@ -126,6 +133,10 @@ internal fun TablatureScore.replaceSelection(
         techniqueSpans = (keptTechniqueSpans + replacedTechniqueSpans).distinct(),
         events = completeMeasures(newMeasureCount, measureTicks, keptEvents + replacedEvents)
     ).also { it.validateTechniqueSpans() }
+}
+
+private fun TablatureMeasureClipboard.assignments(first: Int) = slices.mapIndexedNotNull { index, slice ->
+    if (slice.instruments.isEmpty()) null else MeasureInstruments(first + index, slice.instruments)
 }
 
 private data class ClipboardContent(

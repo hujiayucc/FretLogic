@@ -14,6 +14,8 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -94,6 +96,8 @@ object ScoreDocumentCodec {
         put("ticksPerBeat", tab.ticksPerBeat)
         put("measureTicks", tab.measureTicks)
         put("measureCount", tab.measureCount)
+        val assignments = tab.measureInstruments.validatedAssignments(tab.measureCount)
+        if (assignments.isNotEmpty()) put("measureInstruments", json.encodeToJsonElement(assignments))
         putJsonArray("systemEndMeasures") { tab.systemEndMeasures.forEach { add(it) } }
         putJsonArray("chordMarks") {
             tab.chordMarks.forEach { mark ->
@@ -292,6 +296,9 @@ object ScoreDocumentCodec {
                     measureCount = measureCount,
                     events = emptyList(),
                     systemEndMeasures = systemEnds,
+                    measureInstruments = root.optional("measureInstruments")?.let {
+                        json.decodeFromJsonElement<List<MeasureInstruments>>(it).validatedAssignments(measureCount)
+                    }.orEmpty(),
                     chordMarks = chordMarks,
                     numberedNotationMarks = numberedNotationMarks
                 )

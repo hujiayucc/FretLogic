@@ -39,6 +39,7 @@ internal fun SelectedMeasureFooter(
     canDeleteMeasure: Boolean,
     onEditChord: (TablatureChordPosition) -> Unit,
     onEditNumberedNotationMark: ((NumberedNotationScoreMark?) -> Unit)?,
+    onEditInstruments: (Int) -> Unit,
     onEnterMultiSelect: (Int) -> Unit,
     onPasteAfter: (Int) -> Unit,
     onPasteReplace: (Int) -> Unit,
@@ -145,6 +146,9 @@ internal fun SelectedMeasureFooter(
                     Text(stringResource(R.string.score_chord_add), maxLines = 1)
                 }
             }
+            TextButton(onClick = { onEditInstruments(measure) }) {
+                Text(stringResource(R.string.score_instruments), maxLines = 1)
+            }
             TextButton(onClick = { onEnterMultiSelect(measure) }) {
                 Text(stringResource(R.string.score_multi_select), maxLines = 1)
             }
@@ -181,6 +185,7 @@ internal fun MultiMeasureSelectionBar(
     selectedMeasures: Set<Int>,
     onSelectAll: () -> Unit,
     onFillRange: () -> Unit,
+    onEditInstruments: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onClear: () -> Unit,
@@ -225,6 +230,9 @@ internal fun MultiMeasureSelectionBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            OutlinedButton(onClick = onEditInstruments, enabled = hasSelection) {
+                Text(stringResource(R.string.score_instruments))
+            }
             OutlinedButton(onClick = onCopy, enabled = hasSelection) {
                 Text(stringResource(R.string.score_multi_copy), maxLines = 1)
             }

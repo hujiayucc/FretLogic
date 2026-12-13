@@ -287,6 +287,18 @@
     <string name="score_delete_measure_confirm" tools:ignore="PluralsCandidate">All notes and chord marks in measure %1$d will be removed.</string>
     <string name="score_delete_confirm">Delete</string>
     <string name="score_undo">Undo</string>
+    <string name="score_redo">Redo</string>
+    <string name="score_instruments">Instruments</string>
+    <string name="score_instruments_follow">Following global setting · %1$s</string>
+    <string name="score_instruments_reset">Restore global instrument</string>
+    <string name="score_instruments_mixed">These measures use different instruments. Choose a set to replace them.</string>
+    <string name="score_instruments_hint">Select one or more instruments to play together.</string>
+    <string name="score_instruments_more">%1$s +%2$d</string>
+    <string name="score_steel_short">Steel</string>
+    <string name="score_nylon_short">Nylon</string>
+    <string name="score_clean_short">Clean</string>
+    <string name="score_overdrive_short">Drive</string>
+    <string name="score_bass_short">Bass</string>
     <string name="score_bpm_decrease">Decrease BPM</string>
     <string name="score_bpm_increase">Increase BPM</string>
     <string name="score_apply_fret">Confirm fret</string>

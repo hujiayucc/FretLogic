@@ -11,6 +11,7 @@ internal fun streamScore(
     output: AudioTrack, score: ScorePcmRenderer, pcm: ShortArray, current: () -> Boolean,
     instrument: () -> SoundBankPreset, onFrames: (Long) -> Unit, emitTick: (PlaybackTick) -> Unit
 ) {
+    score.prepareLiveDefaults()
     val ticks = ArrayDeque<TimedTick>()
     var lastHead = 0L
     var played = 0L

@@ -78,7 +78,8 @@ internal fun rememberScoreExports(
                                 loop = false,
                                 countIn = countIn,
                                 metronome = metronome,
-                                sampleRate = sampleRate
+                                sampleRate = sampleRate,
+                                instruments = document.chords?.bars.orEmpty().map { it.instruments }
                             )
                         }
                         WavExporter.writeScoreStereo16BitWav(requireNotNull(renderedFile), renderer)

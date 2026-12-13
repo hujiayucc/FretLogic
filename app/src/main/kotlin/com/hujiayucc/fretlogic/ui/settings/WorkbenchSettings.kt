@@ -103,15 +103,7 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
                 container.updatePreferences { it.copy(audioQuality = qualityModes[index]) }
             }
             val instruments = SoundBankPreset.entries
-            val names = instruments.map { instrument ->
-                stringResource(when (instrument) {
-                    SoundBankPreset.ACOUSTIC_STEEL -> R.string.sound_steel
-                    SoundBankPreset.NYLON_CLASSICAL -> R.string.sound_nylon
-                    SoundBankPreset.ELECTRIC_CLEAN -> R.string.sound_electric
-                    SoundBankPreset.ELECTRIC_OVERDRIVE -> R.string.sound_distorted_electric
-                    SoundBankPreset.FINGERSTYLE_BASS -> R.string.sound_bass
-                })
-            }
+            val names = instruments.map { stringResource(it.instrumentName) }
             SettingMenu(R.string.label_instrument, names, instruments.indexOf(prefs.soundBank)) { index ->
                 container.updatePreferences { it.copy(soundBank = instruments[index]) }
             }

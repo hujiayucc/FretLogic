@@ -50,8 +50,7 @@ private fun ChordVoicingPreviewSection(
     chord: ChordSpec?,
     capo: Int,
     leftHanded: Boolean,
-    onAuditionVoicing: (ChordVoicing) -> Unit,
-    onAuditionNote: (Int) -> Unit
+    onAuditionVoicing: (ChordVoicing) -> Unit
 ) {
     val fingeringSummary = voicing.strings.joinToString(" ") {
         it.displayFret(capo)?.toString() ?: "×"
@@ -89,7 +88,11 @@ private fun ChordVoicingPreviewSection(
         labelMode = FretLabel.FINGER,
         description = stringResource(R.string.score_chord_voicing_preview, fingeringSummary),
         activeStrings = emptySet(),
-        onNote = { stringState -> stringState.midiNote?.let(onAuditionNote) },
+        onNote = { stringState ->
+            if (stringState.midiNote != null) onAuditionVoicing(voicing.copy(strings = voicing.strings.map {
+                if (it.stringIndex == stringState.stringIndex) it else it.copy(absoluteFret = null, midiNote = null)
+            }))
+        },
         modifier = Modifier.fillMaxWidth().height(140.dp)
     )
 }
@@ -106,7 +109,6 @@ internal fun ProgressionChordEditorDialog(
     leftHanded: Boolean,
     currentStartBar: Int?,
     onAuditionVoicing: (ChordVoicing) -> Unit,
-    onAuditionNote: (Int) -> Unit,
     onSave: (Progression, Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -167,8 +169,7 @@ internal fun ProgressionChordEditorDialog(
                         chord = parsedChord,
                         capo = capo,
                         leftHanded = leftHanded,
-                        onAuditionVoicing = onAuditionVoicing,
-                        onAuditionNote = onAuditionNote
+                        onAuditionVoicing = onAuditionVoicing
                     )
                 }
             }
@@ -210,7 +211,6 @@ internal fun TablatureChordMarkEditorDialog(
     capo: Int,
     leftHanded: Boolean,
     onAuditionVoicing: (ChordVoicing) -> Unit,
-    onAuditionNote: (Int) -> Unit,
     onDelete: (measure: Int, tick: Int) -> Unit,
     onSave: (measure: Int, fromTick: Int?, toTick: Int, chordSymbol: String) -> Unit,
     onDismiss: () -> Unit
@@ -354,8 +354,7 @@ internal fun TablatureChordMarkEditorDialog(
                         chord = candidateChord,
                         capo = capo,
                         leftHanded = leftHanded,
-                        onAuditionVoicing = onAuditionVoicing,
-                        onAuditionNote = onAuditionNote
+                        onAuditionVoicing = onAuditionVoicing
                     )
                 }
                 Text(

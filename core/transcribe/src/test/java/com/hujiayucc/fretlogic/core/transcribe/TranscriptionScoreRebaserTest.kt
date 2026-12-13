@@ -1,6 +1,7 @@
 package com.hujiayucc.fretlogic.core.transcribe
 
 import com.hujiayucc.fretlogic.core.theory.codec.*
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId.*
 import com.hujiayucc.fretlogic.core.transcribe.api.*
 import com.hujiayucc.fretlogic.core.transcribe.mapping.RecomputeConflictReason
 import com.hujiayucc.fretlogic.core.transcribe.mapping.ScoreRebaseResult
@@ -34,6 +35,20 @@ class TranscriptionScoreRebaserTest {
         generated: TablatureScore = base,
         next: TranscriptionConfig = config
     ) = TranscriptionScoreRebaser.rebase(base, edited, config, generated, next)
+
+    @Test fun measureInstrumentsFollowMusicalTimeAndReportCollisions() {
+        val base = score(measures = 4)
+        val edited = base.withMeasureInstruments(setOf(2), listOf(ELECTRIC_CLEAN, FINGERSTYLE_BASS))
+        val unchanged = assertIs<ScoreRebaseResult.Merged>(merge(base, edited))
+        assertEquals(edited.measureInstruments, unchanged.score.measureInstruments)
+        val faster = assertIs<ScoreRebaseResult.Merged>(merge(base, edited, generated = base.copy(bpm = 240)))
+        assertEquals(edited.instrumentsAt(2), faster.score.instrumentsAt(3))
+        val collision = merge(base, edited.withMeasureInstruments(setOf(1), listOf(NYLON_CLASSICAL)),
+            generated = base.copy(bpm = 60))
+        assertTrue(assertIs<ScoreRebaseResult.Conflicts>(collision).conflicts.any {
+            it.reason == RecomputeConflictReason.EDIT_COLLISION
+        })
+    }
 
     @Test fun techniqueEndpointsFollowNoteIdentitiesAndAmbiguityIsReported() {
         val base = score().withNoteAt(1, 4, 1, TablatureNoteEvent(1, 5)).getOrThrow()

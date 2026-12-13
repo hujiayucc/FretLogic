@@ -95,6 +95,8 @@ object TranscriptionScoreRebaser {
                 original.copy(
                     events = original.events.filter { it.measure >= structural } +
                         document.events.filter { it.measure < structural },
+                    measureInstruments = original.measureInstruments.filter { it.measure >= structural } +
+                        document.measureInstruments.filter { it.measure < structural },
                     chordMarks = original.chordMarks.filter { it.measure >= structural } +
                         document.chordMarks.filter { it.measure < structural },
                     techniqueSpans = original.techniqueSpans.filter { it.end.measure >= structural } +
@@ -103,7 +105,7 @@ object TranscriptionScoreRebaser {
                         document.numberedNotationMarks.filter { it.measure < structural }
                 )
             }
-            val marked = mergeMarks(edited)
+            val marked = mergeMarks(edited).copy(measureInstruments = mergeInstruments(edited))
             val before = base.cells()
             val after = edited.cells()
             val additions = mutableListOf<Triple<ManualNote, List<Int>, Cell>>()
@@ -272,6 +274,23 @@ object TranscriptionScoreRebaser {
             val tuning = Tuning(id = "rebase", openMidiNotes = config.tuningMidi)
             val voicing = VoicingGenerator.generateShapeOnCapo(chord, tuning, config.capoFret, 1).firstOrNull()
             return note.takeIf { voicing?.strings?.getOrNull(tuning.stringCount - it.stringNumber)?.midiNote != null }
+        }
+
+        private fun mergeInstruments(edited: TablatureScore): List<MeasureInstruments> {
+            if (edited.measureInstruments.isEmpty()) return emptyList()
+            val result = sortedMapOf<Int, MeasureInstruments>()
+            for (entry in edited.measureInstruments) {
+                val time = previousMarks[Triple(entry.measure, 0, "instruments")]?.time ?: seconds(entry.measure, 0)
+                val (bar, _) = position(entry.measure, time) ?: continue
+                val prior = result[bar]
+                if (prior == null) {
+                    result[bar] = entry.copy(measure = bar)
+                    markTimes += MarkTime(bar, 0, "instruments", time)
+                } else if (prior.instruments != entry.instruments) {
+                    conflict(RecomputeConflictReason.EDIT_COLLISION, entry.measure)
+                }
+            }
+            return result.values.toList()
         }
 
         private fun mergeMarks(edited: TablatureScore): TablatureScore {

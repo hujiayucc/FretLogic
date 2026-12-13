@@ -332,7 +332,9 @@ data class ProgressionBar(
     val chord: ChordSpec,
     val durationBeats: Int = 4,
     val romanHint: String? = null,
-    val customVoicing: ChordVoicing? = null
+    val customVoicing: ChordVoicing? = null,
+    @Serializable(with = InstrumentListSerializer::class)
+    val instruments: List<InstrumentId> = emptyList()
 )
 
 @Serializable

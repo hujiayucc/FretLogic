@@ -11,6 +11,8 @@ import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset;
 final class ScoreSynth {
     private static final int REFERENCE_RATE = 48000;
     private final int sampleRate;
+    private final int stringCount;
+    private final double panStep;
     private final double dt;
     private final int releaseFrames;
     private final int pitchUpdateFrames;
@@ -21,7 +23,6 @@ final class ScoreSynth {
         return (int) Math.round(referenceFrames * (double) sampleRate / REFERENCE_RATE);
     }
     private static final double PI = Math.PI;
-    private static final int[] OPEN_STRING_MIDI = {0, 64, 59, 55, 50, 45, 40};
     enum Instrument {
         STEEL_ACOUSTIC(SoundBankPreset.ACOUSTIC_STEEL), NYLON_CLASSICAL(SoundBankPreset.NYLON_CLASSICAL),
         ELECTRIC_CLEAN(SoundBankPreset.ELECTRIC_CLEAN), ELECTRIC_OVERDRIVE(SoundBankPreset.ELECTRIC_OVERDRIVE),
@@ -72,7 +73,7 @@ final class ScoreSynth {
             bufR[idx] = inR;
             // 6 short body/room early reflection taps (~1.8ms to ~19ms)
             double erL = 0.0, erR = 0.0;
-            for (int i = 0; i < 6; ++i) {
+            for (int i = 0; i < gains.length; ++i) {
                 erL += bufL[(idx - tapsL[i]) & bufferMask] * gains[i];
                 erR += bufR[(idx - tapsR[i]) & bufferMask] * gains[i];
             }
@@ -84,15 +85,15 @@ final class ScoreSynth {
 
     // Sympathetic Open-String Resonance Bank (simulates subtle acoustic coupling between strings)
     private final class SympatheticResonator {
-        double[] re = new double[6], im = new double[6];
-        double[] cosW = new double[6], sinW = new double[6], decay = new double[6];
+        double[] re = new double[stringCount], im = new double[stringCount];
+        double[] cosW = new double[stringCount], sinW = new double[stringCount], decay = new double[stringCount];
         double amount = 0.022;
         final double coupling = 0.00065 * REFERENCE_RATE / sampleRate;
 
         void init(final int[] tuningMidi, int capo, Instrument inst) {
             amount = (inst == Instrument.STEEL_ACOUSTIC) ? 0.024 :
                      (inst == Instrument.NYLON_CLASSICAL) ? 0.018 : 0.010;
-            for (int s = 1; s <= 6; ++s) {
+            for (int s = 1; s <= stringCount; ++s) {
                 double f = frequency((double)(tuningMidi[s] + capo));
                 double w = 2.0 * PI * f * dt;
                 cosW[s - 1] = Math.cos(w);
@@ -105,7 +106,7 @@ final class ScoreSynth {
 
         double process(double excite) {
             double sum = 0.0;
-            for (int i = 0; i < 6; ++i) {
+            for (int i = 0; i < stringCount; ++i) {
                 double r = re[i] + excite * coupling;
                 double m = im[i];
                 double nr = (r * cosW[i] - m * sinW[i]) * decay[i];
@@ -298,6 +299,7 @@ final class ScoreSynth {
         double trillAltMidi = 62.0;
         double ageSec = 0.0;
         double noteDurSec = 1.0;
+        double gestureOffset;
         double gateEndSec, heldSec;
         double delayStartSec = 0.0;
         double dampRate = 1.0;
@@ -330,7 +332,7 @@ final class ScoreSynth {
             stringIdx = idx;
             capoSemitones = capo;
             instType = inst;
-            openMidiBase = (customOpenMidi > 0) ? customOpenMidi : OPEN_STRING_MIDI[Math.max(1, Math.min(6, idx))];
+            openMidiBase = customOpenMidi;
             rng = 13579 * (idx + 1);
         }
 
@@ -349,6 +351,7 @@ final class ScoreSynth {
             recorded = false;
             currentFret = fret;
             currentArt = art;
+            gestureOffset = 0.0;
             noteDurSec = Math.max(0.01, durSec);
             delayStartSec = Math.max(0.0, rollDelaySec);
             ageSec = 0.0;
@@ -542,6 +545,8 @@ final class ScoreSynth {
         }
 
         double getInstantMidi() {
+            // A seek reopens the string with a soft attack but retains the original gesture clock.
+            double ageSec = this.ageSec + gestureOffset;
             double p = ageSec / Math.max(0.01, noteDurSec);
             if (p > 1.0) p = 1.0;
 
@@ -650,8 +655,8 @@ final class ScoreSynth {
             }
 
             if (ageSec >= gateEndSec && currentArt != Art.LET_RING) dampRate = Math.max(dampRate, 110.0);
-            if (currentArt == Art.STACCATO && ageSec >= noteDurSec * 0.42) dampRate = Math.max(dampRate, 32.0);
-            if (currentArt == Art.SLIDE_OUT && ageSec >= noteDurSec * 0.78) dampRate = Math.max(dampRate, 14.0);
+            if (currentArt == Art.STACCATO && ageSec + gestureOffset >= noteDurSec * 0.42) dampRate = Math.max(dampRate, 32.0);
+            if (currentArt == Art.SLIDE_OUT && ageSec + gestureOffset >= noteDurSec * 0.78) dampRate = Math.max(dampRate, 14.0);
             double tremoloAttack = 1.0;
             if (currentArt == Art.TREMOLO && nextRetriggerSec < noteDurSec * 0.92) {
                 tremoloAttack = Math.min(1, Math.max(0, (nextRetriggerSec - ageSec) / 0.0015));
@@ -721,17 +726,16 @@ final class ScoreSynth {
             return (sum * attEnv + trans) * 0.22;
         }
     }
-    private final GuitarString[] strings = new GuitarString[7];
+    private final GuitarString[] strings;
     // A re-picked string keeps vibrating until the pick reaches it, then releases over four milliseconds.
-    private final GuitarString[] previous = new GuitarString[7];
-    private final int[] releaseRemaining = new int[7];
+    private final GuitarString[] previous;
+    private final int[] releaseRemaining;
     private final BodyPercussion percussion;
     private final SympatheticResonator resonance;
     private final InstrumentTone tone;
     private final double[] sideDelay;
     private int sideCursor;
     private final double width;
-    private final OutputStage[] output;
     private final BodyEarlyReflections reflections;
     private final StereoReverb reverb;
     private final double[] stereo = new double[2];
@@ -743,6 +747,11 @@ final class ScoreSynth {
     ScoreSynth(int[] tuning, int capo, Instrument instrument, double brightnessOffset, int sampleRate) {
         if (sampleRate < 8000 || sampleRate > 96000) throw new IllegalArgumentException("Unsupported score sample rate");
         this.sampleRate = sampleRate;
+        stringCount = tuning.length - 1;
+        panStep = 0.36 / Math.max(5, stringCount - 1);
+        strings = new GuitarString[stringCount + 1];
+        previous = new GuitarString[stringCount + 1];
+        releaseRemaining = new int[stringCount + 1];
         dt = 1.0 / sampleRate;
         releaseFrames = sampleRate / 250;
         pitchUpdateFrames = framesAtRate(16);
@@ -753,10 +762,9 @@ final class ScoreSynth {
         tone = new InstrumentTone(instrument.preset, sampleRate);
         sideDelay = new double[tone.latency()];
         width = instrument.recordings == null ? 0.50 : 0.18;
-        output = new OutputStage[] { new OutputStage(sampleRate), new OutputStage(sampleRate) };
         reflections = new BodyEarlyReflections();
         reverb = new StereoReverb();
-        for (int string = 1; string <= 6; string++) {
+        for (int string = 1; string <= stringCount; string++) {
             strings[string] = new GuitarString();
             strings[string].init(string, capo, tuning[string], instrument);
             strings[string].brightnessOffset = brightnessOffset;
@@ -771,7 +779,7 @@ final class ScoreSynth {
     }
 
     void dampUnused(int usedMask) {
-        for (int string = 1; string <= 6; string++) {
+        for (int string = 1; string <= stringCount; string++) {
             GuitarString voice = strings[string];
             if ((usedMask & (1 << string)) == 0 && voice.canAutoDamp()) {
                 voice.dampRate = Math.max(5.5, voice.dampRate);
@@ -780,9 +788,9 @@ final class ScoreSynth {
     }
 
     void changeChord(int[] fretsLowToHigh) {
-        for (int s = 1; s <= 6; s++) {
+        for (int s = 1; s <= stringCount; s++) {
             GuitarString voice = strings[s];
-            if (voice.currentFret != fretsLowToHigh[6 - s]) voice.dampRate = Math.max(voice.dampRate, 42);
+            if (voice.currentFret != fretsLowToHigh[stringCount - s]) voice.dampRate = Math.max(voice.dampRate, 42);
         }
     }
 
@@ -791,18 +799,18 @@ final class ScoreSynth {
     }
 
     void pick(int string, int fret, double duration, Art art, double delay, double velocity, double pickPosition, int auxFret) {
-        pick(string, fret, duration, art, delay, velocity, pickPosition, auxFret, Double.POSITIVE_INFINITY, 0);
+        pick(string, fret, duration, art, delay, velocity, pickPosition, auxFret, Double.POSITIVE_INFINITY, 0, true);
     }
 
     void pick(int string, int fret, double duration, Art art, double delay, double velocity, double pickPosition,
-              int auxFret, double gateEndSec, double holdSec) {
+              int auxFret, double gateEndSec, double holdSec, boolean connected) {
         GuitarString ringing = strings[string];
         if (art == Art.TIE) return; // Continuations and seek starts are resolved by the score plan.
         if (art == Art.PERC_TAP || art == Art.PERC_SLAP || art == Art.SLAP_STRUM || art == Art.SLAP_HARMONIC) {
             percussion.trigger(art, velocity);
             if (art == Art.PERC_TAP || art == Art.PERC_SLAP) return;
         }
-        if (!ringing.active && auxFret < 0 && (art == Art.SLIDE || art == Art.SHIFT_SLIDE)) {
+        if ((!ringing.active || !connected) && auxFret < 0 && (art == Art.SLIDE || art == Art.SHIFT_SLIDE)) {
             auxFret = Math.max(0, fret - 2);
         }
         if (ringing.active) {
@@ -813,7 +821,7 @@ final class ScoreSynth {
             strings[string].currentMidi = ringing.currentMidi;
             if (art == Art.HAMMER || art == Art.PULL || art == Art.SLIDE) {
                 for (int i = 0; i < GuitarString.MAX_PARTIALS; i++) {
-                    strings[string].amp[i] = i < ringing.numActivePartials ? Math.hypot(ringing.re[i], ringing.im[i]) : 0.0;
+                    strings[string].amp[i] = connected && i < ringing.numActivePartials ? Math.hypot(ringing.re[i], ringing.im[i]) : 0.0;
                 }
             }
         }
@@ -823,62 +831,60 @@ final class ScoreSynth {
         strings[string].trigger(fret, duration, art, auxFret, delay, velocity);
     }
 
+    void resumeGesture(int string, double elapsed) {
+        GuitarString voice = strings[string];
+        voice.gestureOffset = elapsed;
+        if (voice.currentArt == Art.TREMOLO) {
+            voice.nextRetriggerSec = 0.075 - elapsed % 0.075;
+            voice.noteDurSec = Math.max(0.01, voice.noteDurSec - elapsed);
+        }
+    }
+
     void trigger(int string, int fret, double duration, Art art, double delay, double velocity) {
         pick(string, fret, duration, art, delay, velocity, 0.0);
     }
 
     void chuck(double velocity) {
-        for (int string = 1; string <= 6; string++) strings[string].dampRate = 42.0;
+        for (int string = 1; string <= stringCount; string++) strings[string].dampRate = 42.0;
         percussion.trigger(Art.CHUCK_MUTE, velocity);
     }
 
-    double peakBeforePcm() { return Math.max(output[0].peak(), output[1].peak()); }
-
-    int nonFiniteSamples() { return output[0].nonFinite() + output[1].nonFinite(); }
-
-    void render(short[] pcm, int offset, int frames, int tailFrame, boolean metronome, int clickAge, boolean accent) {
-        for (int i = 0; i < frames; i++) {
-            double left = 0.0, right = 0.0;
-            for (int string = 1; string <= 6; string++) {
-                double signal = strings[string].renderSample();
-                if (releaseRemaining[string] > 0) {
-                    double mix = Math.min(1.0, releaseRemaining[string] / (double) releaseFrames);
-                    signal += previous[string].renderSample() * mix * mix * (3.0 - 2.0 * mix);
-                    releaseRemaining[string]--;
-                }
-                double pan = (3.5 - string) * 0.072;
-                left += signal * (1.0 - pan);
-                right += signal * (1.0 + pan);
-            }
-            double hit = percussion.renderSample();
-            left += hit;
-            right += hit;
-            double mono = 0.5 * (left + right);
-            double body = tone.process(mono + resonance.process(mono));
-            double side = (left - mono) * width;
-            if (sideDelay.length != 0) {
-                double delayed = sideDelay[sideCursor];
-                sideDelay[sideCursor] = side;
-                if (++sideCursor == sideDelay.length) sideCursor = 0;
-                side = delayed;
-            }
-            reflections.process(body + side, body - side, stereo);
-            reverb.process(stereo[0], stereo[1], stereo);
-            double gain = 0.88;
-            if (tailFrame >= 0) gain *= (sampleRate - 1.0 - tailFrame - i) / sampleRate;
-            double click = 0;
-            if (metronome && clickAge + i < sampleRate / 25) {
-                double t = (clickAge + i) / (double) sampleRate;
-                click = 0.23 * Math.sin(2 * PI * (accent ? 1000 : 700) * t) * Math.exp(-145 * t);
-            }
-            for (int ch = 0; ch < 2; ch++) {
-                double out = output[ch].process(stereo[ch] * 1.19 * gain + click);
-                if (tailFrame >= 0) {
-                    // Let the DC blocker settle to zero before the final silent frame.
-                    out *= Math.min(1.0, (sampleRate - 1 - tailFrame - i) / (double) releaseFrames);
-                }
-                pcm[2 * (offset + i) + ch] = (short) Math.round(out * 32767.0);
-            }
+    boolean hasVoices() {
+        for (int s = 1; s <= stringCount; s++) {
+            if (strings[s].active || releaseRemaining[s] > 0) return true;
         }
+        for (BodyPercVoice voice : percussion.voices) if (voice.active) return true;
+        return false;
+    }
+
+    /** Stereo output after this instrument's effects. The buffer is reused on the next call. */
+    double[] renderFrame() {
+        double left = 0.0, right = 0.0;
+        for (int string = 1; string <= stringCount; string++) {
+            double signal = strings[string].renderSample();
+            if (releaseRemaining[string] > 0) {
+                double mix = Math.min(1.0, releaseRemaining[string] / (double) releaseFrames);
+                signal += previous[string].renderSample() * mix * mix * (3.0 - 2.0 * mix);
+                releaseRemaining[string]--;
+            }
+            double pan = ((stringCount + 1) * 0.5 - string) * panStep;
+            left += signal * (1.0 - pan);
+            right += signal * (1.0 + pan);
+        }
+        double hit = percussion.renderSample();
+        left += hit;
+        right += hit;
+        double mono = 0.5 * (left + right);
+        double body = tone.process(mono + resonance.process(mono));
+        double side = (left - mono) * width;
+        if (sideDelay.length != 0) {
+            double delayed = sideDelay[sideCursor];
+            sideDelay[sideCursor] = side;
+            if (++sideCursor == sideDelay.length) sideCursor = 0;
+            side = delayed;
+        }
+        reflections.process(body + side, body - side, stereo);
+        reverb.process(stereo[0], stereo[1], stereo);
+        return stereo;
     }
 }
