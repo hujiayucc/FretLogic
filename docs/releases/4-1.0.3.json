@@ -1,0 +1,152 @@
+{
+  "en": {
+    "highlights": "Major release introducing Hi-Fi audio up to 768 kHz with exclusive USB DAC & local lossless playback, optional background playback, score projects, progressive loop practice, MIDI/MusicXML 4.0/MP3/WAV-RF64 export, 7-group cross-measure techniques, per-measure layered instruments, low-confidence transcription review, and resumable AI checkpoints with OAuth & provider plans.",
+    "feat": [
+      "**audio** Hi-Fi output up to `768 kHz` (`16`/`24`/`32`-bit PCM & float), exclusive **USB DAC** (`UAC1`/`UAC2`, `libusb 1.0.30`), local lossless playback (WAV/FLAC via `libFLAC 1.5.0`, experimental DSD), wireless & 3 synth presets, live output routing, and USB buffer/safety diagnostics",
+      "**media** Android **`MediaSession`** system media notifications / Music Island and optional background playback (`mediaPlayback` foreground service, disabled by default)",
+      "**score** Score projects (`.zip` with local media, clip-only export & audio relink), autosave & draft recovery, sanitized shared references, and **Redo**",
+      "**practice** Progressive `A-B` loop-ramp practice (start/target BPM, loops per speed, BPM step, optional dual-track with original audio)",
+      "**export** Multi-format export (**MIDI**, **MusicXML 4.0**, **MP3** via `jump3r 1.0.5`, high-res **WAV/RF64**) with compatibility checks and progress display",
+      "**tab** 7 guitar technique groups & cross-measure technique editing/rendering, even TAB string spacing, and improved harmonic pitch handling",
+      "**instruments** Per-measure instrument assignments and layered multi-instrument playback & WAV export on a shared clock",
+      "**transcribe** Measure-level low-confidence review (confidence/score sorting, checked toggle, quick jump), conflict review with undo across recomputation, refined dual-track sync, and GuitarSet benchmark",
+      "**ai** Encrypted resumable checkpoints, segmented continuation, missing-measure readback, OpenAI Responses background mode, collapsible Markdown stream preview, ChatGPT & OpenRouter OAuth, provider plans (Poe, NanoGPT, Mistral, MiniMax, Ollama Cloud, Hugging Face, etc.), repair image privacy toggle, EXIF image transport, cross-page validation, redacted diagnostics, and optional USB GitHub Copilot bridge (`scripts/copilot/`)"
+    ],
+    "fix": [
+      "**audio** Stabilize pitch, sustain, damping, and headroom across sample rates; preserve active voices on rate switches; apply post-metronome output protection; refine all 5 instrument voices, written bass pitches, and tied notes",
+      "**score** Unify editor state, retain manual edits across Audio-to-TAB recomputation, and add read-only recovery mode (raw data export & safe backup reset) for unreadable local data",
+      "**license** Expose all 6 bundled audio/transcription open-source licenses (`Basic Pitch`, `ONNX Runtime`, `SpeexDSP`, `Jump3r / LAME`, `libusb`, `libFLAC`) with localized versions offline in-app, and regenerate all 12 website CJK Noto WOFF2 font subsets"
+    ],
+    "perf": [
+      "**app** Split UI and audio components and add isolated `profile` build & frame-profiling scripts for playback and review benchmarks"
+    ],
+    "other": [
+      "**ci** Add `quality.yml` CI gate (5-module JVM tests, 4-module Lint, 0 Kotlin warnings, audio license / 16 KB ELF / web font checks, GuitarSet metrics), bilingual GitHub issue templates, and synced `AGENTS.md`, 6-language `README`/`CONTRIBUTING`, and showcase website"
+    ]
+  },
+  "zh-Hans": {
+    "highlights": "本次大版本带来最高 768 kHz Hi-Fi 输出与独占 USB DAC / 本地无损播放、可选后台播放、曲谱项目与分段循环提速练习、MIDI/MusicXML 4.0/MP3/WAV-RF64 导出、7 大类跨小节技法与分小节多层乐器、小节级转谱复核，以及加密可续传 AI 检查点与 OAuth / 厂商套餐支持。",
+    "feat": [
+      "**audio** 最高 `768 kHz`（`16`/`24`/`32` 位 PCM 与浮点）Hi-Fi 输出、独占 **USB DAC**（`UAC1`/`UAC2`，`libusb 1.0.30`）、本地无损播放（`libFLAC 1.5.0` WAV/FLAC 与实验性 DSD）、无线与 3 档合成预设、实时输出路由及 USB 缓冲/安全诊断",
+      "**media** Android **`MediaSession`** 系统媒体通知/音乐岛与可选后台播放（`mediaPlayback` 前台服务，默认关闭）",
+      "**score** 曲谱项目（含本地媒体的 `.zip`、选段音频裁剪打包与失效原声重连）、自动保存与草稿恢复、分享引用净化及**重做 (Redo)**",
+      "**practice** 分段 `A-B` 循环提速练习（起始/目标 BPM、每档循环次数、步进增量，支持伴随原声双轨练习）",
+      "**export** 多格式导出（**MIDI**、**MusicXML 4.0**、`jump3r 1.0.5` **MP3**、高解析 **WAV/RF64**），支持前置兼容性检查与导出进度显示",
+      "**tab** 7 大类吉他演奏技法与跨小节技法编辑/渲染、均匀六线谱弦距及泛音音高处理优化",
+      "**instruments** 分小节乐器配置与共享时钟下的多层乐器同时播放及 WAV 导出",
+      "**transcribe** 小节级低置信度复核（置信度/曲谱排序、已核对标记、快速跳转）、实时重算冲突复核与撤销、双轨同步优化及 GuitarSet 回归基准",
+      "**ai** 加密可续传检查点、分段续写、缺漏小节定向补读、OpenAI Responses 后台模式、可折叠 Markdown 流式预览、ChatGPT / OpenRouter OAuth、厂商套餐（Poe、NanoGPT、Mistral、MiniMax、Ollama Cloud、Hugging Face 等）、修谱图片隐私开关、EXIF 原图传输、跨页校验、脱敏诊断及可选本地 USB GitHub Copilot 桥接（`scripts/copilot/`）"
+    ],
+    "fix": [
+      "**audio** 稳定跨采样率音高、延音、阻尼与余量，切换采样率保留发声中音色，节拍器混音后施加输出保护，并精调五种音色、记谱贝斯音高与连音",
+      "**score** 统一编辑器状态、实时重算保留手动编辑，并为不可读本地数据新增只读恢复模式（支持原始数据导出与保留备份后重置）",
+      "**license** 应用内离线完整展示全部 6 份音频/转谱开源许可（`Basic Pitch`、`ONNX Runtime`、`SpeexDSP`、`Jump3r / LAME`、`libusb`、`libFLAC`）及 6 语版本号，并重制全部 12 套官网 CJK Noto WOFF2 字体子集"
+    ],
+    "perf": [
+      "**app** 拆分界面与音频组件，新增隔离 `profile` 构建与帧率分析脚本用于播放及复核基准测试"
+    ],
+    "other": [
+      "**ci** 新增 `quality.yml` CI 门禁（5 模块单测、4 模块 Lint、0 Kotlin 警告、音频许可/16 KB ELF/官网字体校验、GuitarSet 指标）、中英双语 Issue 模板，并同步 `AGENTS.md`、6 语言 `README`/`CONTRIBUTING` 与官网"
+    ]
+  },
+  "zh-Hant": {
+    "highlights": "本次大版本帶來最高 768 kHz Hi-Fi 輸出與獨佔 USB DAC / 本機無損播放、選用背景播放、曲譜專案與分段循環提速練習、MIDI/MusicXML 4.0/MP3/WAV-RF64 匯出、7 大類跨小節技法與分小節多層樂器、小節級轉譜覆核，以及加密可續傳 AI 檢查點與 OAuth / 廠商方案支援。",
+    "feat": [
+      "**audio** 最高 `768 kHz`（`16`/`24`/`32` 位元 PCM 與浮點）Hi-Fi 輸出、獨佔 **USB DAC**（`UAC1`/`UAC2`，`libusb 1.0.30`）、本機無損播放（`libFLAC 1.5.0` WAV/FLAC 與實驗性 DSD）、無線與 3 檔合成預設、即時輸出路由及 USB 緩衝/安全診斷",
+      "**media** Android **`MediaSession`** 系統媒體通知/音樂島與選用背景播放（`mediaPlayback` 前景服務，預設關閉）",
+      "**score** 曲譜專案（含本機媒體的 `.zip`、選段音訊裁剪打包與失效原聲重連）、自動儲存與草稿復原、分享參照淨化及**重做 (Redo)**",
+      "**practice** 分段 `A-B` 循環提速練習（起始/目標 BPM、每檔循環次數、步進增量，支援伴隨原聲雙軌練習）",
+      "**export** 多格式匯出（**MIDI**、**MusicXML 4.0**、`jump3r 1.0.5` **MP3**、高解析 **WAV/RF64**），支援前置相容性檢查與匯出進度顯示",
+      "**tab** 7 大類吉他演奏技法與跨小節技法編輯/繪製、均勻六線譜弦距及泛音音高處理最佳化",
+      "**instruments** 分小節樂器設定與共享時脈下的多層樂器同時播放及 WAV 匯出",
+      "**transcribe** 小節級低信心度覆核（信心度/曲譜排序、已核對標記、快速跳轉）、即時重算衝突覆核與復原、雙軌同步最佳化及 GuitarSet 回歸基準",
+      "**ai** 加密可續傳檢查點、分段續寫、缺漏小節定向補讀、OpenAI Responses 背景模式、可摺疊 Markdown 串流預覽、ChatGPT / OpenRouter OAuth、廠商方案（Poe、NanoGPT、Mistral、MiniMax、Ollama Cloud、Hugging Face 等）、修譜圖片隱私開關、EXIF 原圖傳輸、跨頁校驗、去識別化診斷及選用本機 USB GitHub Copilot 橋接（`scripts/copilot/`）"
+    ],
+    "fix": [
+      "**audio** 穩定跨取樣率音高、延音、阻尼與餘量，切換取樣率保留發聲中音色，節拍器混音後施加輸出保護，並精調五種音色、記譜貝斯音高與連結線",
+      "**score** 統一編輯器狀態、即時重算保留手動編輯，並為無法讀取的本機資料新增唯讀復原模式（支援原始資料匯出與保留備份後重設）",
+      "**license** 應用程式內離線完整顯示全部 6 份音訊/轉譜開源授權（`Basic Pitch`、`ONNX Runtime`、`SpeexDSP`、`Jump3r / LAME`、`libusb`、`libFLAC`）及 6 語版本號，並重製全部 12 套官網 CJK Noto WOFF2 字型子集"
+    ],
+    "perf": [
+      "**app** 拆分介面與音訊元件，新增隔離 `profile` 建置與幀率分析腳本用於播放及覆核基準測試"
+    ],
+    "other": [
+      "**ci** 新增 `quality.yml` CI 門禁（5 模組單元測試、4 模組 Lint、0 Kotlin 警告、音訊授權/16 KB ELF/官網字型驗證、GuitarSet 指標）、中英雙語 Issue 範本，並同步 `AGENTS.md`、6 語言 `README`/`CONTRIBUTING` 與官網"
+    ]
+  },
+  "ja": {
+    "highlights": "最大 768 kHz Hi-Fi 出力と排他 USB DAC・ローカルロスレス再生、任意のバックグラウンド再生、スコアプロジェクト、段階的ループ練習、MIDI/MusicXML 4.0/MP3/WAV-RF64 書き出し、7 系統の小節またぎ奏法と小節別レイヤー楽器、低信頼度採譜レビュー、暗号化レジューム対応 AI チェックポイントおよび OAuth・各社プランを導入した大型アップデートです。",
+    "feat": [
+      "**audio** 最大 `768 kHz`（`16`/`24`/`32`-bit PCM・Float）Hi-Fi 出力、排他 **USB DAC**（`UAC1`/`UAC2`、`libusb 1.0.30`）、ローカルロスレス再生（`libFLAC 1.5.0` WAV/FLAC・実験的 DSD）、ワイヤレス＆ 3 段階シンセプリセット、リアルタイム出力ルート表示、USB バッファ・安全診断",
+      "**media** Android **`MediaSession`** システムメディア通知・ミュージックアイランドと任意のバックグラウンド再生（`mediaPlayback` フォアグラウンドサービス、初期設定オフ）",
+      "**score** スコアプロジェクト（ローカルメディア同梱 `.zip`・採譜区間のみ出力・音声再リンク）、自動保存・下書き復元、共有参照サニタイズ、**やり直し（Redo）**",
+      "**practice** 段階的 `A-B` ループ速度アップ練習（開始/目標 BPM、速度別周回数、BPM 増分、任意の原曲デュアルトラック併用）",
+      "**export** マルチフォーマット書き出し（**MIDI**、**MusicXML 4.0**、`jump3r 1.0.5` **MP3**、高解像度 **WAV/RF64**）、互換性事前チェックと進捗表示",
+      "**tab** 7 系統のギター奏法と小節をまたぐ奏法編集・描画、均等な TAB 弦間隔、ハーモニクス音高処理の改善",
+      "**instruments** 小節別楽器割り当てと共通クロックによる複数楽器レイヤー再生・WAV 書き出し",
+      "**transcribe** 小節単位の低信頼度レビュー（信頼度/譜面順切替、確認済みマーク、前後ジャンプ）、再計算時の競合レビューと元に戻す機能、デュアルトラック同期改善、GuitarSet ベンチマーク",
+      "**ai** 暗号化レジュームチェックポイント、分割継続生成、欠落小節再読取、OpenAI Responses バックグラウンドモード、折りたたみ式 Markdown ストリームプレビュー、ChatGPT・OpenRouter OAuth、各社プラン（Poe、NanoGPT、Mistral、MiniMax、Ollama Cloud、Hugging Face 等）、修正時の画像送信プライバシー切替、EXIF 画像送信、ページ間検証、秘匿マスク診断、任意のローカル USB GitHub Copilot ブリッジ（`scripts/copilot/`）"
+    ],
+    "fix": [
+      "**audio** サンプルレート間の音高・サステイン・減衰・ヘッドルームを安定化し、切替時も発音中ボイスを維持。メトロノーム後段の出力保護と 5 音色・ベース記譜音高・タイ音符を改善",
+      "**score** エディタ状態を統合し音声→TAB 再計算時も手動編集を保持。読込不可のローカルデータ向けに読み取り専用リカバリ（元データ書き出し・バックアップ付き初期化）を追加",
+      "**license** 全 6 種の音声・採譜オープンソースライセンス（`Basic Pitch`、`ONNX Runtime`、`SpeexDSP`、`Jump3r / LAME`、`libusb`、`libFLAC`）と 6 言語バージョン表記をアプリ内オフライン公開し、公式サイト向け CJK Noto WOFF2 フォント 12 種を再生成"
+    ],
+    "perf": [
+      "**app** UI と音声コンポーネントを分離し、再生・レビュー計測用の独立 `profile` ビルドとフレームプロファイリングスクリプトを追加"
+    ],
+    "other": [
+      "**ci** `quality.yml` CI ゲート（5 モジュール JVM テスト、4 モジュール Lint、Kotlin 警告 0 件、音声ライセンス・16 KB ELF・Web フォント検証、GuitarSet 指標）、中英バイリンガル Issue テンプレートを追加し、`AGENTS.md`・6 言語 `README`/`CONTRIBUTING`・公式サイトを同期"
+    ]
+  },
+  "es": {
+    "highlights": "Gran actualización con salida Hi-Fi hasta 768 kHz, USB DAC exclusivo y reproducción local sin pérdida, reproducción en segundo plano opcional, proyectos de partitura, práctica progresiva en bucle, exportación MIDI/MusicXML 4.0/MP3/WAV-RF64, 7 grupos de técnicas entre compases, instrumentos multicapa por compás, revisión de baja confianza y puntos de control de IA reanudables con OAuth y planes.",
+    "feat": [
+      "**audio** Salida Hi-Fi hasta `768 kHz` (PCM `16`/`24`/`32` bits y flotante), **USB DAC** exclusivo (`UAC1`/`UAC2`, `libusb 1.0.30`), reproducción local sin pérdida (WAV/FLAC con `libFLAC 1.5.0`, DSD experimental), preajustes inalámbricos y 3 de síntesis, ruta de salida en vivo y diagnóstico USB de búfer/seguridad",
+      "**media** Notificaciones multimedia / Isla Musical con Android **`MediaSession`** y reproducción en segundo plano opcional (servicio en primer plano `mediaPlayback`, desactivado por defecto)",
+      "**score** Proyectos de partitura (`.zip` con medios locales, exportación de recorte y revinculación de audio), autoguardado y recuperación de borradores, saneamiento de referencias compartidas y **Rehacer (Redo)**",
+      "**practice** Práctica progresiva en bucle `A-B` (BPM inicial/objetivo, vueltas por velocidad, incremento de BPM y modo opcional de doble pista con audio original)",
+      "**export** Exportación multiformato (**MIDI**, **MusicXML 4.0**, **MP3** con `jump3r 1.0.5`, **WAV/RF64** de alta resolución) con comprobaciones de compatibilidad e indicador de progreso",
+      "**tab** 7 grupos de técnicas de guitarra y edición/renderizado entre compases, espaciado uniforme de cuerdas TAB y mejor manejo de armónicos",
+      "**instruments** Asignación de instrumentos por compás y reproducción/exportación WAV multicapa sincronizada en un reloj compartido",
+      "**transcribe** Revisión de baja confianza por compás (orden por confianza/partitura, marca de revisado, salto rápido), revisión de conflictos con deshacer tras recálculos, sincronización refinada de doble pista y benchmark GuitarSet",
+      "**ai** Puntos de control cifrados y reanudables, continuación por segmentos, relectura de compases faltantes, modo en segundo plano de OpenAI Responses, vista previa Markdown plegable, OAuth de ChatGPT y OpenRouter, planes de proveedores (Poe, NanoGPT, Mistral, MiniMax, Ollama Cloud, Hugging Face, etc.), control de privacidad de imágenes al reparar, transporte EXIF, validación entre páginas, diagnósticos censurados y puente USB opcional de GitHub Copilot (`scripts/copilot/`)"
+    ],
+    "fix": [
+      "**audio** Estabiliza afinación, sustain, amortiguación y margen dinámico entre frecuencias de muestreo; conserva voces activas al cambiar frecuencia; protege la salida tras el metrónomo y refina las 5 voces, el bajo escrito y las ligaduras",
+      "**score** Unifica el estado del editor, conserva ediciones manuales al recalcular audio a tablatura y añade modo de recuperación de solo lectura (exportación de datos originales y reinicio seguro con copia) para datos locales ilegibles",
+      "**license** Muestra sin conexión dentro de la app las 6 licencias de audio/transcripción (`Basic Pitch`, `ONNX Runtime`, `SpeexDSP`, `Jump3r / LAME`, `libusb`, `libFLAC`) con versiones en 6 idiomas y regenera los 12 subconjuntos WOFF2 Noto CJK del sitio web"
+    ],
+    "perf": [
+      "**app** Separa componentes de interfaz y audio y añade compilación `profile` aislada junto con scripts de perfilado de fotogramas para pruebas de reproducción y revisión"
+    ],
+    "other": [
+      "**ci** Añade la puerta CI `quality.yml` (pruebas JVM en 5 módulos, Lint en 4 módulos, 0 advertencias Kotlin, comprobaciones de licencias de audio / ELF de 16 KB / fuentes web y métricas GuitarSet), plantillas bilingües de issues y sincronización de `AGENTS.md`, `README`/`CONTRIBUTING` en 6 idiomas y el sitio web"
+    ]
+  },
+  "ko": {
+    "highlights": "최대 768 kHz Hi-Fi 출력과 단독 USB DAC·로컬 무손실 재생, 선택적 백그라운드 재생, 악보 프로젝트, 점진적 루프 연습, MIDI/MusicXML 4.0/MP3/WAV-RF64 내보내기, 7개 주법 그룹·마디 간 주법 및 마디별 다중 악기, 저신뢰도 채보 검토, 암호화 이어하기 AI 체크포인트와 OAuth·구독 플랜을 도입한 대규모 업데이트입니다.",
+    "feat": [
+      "**audio** 최대 `768 kHz`(`16`/`24`/`32`비트 PCM·부동소수점) Hi-Fi 출력, 단독 **USB DAC**(`UAC1`/`UAC2`, `libusb 1.0.30`), 로컬 무손실 재생(`libFLAC 1.5.0` WAV/FLAC 및 실험적 DSD), 무선 및 3단계 신스 프리셋, 실시간 출력 경로 표시, USB 버퍼·안전 진단",
+      "**media** Android **`MediaSession`** 시스템 미디어 알림/뮤직 아일랜드 및 선택적 백그라운드 재생(`mediaPlayback` 포그라운드 서비스, 기본 비활성화)",
+      "**score** 악보 프로젝트(로컬 미디어 포함 `.zip`, 구간 클립 내보내기 및 오디오 재연결), 자동 저장 및 초안 복구, 공유 참조 정리, **다시 실행(Redo)**",
+      "**practice** 점진적 `A-B` 루프 가속 연습(시작/목표 BPM, 속도별 반복 횟수, BPM 증가 폭, 선택적 원곡 듀얼 트랙 연습)",
+      "**export** 다중 포맷 내보내기(**MIDI**, **MusicXML 4.0**, `jump3r 1.0.5` **MP3**, 고해상도 **WAV/RF64**), 사전 호환성 검사 및 진행률 표시",
+      "**tab** 7개 기타 주법 그룹 및 마디를 넘나드는 주법 편집/렌더링, 균등한 타브 줄 간격, 하모닉스 음정 처리 개선",
+      "**instruments** 마디별 악기 지정 및 공유 클럭 기반 다중 악기 레이어 재생·WAV 내보내기",
+      "**transcribe** 마디별 저신뢰도 검토(신뢰도/악보 순 정렬, 확인 완료 토글, 빠른 이동), 재계산 시 수동 편집 보존 및 충돌 검토·실행 취소, 듀얼 트랙 동기화 개선, GuitarSet 벤치마크",
+      "**ai** 암호화 이어하기 체크포인트, 분할 이어쓰기, 누락 마디 재판독, OpenAI Responses 백그라운드 모드, 접이식 Markdown 스트리밍 미리보기, ChatGPT·OpenRouter OAuth, 공급자 플랜(Poe, NanoGPT, Mistral, MiniMax, Ollama Cloud, Hugging Face 등), 수정 시 이미지 전송 프라이버시 토글, EXIF 이미지 전송, 페이지 간 검증, 마스킹 오류 진단, 선택적 로컬 USB GitHub Copilot 브리지(`scripts/copilot/`)"
+    ],
+    "fix": [
+      "**audio** 샘플 레이트 전반의 음정·서스테인·감쇠·헤드룸을 안정화하고 전환 중 재생 음을 유지하며 메트로놈 믹스 후 출력 보호를 적용하고 5종 악기 음색·베이스 기보 음정·붙임줄을 정교화",
+      "**score** 편집기 상태를 통합하고 오디오→타브 재계산 중 수동 편집을 유지하며 읽을 수 없는 로컬 데이터용 읽기 전용 복구 모드(원본 내보내기 및 백업 후 초기화) 추가",
+      "**license** 내장 오디오·채보 오픈소스 라이선스 6종(`Basic Pitch`, `ONNX Runtime`, `SpeexDSP`, `Jump3r / LAME`, `libusb`, `libFLAC`)과 6개 언어 버전을 앱 내 오프라인 공개하고 웹사이트 CJK Noto WOFF2 글꼴 12종 재생성"
+    ],
+    "perf": [
+      "**app** UI와 오디오 컴포넌트를 분리하고 재생·검토 벤치마크용 독립 `profile` 빌드 및 프레임 프로파일링 스크립트 추가"
+    ],
+    "other": [
+      "**ci** `quality.yml` CI 게이트(5개 모듈 JVM 테스트, 4개 모듈 Lint, Kotlin 경고 0건, 오디오 라이선스·16 KB ELF·웹 글꼴 검사, GuitarSet 지표), 이중 언어 GitHub 이슈 템플릿 추가 및 `AGENTS.md`·6개 언어 `README`/`CONTRIBUTING`·공식 웹사이트 동기화"
+    ]
+  }
+}
