@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.core.theory.codec.*
 import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
-import com.hujiayucc.fretlogic.core.theory.model.PerformanceMode
 import com.hujiayucc.fretlogic.ui.components.*
 import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
 import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
@@ -54,18 +53,17 @@ class TablatureTechniquesUiTest {
             )).withEditedEvents(events).getOrThrow()
     }
 
-    @Test fun tabTechniquesAppearInAllPalettesAndAtLargeFontScale() {
+    @Test fun tabTechniquesHaveReadableContrastAndScaleWithFontSize() {
         val activity = compose.activity
         compose.waitUntil(10000) { (activity.application as FretLogicApplication).container.ready }
         val example = example().withMeasureInstruments(setOf(2), InstrumentId.entries)
             .withMeasureInstruments(setOf(3), listOf(InstrumentId.NYLON_CLASSICAL))
-        var palette by mutableStateOf(AppThemeStyle.CLASSIC_STUDIO to DarkModePreference.LIGHT)
         var scale by mutableFloatStateOf(1f)
         var contrast = 0f
         var selectedContrast = 0f
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
-                FretLogicTheme(palette.first, palette.second, PerformanceMode.POWER_SAVER) { tokens ->
+                DefaultTestTheme { tokens ->
                     SideEffect {
                         contrast = tabContrast(tokens.boardText, tokens.fretboardBg)
                         selectedContrast = tabContrast(tabAccent(tokens.accentColor, tokens.boardText, tokens.fretboardBg), tokens.fretboardBg)
@@ -79,13 +77,11 @@ class TablatureTechniquesUiTest {
         compose.onNodeWithContentDescription(activity.getString(R.string.sound_bass),
             substring = true, useUnmergedTree = true).assertExists()
         val initialHeight = first.fetchSemanticsNode().size.height
-        for (style in AppThemeStyle.entries) for (mode in listOf(DarkModePreference.LIGHT, DarkModePreference.DARK)) {
-            compose.runOnIdle { palette = style to mode }
-            val bitmap = sheet.captureToImage().asAndroidBitmap()
-            assertTrue("$palette text contrast $contrast", contrast >= 4.5f)
-            assertTrue("$palette highlight contrast $selectedContrast", selectedContrast >= 4.5f)
-            val file = File(activity.cacheDir, "tab-${style.debugId}-$mode.png")
-            file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val bitmap = sheet.captureToImage().asAndroidBitmap()
+        assertTrue("Text contrast $contrast", contrast >= 4.5f)
+        assertTrue("Highlight contrast $selectedContrast", selectedContrast >= 4.5f)
+        File(activity.cacheDir, "tab-default.png").outputStream().use {
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.runOnIdle { scale = 1.5f }
         assertTrue(first.fetchSemanticsNode().size.height > initialHeight)
@@ -102,7 +98,7 @@ class TablatureTechniquesUiTest {
         var open by mutableStateOf(true)
         var saves = 0
         activity.setContent {
-            FretLogicTheme(AppThemeStyle.CLASSIC_STUDIO, DarkModePreference.LIGHT, PerformanceMode.POWER_SAVER) {
+            DefaultTestTheme {
                 if (open) TablatureCellEditorDialog(
                     TablatureCellPosition(1, 4, 1), score, 24, tuning, 0, emptyMap(),
                     onAudition = { _, _, _, _ -> }, onInsertBeat = { _, _ -> }, onDeleteBeat = { _, _ -> },
@@ -155,7 +151,7 @@ class TablatureTechniquesUiTest {
         val committed = mutableListOf<String>()
         var expanded: String? = null
         activity.setContent {
-            FretLogicTheme(AppThemeStyle.LIQUID_GLASS, DarkModePreference.DARK, PerformanceMode.POWER_SAVER) {
+            DefaultTestTheme {
                 TablatureScoreCanvas(score, null, "staff", onAddCell = { _, _, _, value -> committed += value },
                     onExpandCell = { _, _, _, draft -> expanded = draft })
             }

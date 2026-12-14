@@ -55,7 +55,7 @@ class ScoreRepairTest {
         assertEquals(4, payload.getValue("ticksPerBeat").jsonPrimitive.int)
         val response = """{"repairs":[{"index":2,"notes":[[0,6,1,"PICK"]]},
             {"index":3,"notes":[[4,2,6,"SLIDE"],[4,4,2]]},{"index":4,"notes":[]}]}"""
-        val result = applyScoreRepairs(draft, parseScoreObject(response), emptyList())
+        val result = applyScoreRepairs(draft, parseScoreObject(response), emptyList(), withImages = true)
         assertEquals(listOf(2, 3), result.changedPositions)
         val preview = (result.score as ConvertedScore.Tab).preview
         val score = preview.score
@@ -121,7 +121,7 @@ class ScoreRepairTest {
             """{"repairs":[{"index":1,"chords":["Am"]}]}"""
         }
         assertFailsWith<ScoreIssue> { converter.repair(draft, emptyList()) }
-        assertEquals(7, calls)
+        assertEquals(2, calls)
         assertEquals(listOf("C", "G"), draft.symbols)
     }
 
@@ -175,5 +175,53 @@ class ScoreRepairTest {
             ),
             updatedNotes
         )
+    }
+
+    @Test fun draftOnlyRepairCannotFillAnUnknownMeasureOrRetry() = runBlocking {
+        var calls = 0
+        val converter = ScoreConverter({ config }, pause = { fail("unexpected retry") }) { _, _, _ ->
+            calls++
+            """{"repairs":[{"index":2,"notes":[]}]}"""
+        }
+        assertFailsWith<ScoreIssue> { converter.repair(tab(), emptyList()) }
+        assertEquals(1, calls)
+    }
+
+    @Test fun explicitMoveTransfersAttributesAndRejectsDuplicateSource() {
+        val draft = tab()
+        val move = """{"tick":2,"string":3,"fret":5,"art":"PICK","fromTick":0,"fromString":1}"""
+        fun change(items: String) = applyScoreRepairs(draft,
+            parseScoreObject("""{"repairs":[{"index":1,"notes":[$items]}]}"""), emptyList())
+        val result = change(move).score as ConvertedScore.Tab
+        assertEquals(0.71f, result.preview.score.events.first { it.notes.isNotEmpty() }.notes.single().velocity)
+        assertFailsWith<ScoreIssue> { change("$move,[0,1,2]") }
+    }
+
+    @Test fun repairImageAndDraftReachAllFourProtocolsWithoutTranscriptionFallback() = runBlocking {
+        for (protocol in listOf(ScoreApiConfig.PROTOCOL_OPENAI_CHAT, ScoreApiConfig.PROTOCOL_OPENAI_RESPONSES,
+            ScoreApiConfig.PROTOCOL_ANTHROPIC, ScoreApiConfig.PROTOCOL_GEMINI)) {
+            val settings = ScoreApiConfig("https://relay.example/v1", "k", "m", apiProtocol = protocol)
+            val converter = ScoreConverter({ settings }, pause = {}) { _, body, _ ->
+                assertTrue("AQID" in body && "G7" in body && "supplied score images" in body)
+                assertFalse("Transcribe the supplied" in body)
+                """{"repairs":[]}"""
+            }
+            converter.repair(ConvertedScore.Chords(listOf("G7")), emptyList(),
+                referenceImages = ScoreSource.Images(1) { byteArrayOf(1,2,3) })
+        }
+    }
+
+    @Test fun unmatchedImageBoundariesSendOneCombinedRequestAndKeepDraftLayout() = runBlocking {
+        val draft = ConvertedScore.Chords(listOf("C", "G"), listOf(1, 2))
+        var calls = 0
+        val converter = ScoreConverter({ config }, pause = {}) { _, body, _ ->
+            calls++
+            assertTrue("AQID" in body)
+            """{"repairs":[{"index":2,"chords":["G7"]}]}"""
+        }
+        val repaired = converter.repair(draft, emptyList(),
+            referenceImages = ScoreSource.Images(1) { byteArrayOf(1, 2, 3) })
+        assertEquals(1, calls)
+        assertEquals(draft.pageEnds, (repaired.score as ConvertedScore.Chords).pageEnds)
     }
 }

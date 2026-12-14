@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.debug
 
 import android.content.Intent
 import com.hujiayucc.fretlogic.BuildConfig
+import com.hujiayucc.fretlogic.data.WorkbenchPreferences
 
 /**
  * Debug-only launch configuration parsed from `am start` Intent extras.
@@ -65,7 +66,10 @@ data class DebugLaunchConfig(
                 } else {
                     null
                 },
-                theme = intent.getStringExtra(EXTRA_THEME),
+                theme = when (val theme = intent.getStringExtra(EXTRA_THEME)) {
+                    "default" -> WorkbenchPreferences().theme.debugId
+                    else -> theme
+                },
                 darkMode = intent.getStringExtra(EXTRA_DARK_MODE),
                 labelMode = intent.getStringExtra(EXTRA_LABEL_MODE),
                 fret = intent.getIntExtra(EXTRA_FRET, -1).takeIf { it in 1..15 }

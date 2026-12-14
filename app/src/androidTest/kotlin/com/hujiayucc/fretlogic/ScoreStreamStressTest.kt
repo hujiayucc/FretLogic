@@ -19,10 +19,6 @@ import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.data.ScoreImportMode
 import com.hujiayucc.fretlogic.data.WorkbenchStore
 import com.hujiayucc.fretlogic.ui.score.ScoreImportDialog
-import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
-import com.hujiayucc.fretlogic.ui.theme.DarkModePreference
-import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
-import com.hujiayucc.fretlogic.core.theory.model.PerformanceMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -101,8 +97,7 @@ class ScoreStreamStressTest {
                 launch.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 val open = mutableStateOf(true)
                 launch.activity.setContent {
-                    FretLogicTheme(AppThemeStyle.CLASSIC_STUDIO, DarkModePreference.LIGHT,
-                        PerformanceMode.POWER_SAVER, glassMotion = false) {
+                    DefaultTestTheme {
                         if (open.value) ScoreImportDialog(container, { open.value = false }, result::set,
                             { error("Unexpected TAB") }, converter)
                     }

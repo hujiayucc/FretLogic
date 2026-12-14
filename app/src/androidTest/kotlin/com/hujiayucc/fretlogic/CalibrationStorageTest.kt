@@ -2,13 +2,38 @@ package com.hujiayucc.fretlogic
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hujiayucc.fretlogic.core.score.ScoreApiConfig
+import com.hujiayucc.fretlogic.core.score.ScorePlan
 import com.hujiayucc.fretlogic.core.score.ScoreApiConfigStore
 import java.io.File
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
+import androidx.core.net.toUri
+import java.net.Socket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class CalibrationStorageTest {
+    @Test fun planProfilesNeverReplaceTheApiKeyAndClearTogether() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun credential(plan: ScorePlan) = "test." + plan.name.padEnd(32, 'x')
+        val alias = "score-profiles-${UUID.randomUUID()}"
+        val store = ScoreApiConfigStore(context, alias)
+        try {
+            store.save(ScoreApiConfig("https://example.invalid", "ordinary", "m"))
+            ScorePlan.entries.forEach { store.save(it.config(credential(it), "m")) }
+            val reopened = ScoreApiConfigStore(context, alias)
+            assertEquals("ordinary", reopened.apiSettings()?.apiKey)
+            ScorePlan.entries.forEach { assertEquals(credential(it), reopened.apiSettings(it)?.apiKey) }
+            reopened.save(ScoreApiConfig("https://example.invalid", "", "m"))
+            assertEquals("ordinary", store.read()?.apiKey)
+        } finally {
+            store.clear()
+        }
+        ScorePlan.entries.forEach { assertNull(store.apiSettings(it)) }
+    }
+
     @Test fun configurationRoundTripsInKeystoreAndCanBeRemoved() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val alias = "score-calibration-test-${UUID.randomUUID()}"
@@ -47,6 +72,39 @@ class CalibrationStorageTest {
             assertNull(second.read())
         } finally {
             first.clear()
+        }
+    }
+
+    @Test fun declinedBrowserAuthorizationLeavesApiSettingsIntact() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ScoreApiConfigStore(context, "score-login-test-${UUID.randomUUID()}")
+        try {
+            store.save(ScoreApiConfig("http://localhost/v1", "", "local-model"))
+            var opened = false
+            val result = runCatching {
+                store.chatGpt.signIn("Test") { url ->
+                    val uri = url.toUri()
+                    assertEquals("auth.openai.com", uri.host)
+                    assertEquals("S256", uri.getQueryParameter("code_challenge_method"))
+                    val callback = requireNotNull(uri.getQueryParameter("redirect_uri")).toUri()
+                    assertEquals("127.0.0.1", callback.host)
+                    val state = requireNotNull(uri.getQueryParameter("state"))
+                    opened = true
+                    launch(Dispatchers.IO) {
+                        Socket("127.0.0.1", callback.port).use { socket ->
+                            socket.getOutputStream().write(
+                                "GET /auth/callback?error=access_denied&state=$state HTTP/1.1\r\n\r\n".encodeToByteArray()
+                            )
+                        }
+                    }
+                }
+            }
+            assertTrue(opened)
+            assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+            assertNull(store.chatGpt.activeClient())
+            assertEquals("local-model", store.read()?.model)
+        } finally {
+            store.clear()
         }
     }
 }

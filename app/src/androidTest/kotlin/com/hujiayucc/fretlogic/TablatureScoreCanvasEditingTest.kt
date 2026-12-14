@@ -17,11 +17,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureChordMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
-import com.hujiayucc.fretlogic.core.theory.model.PerformanceMode
 import com.hujiayucc.fretlogic.ui.components.TablatureScoreCanvas
-import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
-import com.hujiayucc.fretlogic.ui.theme.DarkModePreference
-import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,7 +50,7 @@ class TablatureScoreCanvasEditingTest {
         var editedScore by mutableStateOf(score)
         var addedCell by mutableStateOf<Triple<Int, Int, Int>?>(null)
         compose.activity.setContent {
-            FretLogicTheme(AppThemeStyle.CLASSIC_STUDIO, DarkModePreference.LIGHT, PerformanceMode.POWER_SAVER) {
+            DefaultTestTheme {
                 Box(Modifier) {
                     TablatureScoreCanvas(
                         score = editedScore,
@@ -124,7 +120,7 @@ class TablatureScoreCanvasEditingTest {
         )
         var requestedChord by mutableStateOf<Pair<Int, Int>?>(null)
         compose.activity.setContent {
-            FretLogicTheme(AppThemeStyle.CLASSIC_STUDIO, DarkModePreference.LIGHT, PerformanceMode.POWER_SAVER) {
+            DefaultTestTheme {
                 Box(Modifier) {
                     TablatureScoreCanvas(
                         score = score,
@@ -177,7 +173,7 @@ class TablatureScoreCanvasEditingTest {
         var openedCell = false
         var openedChord = false
         compose.activity.setContent {
-            FretLogicTheme(AppThemeStyle.CLASSIC_STUDIO, DarkModePreference.LIGHT, PerformanceMode.POWER_SAVER) {
+            DefaultTestTheme {
                 Box(Modifier) {
                     TablatureScoreCanvas(
                         score = score,
@@ -226,7 +222,7 @@ class TablatureScoreCanvasEditingTest {
         var selectedBar by mutableStateOf<Int?>(null)
         var openedChord by mutableStateOf<Pair<Int, Int>?>(null)
         compose.activity.setContent {
-            FretLogicTheme(AppThemeStyle.CLASSIC_STUDIO, DarkModePreference.LIGHT, PerformanceMode.POWER_SAVER) {
+            DefaultTestTheme {
                 Box(Modifier) {
                     TablatureScoreCanvas(
                         score = score,

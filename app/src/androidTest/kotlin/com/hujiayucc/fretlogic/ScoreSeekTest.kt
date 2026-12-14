@@ -10,7 +10,6 @@ import com.hujiayucc.fretlogic.core.theory.model.RhythmPatternId
 import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
 import com.hujiayucc.fretlogic.core.theory.registry.TuningCatalog
 import com.hujiayucc.fretlogic.ui.pages.ScoresPage
-import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
 import com.hujiayucc.fretlogic.workbench.ScoreContent
 import com.hujiayucc.fretlogic.workbench.ScoreDocument
 import org.junit.Assert.*
@@ -63,7 +62,7 @@ class ScoreSeekTest {
                 session.scores.replace(ScoreDocument(ScoreContent.Tab(tab)))
             }
             compose.activity.setContent {
-                FretLogicTheme(prefs.theme, prefs.darkMode, prefs.performance) {
+                DefaultTestTheme {
                     Column { ScoresPage(container, TuningCatalog.get(TuningPresetId.STANDARD), null) }
                 }
             }

@@ -41,7 +41,7 @@ class ExplorerCapoUiTest {
             configurator.waitForIdleTimeout = 500
             val launch = instrumentation.uiAutomation.executeShellCommand(
                 "am start -W --activity-clear-top --activity-single-top -n ${context.packageName}/.MainActivity " +
-                    "--es debug_chord C --es debug_view diagram --es debug_tuning standard --ei debug_capo 0"
+                    "$testDisplayArgs --es debug_chord C --es debug_view diagram --es debug_tuning standard --ei debug_capo 0"
             )
             val result = ParcelFileDescriptor.AutoCloseInputStream(launch).bufferedReader().use { it.readText() }
             assertTrue(result, result.contains("Status: ok"))
@@ -75,7 +75,7 @@ class ExplorerCapoUiTest {
             view(By.text(context.getString(R.string.view_diagram))).click()
             view(By.desc(context.getString(R.string.view_diagram) + " C"))
             instrumentation.runOnMainSync {
-                assertEquals(original.theme, container.preferences.theme)
+                assertEquals(com.hujiayucc.fretlogic.data.WorkbenchPreferences().theme, container.preferences.theme)
                 assertEquals(original.language, container.preferences.language)
             }
         } finally {
@@ -83,7 +83,7 @@ class ExplorerCapoUiTest {
             runBlocking { store.updatePreferences { it.copy(capo = restoreCapo) } }
             instrumentation.runOnMainSync {
                 container.audio.stop()
-                container.applyPreviewPreferences { it.copy(capo = restoreCapo, tuningId = original.tuningId) }
+                container.applyPreviewPreferences { original.copy(capo = restoreCapo) }
             }
         }
     }

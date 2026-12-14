@@ -42,14 +42,38 @@ private fun checkSize(size: Int) {
     if (size > maxScoreReplyChars) throw ScoreIssue(R.string.ai_issue_size)
 }
 
+// A late summary must not reopen the thinking panel. Continue processing terminal
+// events (including refusals) and checkpoint cursors even after receiving the score.
+private fun scoreReplySplitter(output: StringBuilder, emit: (ScoreStreamDelta) -> Unit): StreamingThoughtSplitter {
+    var total = 0
+    var checkedLength = 0
+    var scoreComplete = false
+    return StreamingThoughtSplitter { delta ->
+        total += delta.text.length
+        checkSize(total)
+        if (delta.kind == ScoreStreamKind.SCORE) output.append(delta.text)
+        if (delta.kind == ScoreStreamKind.THOUGHT) {
+            if (output.length != checkedLength) {
+                checkedLength = output.length
+                scoreComplete = ScoreAiJsonExtractor.checkpointObject(output.toString()) != null
+            }
+            if (scoreComplete) return@StreamingThoughtSplitter
+        }
+        emit(delta)
+    }
+}
+
 /** Parse OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, or Gemini streaming and JSON envelopes. */
 internal fun readScoreReply(
     reader: BufferedReader,
     contentType: String?,
     onDelta: (ScoreStreamDelta) -> Unit,
-    protocol: ScoreApiProtocol = ScoreApiProtocol.CHAT_COMPLETIONS
+    protocol: ScoreApiProtocol = ScoreApiProtocol.CHAT_COMPLETIONS,
+    options: ScoreRequestOptions = ScoreRequestOptions(),
+    onCheckpoint: (ScoreStreamDelta) -> Unit = {}
 ): String {
     if (contentType?.substringBefore(';')?.trim().equals("application/json", ignoreCase = true)) {
+        if (options.requireCompletedEvent) throw ScoreIssue(R.string.ai_issue_protocol)
         val raw = StringBuilder()
         val buffer = CharArray(8192)
         while (true) {
@@ -58,19 +82,14 @@ internal fun readScoreReply(
             checkSize(raw.length + n)
             raw.append(buffer, 0, n)
         }
-        return parseCompleteJson(raw.toString(), onDelta, protocol)
+        return parseCompleteJson(raw.toString(), onDelta, protocol, options)
     }
 
     val output = StringBuilder()
+    val responsesRawOutput = StringBuilder()
     val event = StringBuilder()
     var eventName = ""
-    var total = 0
-    val splitter = StreamingThoughtSplitter { delta ->
-        total += delta.text.length
-        checkSize(total)
-        if (delta.kind == ScoreStreamKind.SCORE) output.append(delta.text)
-        onDelta(delta)
-    }
+    val splitter = scoreReplySplitter(output, onDelta)
     val summaryParts = mutableSetOf<Pair<String?, Int>>()
     fun summary(item: JsonElement?) {
         val fields = item as? JsonObject ?: return
@@ -81,13 +100,16 @@ internal fun readScoreReply(
     }
     fun finish(): Boolean {
         splitter.finish()
-        if (output.isBlank()) throw ScoreIssue(R.string.ai_issue_empty)
+        if (output.isBlank() && options.resumeAfter == null) throw ScoreIssue(R.string.ai_issue_empty)
         return true
     }
     fun responseStatus(response: JsonObject) {
-        if (output.isEmpty()) responseText(response)?.let(splitter::score)
+        if (output.isEmpty() && options.resumeAfter == null) responseText(response)?.let { text ->
+            responsesRawOutput.append(text)
+            splitter.score(text)
+        }
         splitter.finish()
-        checkResponseStatus(response, output)
+        checkResponseStatus(response, responsesRawOutput)
         response.arr("output")?.forEach(::summary)
     }
 
@@ -97,35 +119,65 @@ internal fun readScoreReply(
         event.setLength(0)
         val name = eventName
         eventName = ""
-        if (data.trim() == "[DONE]") return finish()
+        if (data.trim() == "[DONE]") {
+            if (options.requireCompletedEvent) throw ScoreIssue(R.string.ai_issue_disconnect)
+            return finish()
+        }
         val chunk = try {
             Json.parseToJsonElement(data).asObjectOrNull()
         } catch (_: SerializationException) {
             null
         } ?: throw ScoreIssue(R.string.ai_issue_protocol)
+        if (options.requireCompletedEvent) {
+            val problem = chunk.obj("error") ?: chunk.obj("response")?.obj("error") ?: chunk
+            if (problem.string("code") in setOf("subscription_sharing_usage_limit_exceeded", "subscription_sharing_usage_unavailable"))
+                throw ScoreIssue(R.string.ai_issue_plan_limit)
+        }
         if (chunk["error"] != null && chunk["error"] != JsonNull) throw ScoreIssue(R.string.ai_issue_service)
 
         when (protocol) {
             ScoreApiProtocol.RESPONSES -> {
                 val type = chunk.string("type") ?: name
-                when (type) {
-                    "response.output_text.delta" -> splitter.score(chunk.string("delta").orEmpty())
-                    "response.reasoning_summary_text.delta", "response.reasoning_text.delta", "response.reasoning.delta" -> {
-                        summaryParts.add(chunk.string("item_id") to ((chunk["summary_index"] as? JsonPrimitive)?.intOrNull ?: 0))
-                        splitter.thought(chunk.string("delta").orEmpty())
+                val response = chunk.obj("response")
+                val responseId = response?.string("id") ?: chunk.string("response_id")
+                val sequenceNumber = (chunk["sequence_number"] as? JsonPrimitive)?.longOrNull
+                val eventStart = output.length
+                try {
+                    when (type) {
+                        "response.output_text.delta" -> {
+                            val rawScoreText = chunk.string("delta").orEmpty()
+                            responsesRawOutput.append(rawScoreText)
+                            splitter.score(rawScoreText)
+                        }
+                        "response.reasoning_summary_text.delta", "response.reasoning_text.delta", "response.reasoning.delta" -> {
+                            summaryParts.add(chunk.string("item_id") to ((chunk["summary_index"] as? JsonPrimitive)?.intOrNull ?: 0))
+                            splitter.thought(chunk.string("delta").orEmpty())
+                        }
+                        "response.output_item.done" -> summary(chunk["item"])
+                        "response.completed" -> {
+                            responseStatus(response ?: throw ScoreIssue(R.string.ai_issue_protocol))
+                            return finish()
+                        }
+                        "response.incomplete" -> {
+                            val incomplete = response ?: throw ScoreIssue(R.string.ai_issue_protocol)
+                            responseStatus(incomplete)
+                            throw ScoreIssue(R.string.ai_issue_finish,
+                                (incomplete.obj("incomplete_details")?.string("reason") ?: "incomplete").take(32))
+                        }
+                        "response.failed", "error" -> throw ScoreIssue(R.string.ai_issue_service)
+                        "response.refusal.delta" -> throw ScoreIssue(R.string.ai_issue_refusal)
                     }
-                    "response.output_item.done" -> summary(chunk["item"])
-                    "response.completed" -> {
-                        responseStatus(chunk.obj("response") ?: throw ScoreIssue(R.string.ai_issue_protocol))
-                        return finish()
+                } finally {
+                    val visibleText = if (output.length > eventStart) output.substring(eventStart) else null
+                    if (responseId != null || sequenceNumber != null || visibleText != null) {
+                        onCheckpoint(ScoreStreamDelta(
+                            ScoreStreamKind.METADATA,
+                            "",
+                            responseId = responseId,
+                            sequenceNumber = sequenceNumber,
+                            rawScoreText = visibleText
+                        ))
                     }
-                    "response.incomplete" -> {
-                        val response = chunk.obj("response") ?: throw ScoreIssue(R.string.ai_issue_protocol)
-                        responseStatus(response)
-                        throw ScoreIssue(R.string.ai_issue_finish, "incomplete")
-                    }
-                    "response.failed", "error" -> throw ScoreIssue(R.string.ai_issue_service)
-                    "response.refusal.delta" -> throw ScoreIssue(R.string.ai_issue_refusal)
                 }
                 return false
             }
@@ -214,7 +266,7 @@ internal fun readScoreReply(
             event.append(value)
         }
     }
-    return output.toString()
+    return if (protocol == ScoreApiProtocol.RESPONSES) responsesRawOutput.toString() else output.toString()
 }
 
 private fun JsonElement?.asObjectOrNull(): JsonObject? = this as? JsonObject
@@ -268,17 +320,19 @@ private fun emitGeminiCandidateParts(candidate: JsonObject, splitter: StreamingT
     }
 }
 
-private fun parseCompleteJson(raw: String, emit: (ScoreStreamDelta) -> Unit, protocol: ScoreApiProtocol): String {
+private fun parseCompleteJson(
+    raw: String,
+    emit: (ScoreStreamDelta) -> Unit,
+    protocol: ScoreApiProtocol,
+    options: ScoreRequestOptions = ScoreRequestOptions()
+): String {
     val parsed = try {
         Json.parseToJsonElement(raw)
     } catch (_: SerializationException) {
         null
     } ?: throw ScoreIssue(R.string.ai_issue_protocol)
     val output = StringBuilder()
-    val splitter = StreamingThoughtSplitter { delta ->
-        if (delta.kind == ScoreStreamKind.SCORE) output.append(delta.text)
-        emit(delta)
-    }
+    val splitter = scoreReplySplitter(output, emit)
     if (protocol == ScoreApiProtocol.GEMINI_NATIVE) {
         val chunks = when (parsed) {
             is JsonObject -> listOf(parsed)
@@ -316,14 +370,18 @@ private fun parseCompleteJson(raw: String, emit: (ScoreStreamDelta) -> Unit, pro
             checkFinish(choice.string("finish_reason"), output)
         }
         ScoreApiProtocol.RESPONSES -> {
+            var responseRaw = ""
             envelope.arr("output")?.forEach { item ->
                 item.asObjectOrNull()?.arr("summary")?.forEach { part ->
                     part.asObjectOrNull()?.string("text")?.let(splitter::thought)
                 }
             }
-            splitter.score(responseText(envelope).orEmpty())
+            responseRaw = responseText(envelope).orEmpty()
+            splitter.score(responseRaw)
             splitter.finish()
-            checkResponseStatus(envelope, output)
+            checkResponseStatus(envelope, responseRaw)
+            if (options.resumeAfter == null) return responseRaw
+            return responseRaw
         }
         ScoreApiProtocol.ANTHROPIC_MESSAGES -> {
             if (envelope.string("type") == "error") throw ScoreIssue(R.string.ai_issue_service)
@@ -348,29 +406,43 @@ internal suspend fun postScoreRequest(
     config: ScoreApiConfig,
     body: String,
     onDelta: (ScoreStreamDelta) -> Unit,
-    open: () -> HttpURLConnection = { config.endpoint().toURL().openConnection() as HttpURLConnection }
+    options: ScoreRequestOptions = ScoreRequestOptions(),
+    onCheckpoint: (ScoreStreamDelta) -> Unit = {},
+    openResume: (java.net.URI) -> HttpURLConnection = { it.toURL().openConnection() as HttpURLConnection },
+    open: () -> HttpURLConnection = { config.endpoint().toURL().openConnection() as HttpURLConnection },
 ): String = withContext(Dispatchers.IO) {
-    val connection = open()
+    val resume = options.resumeAfter
+    val credential = if (config.subscription) {
+        config.endpoint()
+        require(resume == null)
+        config.subscriptionToken?.invoke() ?: throw MissingScoreApiConfig()
+    } else config.apiKey
+    val connection = if (resume == null) open() else {
+        openResume(scoreResponsesResumeUri(config, resume))
+    }
     suspendCancellableCoroutine { continuation ->
         continuation.invokeOnCancellation {
             Dispatchers.IO.dispatch(continuation.context) { connection.disconnect() }
         }
         try {
             connection.instanceFollowRedirects = false
-            connection.requestMethod = "POST"
+            connection.requestMethod = if (resume == null) "POST" else "GET"
             connection.connectTimeout = 15_000
             connection.readTimeout = 180_000
-            applyScoreAuthHeaders(connection, config.protocol(), config.apiKey)
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            applyScoreAuthHeaders(connection, config.protocol(), credential)
             connection.setRequestProperty("Accept", "text/event-stream, application/json")
-            connection.doOutput = true
-            val bytes = body.encodeToByteArray()
-            connection.setFixedLengthStreamingMode(bytes.size)
+            if (resume == null) {
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.doOutput = true
+                val bytes = body.encodeToByteArray()
+                connection.setFixedLengthStreamingMode(bytes.size)
+            }
             if (continuation.isActive) {
-                connection.outputStream.use { it.write(bytes) }
+                if (resume == null) connection.outputStream.use { it.write(body.encodeToByteArray()) }
                 if (connection.responseCode !in 200..299) throw ScoreHttpException(connection.responseCode)
                 val result = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                    readScoreReply(reader, connection.contentType, onDelta, config.protocol())
+                    readScoreReply(reader, connection.contentType, onDelta, config.protocol(),
+                        options.copy(requireCompletedEvent = config.subscription), onCheckpoint)
                 }
                 continuation.resumeWith(Result.success(result))
             }
@@ -380,4 +452,18 @@ internal suspend fun postScoreRequest(
             connection.disconnect()
         }
     }
+}
+
+internal fun scoreResponsesResumeUri(config: ScoreApiConfig, cursor: ScoreResponseCursor): java.net.URI {
+    require(config.usesBackgroundMode()) { "Responses resume requires official OpenAI Background mode" }
+    val endpoint = config.endpoint()
+    val path = endpoint.rawPath.orEmpty().trimEnd('/')
+    require(path.endsWith("/responses"))
+    return java.net.URI(
+        endpoint.scheme,
+        endpoint.rawAuthority,
+        "$path/${cursor.responseId}",
+        "stream=true&starting_after=${cursor.sequenceNumber}",
+        null
+    )
 }

@@ -11,8 +11,6 @@ import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
 import com.hujiayucc.fretlogic.data.WorkbenchStore
 import com.hujiayucc.fretlogic.data.WorkbenchPreferences
-import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
-import com.hujiayucc.fretlogic.ui.theme.DarkModePreference
 import com.hujiayucc.fretlogic.ui.navigation.navigationClearance
 import org.junit.Assert.assertTrue
 import kotlinx.coroutines.flow.first
@@ -33,23 +31,21 @@ class FixedNavigationInsetTest {
                 "am start -W --activity-clear-top --activity-single-top " +
                     "-n ${context.packageName}/.MainActivity " +
                     "--es debug_tab explorer --es debug_view diagram --es debug_chord C " +
-                    "--es debug_theme classic --es debug_dark_mode light --es debug_lang en --ei debug_capo 0"
+                    "$testDisplayArgs --ei debug_capo 0"
             )
             val launchOutput = android.os.ParcelFileDescriptor.AutoCloseInputStream(launch)
                 .bufferedReader().use { it.readText() }
             assertTrue(launchOutput, launchOutput.contains("Status: ok"))
-            assertTrue(device.wait(Until.hasObject(By.desc("Diagram C")), 15_000))
+            assertTrue(device.wait(Until.hasObject(By.desc(context.getString(R.string.view_diagram) + " C")), 15_000))
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences {
                     it.copy(
-                        theme = AppThemeStyle.CLASSIC_STUDIO,
-                        darkMode = DarkModePreference.LIGHT,
                         bottomNavigationStyle = BottomNavigationStyle.FIXED,
                         bottomNavigationAppearance = BottomNavigationAppearance.FLAT
                     )
                 }
             }
-            assertTrue(device.wait(Until.hasObject(By.desc("Diagram C")), 5000))
+            assertTrue(device.wait(Until.hasObject(By.desc(context.getString(R.string.view_diagram) + " C")), 5000))
             instrumentation.waitForIdleSync()
 
             val gestureInset = context.resources.getDimensionPixelSize(

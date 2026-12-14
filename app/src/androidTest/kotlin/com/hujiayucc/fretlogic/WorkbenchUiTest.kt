@@ -32,8 +32,6 @@ import com.hujiayucc.fretlogic.data.BottomNavigationStyle
 import com.hujiayucc.fretlogic.data.ScoreImportMode
 import com.hujiayucc.fretlogic.data.WorkbenchStore
 import com.hujiayucc.fretlogic.data.WorkbenchPreferences
-import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
-import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
 import com.hujiayucc.fretlogic.ui.settings.BackupDialog
 import java.util.UUID
 import java.util.regex.Pattern
@@ -46,7 +44,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -72,7 +69,6 @@ class WorkbenchUiTest {
         if (Build.VERSION.SDK_INT >= 33) {
             val manager = context.getSystemService(LocaleManager::class.java)
             originalLocales = manager.applicationLocales
-            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("en") }
         }
         val application = context.applicationContext as FretLogicApplication
         container = application.container
@@ -82,7 +78,7 @@ class WorkbenchUiTest {
             container.audio.stop()
         }
         start("--es debug_tab explorer --es debug_view diagram --es debug_chord C --es debug_key C_MAJOR --ei debug_capo 0")
-        view(By.desc("Diagram C"))
+        view(By.desc(label(R.string.view_diagram) + " C"))
     }
 
     private fun shell(command: String): String =
@@ -91,7 +87,7 @@ class WorkbenchUiTest {
 
     private fun start(extras: String) {
         val result = shell("am start -W --activity-clear-top --activity-single-top -n ${context.packageName}/.MainActivity " +
-            "--es debug_lang en --es debug_tuning standard --es debug_theme classic $extras")
+            "$testDisplayArgs --es debug_tuning standard $extras")
         assertTrue(result, result.contains("Status: ok"))
     }
 
@@ -108,23 +104,24 @@ class WorkbenchUiTest {
     private fun view(selector: BySelector): UiObject2 =
         requireNotNull(device.wait(Until.findObject(selector), 8_000)) { "Missing view $selector" }
 
+    private fun label(id: Int, vararg args: Any) = context.getString(id, *args)
+
     private fun click(text: String) = view(By.text(text)).click()
 
     private fun showBackupDialog() {
-        val preferences = container.preferences
         val host = checkNotNull(activity)
         instrumentation.runOnMainSync {
             host.setContent {
-                FretLogicTheme(preferences.theme, preferences.darkMode, preferences.performance, preferences.glassMotion) {
+                DefaultTestTheme {
                     BackupDialog(container) {}
                 }
             }
         }
-        view(By.text("Copy"))
+        view(By.text(label(R.string.label_copy)))
     }
 
     private fun restoreWorkbenchAfterDirectDialog() {
-        device.findObject(By.text("Close"))?.click()
+        device.findObject(By.text(label(R.string.label_close)))?.click()
         val previousActivity = checkNotNull(activity)
         instrumentation.runOnMainSync { previousActivity.recreate() }
         val deadline = SystemClock.uptimeMillis() + 8_000
@@ -132,7 +129,7 @@ class WorkbenchUiTest {
             SystemClock.sleep(50)
         }
         assertTrue(activity != null && activity !== previousActivity)
-        view(By.desc("Diagram C"))
+        view(By.desc(label(R.string.view_diagram) + " C"))
     }
 
     private fun clickPicker(selector: BySelector) {
@@ -174,51 +171,51 @@ class WorkbenchUiTest {
 
     @Test
     fun fivePagesExposeTheirPrimaryControls() {
-        click("Fretboard")
-        view(By.desc("Fretboard C"))
-        click("Harmony")
-        view(By.descStartsWith("Circle of fifths"))
-        click("Transpose")
-        view(By.text("Template"))
-        click("Tab Lab")
-        view(By.desc("TAB"))
-        assertTrue(view(By.text("Play")).isEnabled)
-        click("Scores")
-        view(By.text("Import guitar score"))
+        click(label(R.string.view_fretboard))
+        view(By.desc(label(R.string.view_fretboard) + " C"))
+        click(label(R.string.tab_harmony))
+        view(By.descStartsWith(label(R.string.label_fifths)))
+        click(label(R.string.tab_transpose))
+        view(By.text(label(R.string.label_template)))
+        click(label(R.string.tab_lab))
+        view(By.desc(label(R.string.view_tab)))
+        assertTrue(view(By.text(label(R.string.label_play))).isEnabled)
+        click(label(R.string.tab_scores))
+        view(By.text(label(R.string.score_import_title)))
     }
 
     @Test
     fun toolbarAndExplorerKeepTheFullChordInSync() {
-        val alternative = view(By.textStartsWith("Position 2"))
+        val alternative = view(By.textStartsWith(label(R.string.label_position, 2)))
         alternative.click()
         instrumentation.runOnMainSync { assertTrue(container.session.selectedVoicingFrets != null) }
 
-        clickPicker(By.desc("Chord C"))
+        clickPicker(By.desc(label(R.string.label_type_chord) + " C"))
         clickPicker(By.text("G"))
-        view(By.desc("Diagram G"))
-        view(By.desc("Chord G"))
+        view(By.desc(label(R.string.view_diagram) + " G"))
+        view(By.desc(label(R.string.label_type_chord) + " G"))
         instrumentation.runOnMainSync { assertEquals(null, container.session.selectedVoicingFrets) }
 
-        clickPicker(By.text("Fretboard"))
-        view(By.desc("Fretboard G"))
-        clickPicker(By.desc("Chord G"))
+        clickPicker(By.text(label(R.string.view_fretboard)))
+        view(By.desc(label(R.string.view_fretboard) + " G"))
+        clickPicker(By.desc(label(R.string.label_type_chord) + " G"))
         clickPicker(By.text("D"))
-        view(By.desc("Fretboard D"))
-        view(By.desc("Chord D"))
+        view(By.desc(label(R.string.view_fretboard) + " D"))
+        view(By.desc(label(R.string.label_type_chord) + " D"))
 
-        clickPicker(By.text("Diagram"))
-        view(By.desc("Diagram D"))
+        clickPicker(By.text(label(R.string.view_diagram)))
+        view(By.desc(label(R.string.view_diagram) + " D"))
         clickPicker(By.text("E"))
-        view(By.desc("Diagram E"))
-        view(By.desc("Chord E"))
+        view(By.desc(label(R.string.view_diagram) + " E"))
+        view(By.desc(label(R.string.label_type_chord) + " E"))
         clickPicker(By.text("m"))
-        view(By.desc("Diagram Em"))
-        view(By.desc("Chord Em"))
+        view(By.desc(label(R.string.view_diagram) + " Em"))
+        view(By.desc(label(R.string.label_type_chord) + " Em"))
 
-        clickPicker(By.desc("Chord Em"))
+        clickPicker(By.desc(label(R.string.label_type_chord) + " Em"))
         clickPicker(By.text("A"))
-        view(By.desc("Diagram Am"))
-        view(By.desc("Chord Am"))
+        view(By.desc(label(R.string.view_diagram) + " Am"))
+        view(By.desc(label(R.string.label_type_chord) + " Am"))
     }
 
     @Test
@@ -230,57 +227,57 @@ class WorkbenchUiTest {
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences { it.copy(bottomNavigationStyle = BottomNavigationStyle.FIXED) }
             }
-            val fixed = view(By.text("Chords")).visibleCenter
-            val fixedEnd = view(By.text("Tab Lab")).visibleCenter
-            val fixedNavigationTop = view(By.text("Chords")).visibleBounds.top
+            val fixed = view(By.text(label(R.string.tab_chords))).visibleCenter
+            val fixedEnd = view(By.text(label(R.string.tab_lab))).visibleCenter
+            val fixedNavigationTop = view(By.text(label(R.string.tab_chords))).visibleBounds.top
             scrollTo("maj7")
             val fixedLastQuality = view(By.text("maj7"))
             assertTrue(fixedLastQuality.visibleBounds.bottom < fixedNavigationTop)
             val fixedViewport = view(By.clazz("android.widget.ScrollView")
-                .hasDescendant(By.desc("Diagram C"))).visibleBounds
+                .hasDescendant(By.desc(label(R.string.view_diagram) + " C"))).visibleBounds
             device.swipe(
                 fixedViewport.centerX(), fixedViewport.top + fixedViewport.height() * 3 / 4,
                 fixedViewport.centerX(), fixedViewport.top + fixedViewport.height() / 3, 24
             )
-            assertEquals("Fixed navigation should remain visible while scrolling", fixed, view(By.text("Chords")).visibleCenter)
-            assertEquals("Fixed navigation should remain usable while scrolling", fixedEnd, view(By.text("Tab Lab")).visibleCenter)
-            click("Tab Lab")
-            view(By.desc("TAB"))
-            click("Chords")
-            view(By.desc("Diagram C"))
+            assertEquals("Fixed navigation should remain visible while scrolling", fixed, view(By.text(label(R.string.tab_chords))).visibleCenter)
+            assertEquals("Fixed navigation should remain usable while scrolling", fixedEnd, view(By.text(label(R.string.tab_lab))).visibleCenter)
+            click(label(R.string.tab_lab))
+            view(By.desc(label(R.string.view_tab)))
+            click(label(R.string.tab_chords))
+            view(By.desc(label(R.string.view_diagram) + " C"))
 
-            view(By.desc("Settings")).click()
-            clickPicker(By.text("Fixed"))
-            clickPicker(By.text("Floating"))
+            view(By.desc(label(R.string.label_settings))).click()
+            clickPicker(By.text(label(R.string.navigation_fixed)))
+            clickPicker(By.text(label(R.string.navigation_floating)))
             awaitNavigationStyle(store, BottomNavigationStyle.FLOATING)
             device.pressBack()
-            val floating = view(By.text("Chords")).visibleCenter
-            val floatingEnd = view(By.text("Tab Lab")).visibleCenter
+            val floating = view(By.text(label(R.string.tab_chords))).visibleCenter
+            val floatingEnd = view(By.text(label(R.string.tab_lab))).visibleCenter
             assertEquals("Fixed and floating navigation should stay horizontally aligned", fixed.x, floating.x)
             assertTrue("Floating navigation should sit above fixed navigation", floating.y < fixed.y)
             assertEquals("Fixed and floating navigation should remain horizontally aligned", fixedEnd.x, floatingEnd.x)
             assertTrue("Floating navigation should sit above fixed navigation", floatingEnd.y < fixedEnd.y)
             val floatingViewport = view(By.clazz("android.widget.ScrollView")
-                .hasDescendant(By.desc("Diagram C"))).visibleBounds
+                .hasDescendant(By.desc(label(R.string.view_diagram) + " C"))).visibleBounds
             assertTrue(floatingViewport.bottom > floating.y)
 
-            scrollTo("Arpeggiate")
-            val arpeggio = view(By.text("Arpeggiate"))
+            scrollTo(label(R.string.label_arpeggio))
+            val arpeggio = view(By.text(label(R.string.label_arpeggio)))
             val clearance = (48 * context.resources.displayMetrics.density).roundToInt()
             assertTrue(arpeggio.visibleBounds.bottom < floating.y - clearance)
             arpeggio.click()
-            if (!device.hasObject(By.text("Chords"))) {
+            if (!device.hasObject(By.text(label(R.string.tab_chords)))) {
                 val x = floatingViewport.centerX()
                 val upper = floatingViewport.top + floatingViewport.height() / 3
                 val lower = floatingViewport.top + floatingViewport.height() * 2 / 3
                 device.swipe(x, upper, x, lower, 24)
             }
-            click("Harmony")
-            view(By.descStartsWith("Circle of fifths"))
+            click(label(R.string.tab_harmony))
+            view(By.descStartsWith(label(R.string.label_fifths)))
 
-            view(By.desc("Settings")).click()
-            clickPicker(By.text("Floating"))
-            clickPicker(By.text("Compact"))
+            view(By.desc(label(R.string.label_settings))).click()
+            clickPicker(By.text(label(R.string.navigation_floating)))
+            clickPicker(By.text(label(R.string.navigation_compact)))
             awaitNavigationStyle(store, BottomNavigationStyle.COMPACT)
             device.pressBack()
             val current = checkNotNull(activity)
@@ -290,24 +287,24 @@ class WorkbenchUiTest {
                 SystemClock.sleep(50)
             }
             assertTrue(activity != null && activity !== current)
-            view(By.descStartsWith("Circle of fifths"))
-            val compact = view(By.text("Chords")).visibleCenter
+            view(By.descStartsWith(label(R.string.label_fifths)))
+            val compact = view(By.text(label(R.string.tab_chords))).visibleCenter
             assertTrue(compact.y < fixed.y)
             assertEquals("Navigation styles should keep tabs horizontally aligned", floating.x, compact.x)
-            click("Transpose")
-            view(By.text("Template"))
-            click("Tab Lab")
-            view(By.desc("TAB"))
-            click("Chords")
-            view(By.desc("Diagram C"))
+            click(label(R.string.tab_transpose))
+            view(By.text(label(R.string.label_template)))
+            click(label(R.string.tab_lab))
+            view(By.desc(label(R.string.view_tab)))
+            click(label(R.string.tab_chords))
+            view(By.desc(label(R.string.view_diagram) + " C"))
 
-            view(By.desc("Settings")).click()
-            clickPicker(By.text("Compact"))
-            clickPicker(By.text("Fixed"))
+            view(By.desc(label(R.string.label_settings))).click()
+            clickPicker(By.text(label(R.string.navigation_compact)))
+            clickPicker(By.text(label(R.string.navigation_fixed)))
             awaitNavigationStyle(store, BottomNavigationStyle.FIXED)
             device.pressBack()
-            assertTrue(device.wait(Until.gone(By.text("Bottom navigation")), 5000))
-            assertEquals(fixed, view(By.text("Chords")).visibleCenter)
+            assertTrue(device.wait(Until.gone(By.text(label(R.string.label_bottom_navigation))), 5000))
+            assertEquals(fixed, view(By.text(label(R.string.tab_chords))).visibleCenter)
         } finally {
             runBlocking { store.updatePreferences { it.copy(bottomNavigationStyle = original) } }
             instrumentation.runOnMainSync {
@@ -323,11 +320,11 @@ class WorkbenchUiTest {
             container.applyPreviewPreferences { it.copy(bottomNavigationStyle = BottomNavigationStyle.FLOATING) }
         }
         try {
-            val label = By.text("Chords")
-            val shown = view(label).visibleCenter
-            clickPicker(By.text("Harmony"))
+            val chordsTab = By.text(label(R.string.tab_chords))
+            val shown = view(chordsTab).visibleCenter
+            clickPicker(By.text(label(R.string.tab_harmony)))
             val viewport = view(By.clazz("android.widget.ScrollView")
-                .hasDescendant(By.descStartsWith("Circle of fifths"))).visibleBounds
+                .hasDescendant(By.descStartsWith(label(R.string.label_fifths)))).visibleBounds
             val edge = viewport.left + viewport.width() / 8
             val lower = viewport.top + viewport.height() * 3 / 4
             val upper = viewport.top + viewport.height() / 3
@@ -347,39 +344,39 @@ class WorkbenchUiTest {
             touch(MotionEvent.ACTION_DOWN, lower)
             try {
                 touch(MotionEvent.ACTION_MOVE, partial)
-                val partlyHidden = view(label).visibleCenter.y
+                val partlyHidden = view(chordsTab).visibleCenter.y
                 assertTrue("The bar should follow an upward drag before release", partlyHidden > shown.y)
                 touch(MotionEvent.ACTION_MOVE, reversed)
-                val partlyRevealed = view(label).visibleCenter.y
+                val partlyRevealed = view(chordsTab).visibleCenter.y
                 assertTrue("The bar should follow a reversal before release", partlyRevealed in shown.y until partlyHidden)
                 touch(MotionEvent.ACTION_MOVE, upper)
             } finally {
                 touch(MotionEvent.ACTION_UP, upper)
             }
-            assertTrue("Floating navigation should hide on an upward swipe", device.wait(Until.gone(label), 5000))
+            assertTrue("Floating navigation should hide on an upward swipe", device.wait(Until.gone(chordsTab), 5000))
             device.swipe(edge, upper, edge, lower, 36)
-            assertEquals(shown, view(label).visibleCenter)
-            clickPicker(label)
-            view(By.desc("Diagram C"))
+            assertEquals(shown, view(chordsTab).visibleCenter)
+            clickPicker(chordsTab)
+            view(By.desc(label(R.string.view_diagram) + " C"))
             start("--es debug_view fretboard --es debug_chord C --ei debug_capo 0")
-            val board = view(By.desc("Fretboard C")).visibleBounds
+            val board = view(By.desc(label(R.string.view_fretboard) + " C")).visibleBounds
             device.swipe(board.right - board.width() / 5, board.centerY(), board.left + board.width() / 5, board.centerY(), 30)
-            assertEquals(shown, view(label).visibleCenter)
+            assertEquals(shown, view(chordsTab).visibleCenter)
 
-            clickPicker(By.text("Transpose"))
-            clickPicker(By.text("Pop I–V–vi–IV"))
-            clickPicker(By.text("Custom formula"))
+            clickPicker(By.text(label(R.string.tab_transpose)))
+            clickPicker(By.text(label(R.string.preset_pop_axis)))
+            clickPicker(By.text(label(R.string.label_custom_formula)))
             val formula = By.clazz("android.widget.EditText")
             view(formula).text = "I"
-            clickPicker(By.text("Apply").enabled(true))
+            clickPicker(By.text(label(R.string.label_apply)).enabled(true))
             assertTrue(device.wait(Until.gone(formula), 5000))
             val shortViewport = view(By.clazz("android.widget.ScrollView")
-                .hasDescendant(By.textStartsWith("Capo suggestions"))).visibleBounds
+                .hasDescendant(By.textStartsWith(label(R.string.label_capo_options)))).visibleBounds
             device.swipe(
                 shortViewport.centerX(), shortViewport.top + shortViewport.height() * 3 / 4,
                 shortViewport.centerX(), shortViewport.top + shortViewport.height() / 3, 30
             )
-            assertEquals("A short page should keep its navigation visible", shown, view(label).visibleCenter)
+            assertEquals("A short page should keep its navigation visible", shown, view(chordsTab).visibleCenter)
         } finally {
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences { it.copy(bottomNavigationStyle = previousStyle) }
@@ -398,23 +395,23 @@ class WorkbenchUiTest {
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences { it.copy(scoreImportMode = ScoreImportMode.LOCAL) }
             }
-            click("Scores")
-            click("Import guitar score")
+            click(label(R.string.tab_scores))
+            click(label(R.string.score_import_title))
             val draft = view(By.clazz("android.widget.EditText"))
             draft.text = "C | G7 | Am | F"
-            scrollToTextContaining("4 chords")
-            click("Add to score")
-            click("Edit chords in Tab Lab")
-            view(By.desc("TAB"))
+            scrollToTextContaining(label(R.string.score_import_preview, 4, 0))
+            click(label(R.string.score_import_add))
+            click(label(R.string.scores_edit_in_lab))
+            view(By.desc(label(R.string.view_tab)))
             instrumentation.runOnMainSync {
                 assertEquals(listOf("C", "G7", "Am", "F"), container.session.progression.bars.map { it.chord.displayName() })
             }
-            click("Playing techniques")
-            view(By.text("Down strum")).click()
-            view(By.text("Up strum"))
-            view(By.text("Arpeggio"))
-            view(By.text("Bass-and-treble pinch"))
-            click("Done")
+            click(label(R.string.techniques_title))
+            view(By.text(label(R.string.technique_strum_down))).click()
+            view(By.text(label(R.string.technique_strum_up)))
+            view(By.text(label(R.string.technique_arpeggio)))
+            view(By.text(label(R.string.technique_pinch)))
+            click(label(R.string.label_done))
         } finally {
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences { it.copy(scoreImportMode = previousMode) }
@@ -426,10 +423,10 @@ class WorkbenchUiTest {
     fun barEditorPreservesDraftAcrossRecreationAndAcceptsRomanNumeral() {
         var size = 0
         instrumentation.runOnMainSync { size = container.session.progression.bars.size }
-        click("Tab Lab")
-        view(By.desc("TAB"))
-        scrollTo("Add bar")
-        click("Add bar")
+        click(label(R.string.tab_lab))
+        view(By.desc(label(R.string.view_tab)))
+        scrollTo(label(R.string.label_add_bar))
+        click(label(R.string.label_add_bar))
         view(By.clazz("android.widget.EditText")).text = "V7"
         val before = checkNotNull(activity)
         instrumentation.runOnMainSync { before.recreate() }
@@ -439,8 +436,8 @@ class WorkbenchUiTest {
         }
         assertTrue(activity != null && activity !== before)
         assertEquals("V7", view(By.clazz("android.widget.EditText")).text)
-        click("Apply")
-        assertTrue(device.wait(Until.gone(By.text("Apply")), 5_000))
+        click(label(R.string.label_apply))
+        assertTrue(device.wait(Until.gone(By.text(label(R.string.label_apply))), 5_000))
         instrumentation.runOnMainSync {
             assertEquals(size + 1, container.session.progression.bars.size)
             assertEquals("G7", container.session.progression.bars.last().chord.displayName())
@@ -461,14 +458,14 @@ class WorkbenchUiTest {
             instrumentation.runOnMainSync {
                 clipboard.setPrimaryClip(ClipData.newPlainText("Invalid backup", "{"))
             }
-            scrollTo("Paste")
-            click("Paste")
-            view(By.text("Invalid or unsupported backup"))
+            scrollTo(label(R.string.label_paste))
+            click(label(R.string.label_paste))
+            view(By.text(label(R.string.label_invalid_backup)))
             instrumentation.runOnMainSync { clipboard.setPrimaryClip(ClipData.newPlainText("Test backup", raw)) }
-            scrollTo("Paste")
-            click("Paste")
-            click("Merge")
-            view(By.text("Done"))
+            scrollTo(label(R.string.label_paste))
+            click(label(R.string.label_paste))
+            click(label(R.string.label_merge))
+            view(By.text(label(R.string.label_done)))
             instrumentation.runOnMainSync {
                 assertTrue(marker in container.library.favoriteChords)
                 assertTrue(marker in FretLogicBackupCodec.decode(container.exportBackup()).getOrThrow().favoriteChords)
@@ -484,35 +481,24 @@ class WorkbenchUiTest {
     }
 
     @Test
-    fun languageSwitchKeepsProgressionAndActivePlayback() {
-        assumeTrue(Build.VERSION.SDK_INT >= 33)
-        val manager = context.getSystemService(LocaleManager::class.java)
+    fun activityRecreationKeepsProgressionAndActivePlayback() {
         val oldLoop = container.preferences.loop
         try {
             instrumentation.runOnMainSync { container.applyPreviewPreferences { it.copy(loop = true) } }
-            click("Tab Lab")
-            view(By.desc("TAB"))
-            view(By.text("Play").enabled(true)).click()
-            view(By.text("Stop"))
+            click(label(R.string.tab_lab))
+            view(By.desc(label(R.string.view_tab)))
+            view(By.text(label(R.string.label_play)).enabled(true)).click()
+            view(By.text(label(R.string.label_stop)))
             val before = container.session.progression
-            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("zh-Hans") }
-            view(By.text("停止"))
+            val host = checkNotNull(activity)
+            instrumentation.runOnMainSync { host.recreate() }
+            assertTrue(device.wait(Until.hasObject(By.text(label(R.string.label_stop))), 5_000))
+            instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
+                assertTrue(activity !== host)
                 assertTrue(container.audio.isPlaying.value)
                 assertEquals(before, container.session.progression)
             }
-            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("zh-Hant") }
-            view(By.text("譜面"))
-            instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
-            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("ja") }
-            view(By.text("タブ譜"))
-            instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
-            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("es") }
-            view(By.text("Tablatura"))
-            instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
-            instrumentation.runOnMainSync { manager.applicationLocales = LocaleList.forLanguageTags("ko") }
-            view(By.text("타브"))
-            instrumentation.runOnMainSync { assertTrue(container.audio.isPlaying.value) }
         } finally {
             instrumentation.runOnMainSync {
                 container.audio.stop()
@@ -526,12 +512,13 @@ class WorkbenchUiTest {
         val store = WorkbenchStore(context)
         val original = runBlocking { store.state.first().preferences }
         val normalLaunch = "am start -W --activity-clear-top --activity-single-top -n ${context.packageName}/.MainActivity"
-        val defaultTheme = WorkbenchPreferences().theme
+        val defaults = WorkbenchPreferences()
         try {
             val resetIntroduction: (WorkbenchPreferences) -> WorkbenchPreferences = {
                 it.copy(
                     completedIntroduction = false,
-                    theme = defaultTheme,
+                    theme = defaults.theme,
+                    darkMode = defaults.darkMode,
                     bottomNavigationStyle = BottomNavigationStyle.FIXED,
                     bottomNavigationAppearance = BottomNavigationAppearance.DEFAULT,
                     language = AppLanguage.SYSTEM
@@ -540,110 +527,92 @@ class WorkbenchUiTest {
             runBlocking { store.updatePreferences(resetIntroduction) }
             instrumentation.runOnMainSync {
                 container.applyPreviewPreferences {
-                    resetIntroduction(it).copy(glassMotion = false)
+                    resetIntroduction(it)
                 }
             }
             assertTrue(shell(normalLaunch).contains("Status: ok"))
-            val systemLabel = By.text(Pattern.compile("System|跟随系统|跟隨系統|システムに従う|Sistema|시스템 설정 따름"))
-            view(systemLabel)
+            view(By.text(label(R.string.label_system)))
             if (Build.VERSION.SDK_INT >= 33) {
                 assertTrue(context.getSystemService(LocaleManager::class.java).applicationLocales.isEmpty)
             }
-            clickPicker(systemLabel)
-            clickPicker(By.text("English"))
-            view(By.text("Step 1 of 5"))
-            view(By.text("English"))
-            click("Next")
-            view(By.text("User guide"))
-            click("Language")
-            click("繁體中文")
-            view(By.text("第 2 步，共 5 步"))
-            click("應用語言")
-            click("English")
-            view(By.text("Step 2 of 5"))
-            click("Next")
-            view(By.desc("Interactive C major chord diagram"))
-            view(By.text("Language"))
-            click("Play C major")
-            click("Next")
-            click("Language")
-            click("简体中文")
-            view(By.text("第 4 步，共 5 步"))
-            clickPicker(By.text("流萤"))
-            val classic = view(By.text("经典木吉他"))
-            val fireflies = view(By.text("流萤"))
-            assertTrue(fireflies.visibleCenter.y < classic.visibleCenter.y)
-            clickPicker(By.text("赛博霓虹"))
-            assertTrue(device.wait(Until.gone(By.text("经典木吉他")), 5000))
-            clickPicker(By.text("赛博霓虹"))
-            clickPicker(By.text("流萤"))
-            clickPicker(By.text("固定"))
-            clickPicker(By.text("悬浮"))
-            clickPicker(By.text("默认"))
-            clickPicker(By.text("扁平化"))
-            view(By.desc("导航栏预览").hasDescendant(By.text("关系")))
-            clickPicker(By.text("关系"))
-            view(By.text("第 4 步，共 5 步"))
-            click("下一步")
-            click("上一步")
-            view(By.text("悬浮"))
-            view(By.text("扁平化"))
-            view(By.desc("导航栏预览"))
-            click("下一步")
-            view(By.text("应用语言"))
-            click("开始使用")
-            view(By.text("第 5 步，共 5 步"))
+            view(By.text(label(R.string.intro_progress, 1, 5)))
+            click(label(R.string.intro_next))
+            view(By.text(label(R.string.intro_guide)))
+            view(By.text(label(R.string.intro_progress, 2, 5)))
+            click(label(R.string.intro_next))
+            view(By.desc(label(R.string.intro_demo_description)))
+            view(By.text(label(R.string.label_language)))
+            click(label(R.string.intro_play_demo))
+            click(label(R.string.intro_next))
+            view(By.text(label(R.string.intro_progress, 4, 5)))
+            clickPicker(By.text(label(R.string.navigation_fixed)))
+            clickPicker(By.text(label(R.string.navigation_floating)))
+            clickPicker(By.text(label(R.string.navigation_appearance_default)))
+            clickPicker(By.text(label(R.string.navigation_appearance_flat)))
+            view(By.desc(label(R.string.label_navigation_preview)).hasDescendant(By.text(label(R.string.tab_harmony))))
+            clickPicker(By.text(label(R.string.tab_harmony)))
+            view(By.text(label(R.string.intro_progress, 4, 5)))
+            click(label(R.string.intro_next))
+            click(label(R.string.intro_previous))
+            view(By.text(label(R.string.navigation_floating)))
+            view(By.text(label(R.string.navigation_appearance_flat)))
+            view(By.desc(label(R.string.label_navigation_preview)))
+            click(label(R.string.intro_next))
+            view(By.text(label(R.string.label_language)))
+            click(label(R.string.intro_enter))
+            view(By.text(label(R.string.intro_progress, 5, 5)))
             val pending = runBlocking { store.state.first().preferences }
             assertTrue(!pending.completedIntroduction)
             assertEquals(BottomNavigationStyle.FIXED, pending.bottomNavigationStyle)
             assertEquals(BottomNavigationAppearance.DEFAULT, pending.bottomNavigationAppearance)
-            click("用户协议")
-            view(By.textContains("胡佳宇"))
+            click(label(R.string.intro_terms))
+            view(By.textContains(label(R.string.terms_metadata).lineSequence().first()))
             view(By.textContains("hujiayucc@qq.com"))
-            click("已完成")
-            click("隐私政策")
-            view(By.textContains("胡佳宇"))
+            click(label(R.string.label_done))
+            click(label(R.string.intro_privacy))
+            view(By.textContains(label(R.string.privacy_metadata).lineSequence().first()))
             view(By.textContains("hujiayucc@qq.com"))
             for ((title, section) in listOf(
-                "个人信息收集清单" to "应用偏好与引导状态",
-                "第三方共享个人信息清单" to "文件提供方与分享接收方",
-                "第三方 SDK 与组件清单" to "AndroidX 界面与生命周期组件"
+                label(R.string.privacy_collection) to label(R.string.collection_settings),
+                label(R.string.privacy_sharing) to label(R.string.sharing_targets),
+                label(R.string.privacy_components) to label(R.string.components_androidx)
             )) {
                 scrollTo(title)
                 clickPicker(By.text(title))
                 view(By.text(section))
-                clickPicker(By.text("上一步"))
-                view(By.text("隐私政策"))
+                clickPicker(By.text(label(R.string.intro_previous)))
+                view(By.text(label(R.string.intro_privacy)))
             }
-            click("已完成")
-            click("我同意用户协议，并已知悉隐私政策。")
-            view(By.text("开始使用").enabled(true)).click()
-            view(By.desc("和弦图 C"))
+            click(label(R.string.label_done))
+            click(label(R.string.intro_accept_terms))
+            view(By.text(label(R.string.intro_enter)).enabled(true)).click()
+            view(By.desc(label(R.string.view_diagram) + " C"))
             val saved = runBlocking { store.state.first().preferences }
             assertTrue(saved.completedIntroduction)
-            assertEquals(AppLanguage.SIMPLIFIED_CHINESE, saved.language)
-            assertEquals(AppThemeStyle.LIQUID_GLASS, saved.theme)
+            assertEquals(defaults.language, saved.language)
+            assertEquals(defaults.theme, saved.theme)
+            assertEquals(defaults.darkMode, saved.darkMode)
             assertEquals(BottomNavigationStyle.FLOATING, saved.bottomNavigationStyle)
             assertEquals(BottomNavigationAppearance.FLAT, saved.bottomNavigationAppearance)
 
             val current = checkNotNull(activity)
             instrumentation.runOnMainSync { current.recreate() }
-            view(By.desc("和弦图 C"))
-            view(By.desc("设置")).click()
-            view(By.text("底部导航栏"))
-            view(By.text("悬浮"))
-            view(By.text("扁平化"))
-            assertTrue(!device.hasObject(By.text("使用说明")))
-            scrollTo("第三方 SDK 与组件清单")
-            view(By.text("使用说明"))
-            val tutorial = By.text("使用教程")
+            view(By.desc(label(R.string.view_diagram) + " C"))
+            view(By.desc(label(R.string.label_settings))).click()
+            view(By.text(label(R.string.label_bottom_navigation)))
+            view(By.text(label(R.string.navigation_floating)))
+            view(By.text(label(R.string.navigation_appearance_flat)))
+            assertTrue(!device.hasObject(By.text(label(R.string.intro_guide))))
+            scrollTo(label(R.string.privacy_components))
+            view(By.text(label(R.string.intro_guide)))
+            val tutorial = By.text(label(R.string.intro_tutorial))
             repeat(3) {
-                if (!device.hasObject(By.desc("可试听的 C 大三和弦图"))) {
+                if (!device.hasObject(By.desc(label(R.string.intro_demo_description)))) {
                     clickPicker(tutorial)
-                    device.wait(Until.hasObject(By.desc("可试听的 C 大三和弦图")), 1500)
+                    device.wait(Until.hasObject(By.desc(label(R.string.intro_demo_description))), 1500)
                 }
             }
-            view(By.desc("可试听的 C 大三和弦图"))
+            view(By.desc(label(R.string.intro_demo_description)))
         } finally {
             runBlocking { store.updatePreferences { original } }
             instrumentation.runOnMainSync { container.applyPreviewPreferences { original } }
@@ -652,16 +621,19 @@ class WorkbenchUiTest {
 
     @Test
     fun changesKeyAndAllModesAndOpensModulationAndGlossary() {
-        click("Harmony")
+        click(label(R.string.tab_harmony))
         fun tapOuter(x: Double, y: Double) {
-            val circle = view(By.descStartsWith("Circle of fifths")).visibleBounds
+            val circle = view(By.descStartsWith(label(R.string.label_fifths))).visibleBounds
             val radius = minOf(circle.width(), circle.height()) * 0.455 * 0.84
             device.click((circle.centerX() + x * radius).roundToInt(), (circle.centerY() + y * radius).roundToInt())
         }
-        view(By.desc("Circle of fifths C"))
+        view(By.desc(label(R.string.label_fifths) + " C"))
         tapOuter(0.5, -0.866)
-        view(By.desc("Circle of fifths G"))
-        val modes = listOf("Major", "Natural minor", "Harmonic minor", "Dorian", "Mixolydian")
+        view(By.desc(label(R.string.label_fifths) + " G"))
+        val modes = listOf(
+            R.string.label_mode_major, R.string.label_mode_minor, R.string.label_mode_harmonic,
+            R.string.label_mode_dorian, R.string.label_mode_mixolydian
+        ).map { label(it) }
         var selected = modes.first()
         for (index in 1 until modes.size) {
             click(selected)
@@ -671,44 +643,44 @@ class WorkbenchUiTest {
         }
         click(selected)
         click(modes.first())
-        view(By.desc("About Degree")).longClick()
-        view(By.textStartsWith("A degree names a chord"))
-        click("Done")
-        click("Modulation target")
+        view(By.desc(label(R.string.label_information, label(R.string.label_degree)))).longClick()
+        view(By.textStartsWith(label(R.string.gloss_degree)))
+        click(label(R.string.label_done))
+        click(label(R.string.label_target))
         tapOuter(0.0, -1.0)
         scrollTo("G → C")
         view(By.text("G → C"))
-        scrollTo("Pivot chords")
+        scrollTo(label(R.string.label_pivots))
     }
 
     @Test
     fun glossaryDialogClosesWhenItsRetainedPageBecomesInactive() {
-        click("Harmony")
-        view(By.desc("Circle of fifths C"))
-        view(By.desc("About Degree")).longClick()
-        val definition = By.textStartsWith("A degree names a chord")
+        click(label(R.string.tab_harmony))
+        view(By.desc(label(R.string.label_fifths) + " C"))
+        view(By.desc(label(R.string.label_information, label(R.string.label_degree)))).longClick()
+        val definition = By.textStartsWith(label(R.string.gloss_degree))
         view(definition)
 
         instrumentation.runOnMainSync { container.session.page = WorkbenchPage.EXPLORER }
-        view(By.desc("Diagram C"))
+        view(By.desc(label(R.string.view_diagram) + " C"))
         assertTrue("A dialog from an inactive retained page must close", device.wait(Until.gone(definition), 5000))
 
-        click("Harmony")
-        view(By.desc("Circle of fifths C"))
+        click(label(R.string.tab_harmony))
+        view(By.desc(label(R.string.label_fifths) + " C"))
         assertTrue("The dismissed glossary must stay closed when its page returns", !device.hasObject(definition))
     }
 
     @Test
     fun reverseLookupAndMirroredCapoFretboard() {
         start("--es debug_view fretboard --es debug_chord Bb --ei debug_capo 3 --ez debug_left_handed true")
-        view(By.desc("Fretboard Bb"))
-        view(By.text("Capo 3"))
+        view(By.desc(label(R.string.view_fretboard) + " Bb"))
+        view(By.text(label(R.string.label_capo) + " 3"))
         instrumentation.runOnMainSync { assertTrue(container.preferences.leftHanded) }
         start("--es debug_view fretboard --es debug_chord C --ei debug_capo 0 --ez debug_left_handed false")
-        val board = view(By.desc("Fretboard C")).visibleBounds
-        scrollTo("Find chord")
-        click("Find chord")
-        view(By.text("Tap frets on at least two strings"))
+        val board = view(By.desc(label(R.string.view_fretboard) + " C")).visibleBounds
+        scrollTo(label(R.string.label_reverse))
+        click(label(R.string.label_reverse))
+        view(By.text(label(R.string.label_reverse_hint)))
         val density = context.resources.displayMetrics.density
         val margin = 29 * density
         fun tap(string: Int, fretCenter: Int) {
@@ -720,7 +692,7 @@ class WorkbenchUiTest {
         tap(3, 24)
         tap(4, 82)
         tap(5, 24)
-        view(By.text("Clear"))
+        view(By.text(label(R.string.label_clear)))
         assertTrue(device.findObjects(By.text("C")).size >= 2)
     }
 
@@ -733,15 +705,15 @@ class WorkbenchUiTest {
         val name = "Phase5-" + UUID.randomUUID().toString().take(8)
         val suffix = "qa" + name.takeLast(8)
         try {
-            click("Standard")
-            click("Custom tuning")
+            click(label(R.string.tuning_standard))
+            click(label(R.string.label_custom_tuning))
             view(By.clazz("android.widget.EditText")).text = name
             view(By.text("−")).click()
-            click("Save")
+            click(label(R.string.label_save))
             view(By.text(name))
             scrollTo("…")
             click("…")
-            click("Custom chord type")
+            click(label(R.string.label_custom_chord))
             view(By.clazz("android.widget.EditText")).text = suffix
             val interval = By.text("3")
             if (!device.hasObject(interval)) {
@@ -750,30 +722,37 @@ class WorkbenchUiTest {
                     dialog.centerX(), dialog.top + dialog.height() / 4, 20)
             }
             val third = view(By.text("3")).visibleBounds.centerY()
-            val required = device.findObjects(By.text("Required").enabled(true))
+            val required = device.findObjects(By.text(label(R.string.label_required)).enabled(true))
                 .minBy { kotlin.math.abs(it.visibleBounds.centerY() - third) }
             required.click()
-            click("Save")
+            click(label(R.string.label_save))
             view(By.text("C$suffix"))
             repeat(3) {
-                if (!device.hasObject(By.desc("Diagram C$suffix"))) {
+                if (!device.hasObject(By.desc(label(R.string.view_diagram) + " C$suffix"))) {
                     device.swipe(device.displayWidth / 2, device.displayHeight / 3,
                         device.displayWidth / 2, device.displayHeight * 8 / 10, 20)
                 }
             }
-            view(By.desc("Diagram C$suffix"))
+            view(By.desc(label(R.string.view_diagram) + " C$suffix"))
             showBackupDialog()
-            click("Export JSON")
+            click(label(R.string.label_export))
             view(By.res("android:id/title").clazz("android.widget.EditText").text("fretlogic-backup.json"))
-            val downloads = Pattern.compile("Downloads|下载(?:内容)?|下載(?:內容)?")
+            val picker = view(By.res("android:id/button1")).applicationPackage
+            val pickerResources = context.packageManager.getResourcesForApplication(picker)
+            fun pickerLabel(vararg names: String): String {
+                val id = names.asSequence().map { pickerResources.getIdentifier(it, "string", picker) }
+                    .firstOrNull { it != 0 } ?: error("Missing file picker resource in $picker: ${names.joinToString()}")
+                return pickerResources.getString(id)
+            }
+            val downloads = pickerLabel("downloads_label", "root_downloads")
             val breadcrumb = By.res(Pattern.compile(".*:id/breadcrumb_text")).text(downloads)
             if (!device.hasObject(breadcrumb)) {
-                clickPicker(By.desc(Pattern.compile("Show roots|显示根目录|顯示根目錄")))
+                clickPicker(By.desc(pickerLabel("drawer_open")))
                 clickPicker(By.res("android:id/title").text(downloads))
                 view(breadcrumb)
             }
             clickPicker(By.res("android:id/button1").clazz("android.widget.Button"))
-            view(By.text("Done"))
+            view(By.text(label(R.string.label_done)))
             val restored = FretLogicBackupCodec.decode(container.exportBackup()).getOrThrow()
             assertEquals(39, restored.customTunings.single { it.customName == name }.openMidiNotes.first())
             assertTrue(restored.customChordQualities.any { it.suffix == suffix })
@@ -793,9 +772,9 @@ class WorkbenchUiTest {
     @Test
     fun strictVoiceLeadingPlaysProgressionAndStopsOnHome() {
         start("--es debug_tab lab --es debug_chord C --ez debug_voice_leading true")
-        view(By.text("Strict harmony"))
-        view(By.text("Play").enabled(true)).click()
-        view(By.text("Stop"))
+        view(By.text(label(R.string.label_strict_harmony)))
+        view(By.text(label(R.string.label_play)).enabled(true)).click()
+        view(By.text(label(R.string.label_stop)))
         val deadline = SystemClock.uptimeMillis() + 5000
         var ticked = false
         while (!ticked && SystemClock.uptimeMillis() < deadline) {

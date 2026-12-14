@@ -44,7 +44,11 @@ class AppContainer(val application: Application) {
     val audio by lazy { AndroidGuitarAudioEngine(application) }
     internal var appliedDebugConfig: DebugLaunchConfig? = null
     internal val scoreApiStore = com.hujiayucc.fretlogic.core.score.ScoreApiConfigStore(application)
-    internal val scoreConverter = com.hujiayucc.fretlogic.core.score.ScoreConverter(scoreApiStore::read)
+    internal val scoreCheckpointStore = com.hujiayucc.fretlogic.core.score.EncryptedScoreCheckpointStore(application)
+    internal val scoreConverter = com.hujiayucc.fretlogic.core.score.ScoreConverter(
+        scoreApiStore::read,
+        checkpointStore = scoreCheckpointStore
+    )
     private val store = WorkbenchStore(application)
     private val startupThemePrefs = application.getSharedPreferences("workbench_startup_theme", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

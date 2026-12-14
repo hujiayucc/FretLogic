@@ -1,6 +1,7 @@
 <resources>
     <string name="ai_stage_prepare">Preparando entrada</string>
     <string name="ai_stage_receive">Recibiendo respuesta de IA</string>
+    <string name="ai_stage_partial_readback">Releyendo los compases sin reconocer</string>
     <string name="ai_stage_continue">Continuando respuesta truncada</string>
     <string name="ai_stage_parse">Analizando JSON</string>
     <string name="ai_stage_validate">Validando partitura</string>
@@ -15,9 +16,12 @@
     <string name="ai_issue_refusal">El modelo rechazó transcribir esta página.</string>
     <string name="ai_issue_empty">El servicio finalizó sin devolver contenido de partitura.</string>
     <string name="ai_issue_service">El servicio informó un error durante la transmisión.</string>
+    <string name="ai_issue_plan_limit">El plan de ChatGPT no está disponible o se ha agotado la cuota. Reanuda cuando vuelva a estar disponible.</string>
+    <string name="ai_issue_plan_unconfirmed">ChatGPT no confirmó el final de la respuesta. Reanuda para revisar el borrador local.</string>
     <string name="ai_issue_disconnect">El flujo de respuesta se cerró antes de la señal de finalización. Reintenta esta importación.</string>
     <string name="ai_issue_json">La respuesta no es un documento JSON completo. Revisa el final del texto recibido.</string>
     <string name="ai_issue_field">Campo JSON ausente o con formato incorrecto: %1$s.</string>
+    <string name="ai_issue_score_document">El documento de partitura de IA no es válido o contiene datos no compatibles.</string>
     <string name="ai_issue_unreadable">El modelo no pudo leer esta página como una partitura.</string>
     <plurals name="ai_issue_chords">
         <item quantity="one">Esta página contiene %1$d símbolo de acorde no compatible. Primera aparición en %2$s</item>
@@ -33,6 +37,8 @@
     <string name="ai_issue_mixed">Estas páginas mezclan hojas de acordes y tablatura. Importa cada tipo por separado.</string>
     <string name="ai_issue_meter_change">Esta página tiene una indicación de compás distinta. Importa por separado las secciones con distinta métrica.</string>
     <string name="ai_issue_tempo_change">El tempo cambia de %1$d a %2$d BPM. Importa estas secciones por separado.</string>
+    <string name="ai_issue_resolution_change">La resolución rítmica cambia entre páginas. Importa por separado las secciones con distinta resolución.</string>
+    <string name="ai_issue_instrument_change">La configuración del instrumento cambia entre páginas. Importa por separado las secciones con distinta afinación o cejilla.</string>
     <string name="ai_issue_tick">En esta página, el compás %1$d tiene subdivisión %2$d; la indicación de compás permite 0–%3$d.</string>
     <string name="ai_issue_no_notes">La transcripción no contiene notas reproducibles.</string>
     <string name="ai_stage_retry">Esperando para reintentar</string>
@@ -42,6 +48,6 @@
         <item quantity="other">Se esperaban %1$d páginas. Total recibido %2$d.</item>
     </plurals>
     <string name="ai_missing">Configura la API antes de convertir.</string>
-    <string name="ai_cancelled">Conversión cancelada. Tu entrada sigue lista para reintentar.</string>
+    <string name="ai_cancelled">Tarea detenida. Puedes reanudar el progreso guardado.</string>
     <string name="ai_http_error">El servicio devolvió HTTP %1$d. Revisa los ajustes de API y vuelve a intentarlo.</string>
 </resources>

@@ -4,20 +4,69 @@ import com.hujiayucc.fretlogic.core.score.R
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
+import com.hujiayucc.fretlogic.core.theory.codec.ScoreInstrument
+import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
 import com.hujiayucc.fretlogic.core.theory.model.ChordSpec
+import com.hujiayucc.fretlogic.core.theory.model.Progression
 import java.util.Locale
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
 
 enum class ScoreStage(val label: Int) {
-    PREPARE(R.string.ai_stage_prepare), RECEIVE(R.string.ai_stage_receive), RETRY_WAIT(R.string.ai_stage_retry),
+    PREPARE(R.string.ai_stage_prepare), RECEIVE(R.string.ai_stage_receive),
+    PARTIAL_READBACK(R.string.ai_stage_partial_readback), RETRY_WAIT(R.string.ai_stage_retry),
     CONTINUE(R.string.ai_stage_continue), PARSE(R.string.ai_stage_parse),
     VALIDATE(R.string.ai_stage_validate), MERGE(R.string.ai_stage_merge)
 }
 
-open class ScoreIssue(val reason: Int, vararg val arguments: Any) : Exception()
+open class ScoreIssue(val reason: Int, vararg val arguments: Any) : Exception() {
+    var diagnosticPage: Int? = null
+    var diagnosticPageCount: Int? = null
+    var diagnosticImage: ScoreImageInfo? = null
+    var diagnosticModelReason: String? = null
+    var diagnosticModelIssue: String? = null
+    var diagnosticResponseSummary: String? = null
+}
+
+internal fun Throwable.attachPageContext(
+    page: Int,
+    pageCount: Int,
+    image: ScoreImageInfo?,
+    apiKey: String,
+    response: JsonObject? = null
+) {
+    val issue = this as? ScoreIssue ?: return
+    if (page > 0) {
+        issue.diagnosticPage = page
+        issue.diagnosticPageCount = pageCount
+        issue.diagnosticImage = image
+    }
+    if (response != null) {
+        issue.diagnosticModelReason = safeModelDiagnostic(response["reason"], apiKey)
+        issue.diagnosticModelIssue = safeModelDiagnostic(response["issue"], apiKey)
+        val knownKeys = setOf("format", "schemaVersion", "kind", "reason", "issue", "pageNumber", "firstMeasure",
+            "bpm", "meter", "systems", "events", "chords", "pages", "unknownMeasures")
+        val keys = response.keys.filter { it in knownKeys }.sorted().joinToString(",")
+        val shape = listOf("pages", "systems", "events", "chords").mapNotNull { key ->
+            (response[key] as? JsonArray)?.let { "$key=${it.size}" }
+        }.joinToString(" ")
+        val kind = safeModelDiagnostic(response["kind"], apiKey)?.let { "kind=$it " }.orEmpty()
+        issue.diagnosticResponseSummary = "fields=[$keys] ${kind}${shape}".trim().take(240)
+    }
+}
+
+private fun safeModelDiagnostic(value: JsonElement?, apiKey: String): String? {
+    val raw = (value as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+    return (if (apiKey.isNotEmpty()) raw.replace(apiKey, "[redacted]", ignoreCase = false) else raw)
+        .replace(Regex("(?i)https?://\\S+"), "[redacted URL]")
+        .replace(Regex("(?i)data:[^\\s,]+,[A-Za-z0-9+/=_-]+"), "[redacted image data]")
+        .replace(Regex("(?i)(api[-_ ]?key|authorization|bearer)\\s*[:=]?\\s*[^\\s,;]+"), "$1 [redacted]")
+        .replace(Regex("\\b[A-Za-z0-9_-]{32,}\\b"), "[redacted token]")
+        .filterNot { it.isISOControl() && it != '\n' }
+        .take(240)
+}
 class ScoreOutputLimit(val partial: String) : ScoreIssue(R.string.ai_issue_limit)
 
 internal val scoreTechniques = TablatureTechnique.entries.mapTo(linkedSetOf()) { it.wireId }
@@ -32,25 +81,17 @@ internal data class TranscribedPage(
     val ends: List<Int> = emptyList(),
     val rests: Set<Int> = emptySet(),
     val events: List<TablatureScoreEvent> = emptyList(),
-    val firstMeasure: Int? = null
+    val firstMeasure: Int? = null,
+    val scoreTemplate: TablatureScore? = null,
+    val instrument: ScoreInstrument = ScoreInstrument(),
+    val progression: Progression? = null,
+    val unknownMeasures: Set<Int> = emptySet()
 )
 
 internal fun badField(path: String): Nothing = throw ScoreIssue(R.string.ai_issue_field, path)
 
 internal fun parseScoreObject(content: String): JsonObject {
-    val text = content.trim().removePrefix("\uFEFF").trimStart()
-    // Some models wrap a complete document in one Markdown fence despite the JSON-only prompt.
-    val json = if (text.startsWith("```")) {
-        val firstLine = text.substringBefore('\n').trimEnd()
-        if (firstLine.lowercase(Locale.ROOT) !in setOf("```", "```json") || !text.endsWith("\n```")) {
-            throw ScoreIssue(R.string.ai_issue_json)
-        }
-        text.substringAfter('\n').removeSuffix("```").trimEnd()
-    } else text
-    val element = try { Json.parseToJsonElement(json) } catch (_: SerializationException) {
-        throw ScoreIssue(R.string.ai_issue_json)
-    }
-    return element as? JsonObject ?: badField("$")
+    return ScoreAiJsonExtractor.extractObject(content)
 }
 
 private fun JsonElement?.integer(): Int? = (this as? JsonPrimitive)?.intOrNull
@@ -76,12 +117,60 @@ private fun JsonObject.meter(): Pair<Int, Int>? {
     return top to bottom
 }
 
-internal fun readScorePage(root: JsonObject, inputPage: Int, qualities: List<ChordQualitySpec>): TranscribedPage {
+internal fun readScorePage(
+    root: JsonObject,
+    inputPage: Int,
+    qualities: List<ChordQualitySpec>,
+    defaultBpm: Int = 96
+): TranscribedPage {
+    val aiDocument = parseScoreAiDocument(root, qualities, defaultBpm)
+    if (aiDocument != null) {
+        return when (val document = aiDocument.document) {
+            is ImportedScoreDocument.Tablature -> TranscribedPage(
+                inputPage = inputPage,
+                pageNumber = aiDocument.pageNumber,
+                bpm = aiDocument.bpm,
+                meter = aiDocument.meter,
+                ends = (document.score.systemEndMeasures + document.score.measureCount).distinct().sorted(),
+                rests = document.preview.confirmedRestMeasures - aiDocument.unknownMeasures,
+                events = document.score.events,
+                firstMeasure = aiDocument.firstMeasure,
+                scoreTemplate = document.score,
+                instrument = document.instrument,
+                unknownMeasures = aiDocument.unknownMeasures
+            )
+            is ImportedScoreDocument.ChordSheet -> TranscribedPage(
+                inputPage = inputPage,
+                pageNumber = aiDocument.pageNumber,
+                bpm = aiDocument.bpm,
+                meter = null,
+                chords = document.progression.bars.map { it.chord.displayName() },
+                chordSpecs = document.progression.bars.map { it.chord },
+                ends = listOf(document.progression.bars.size),
+                firstMeasure = aiDocument.firstMeasure,
+                instrument = document.instrument,
+                progression = document.progression
+            )
+        }
+    }
     val number = root.optionalInt("pageNumber")
     if (number != null && number <= 0) badField("pageNumber")
     val firstMeasure = root.optionalInt("firstMeasure")
     if (firstMeasure != null && firstMeasure <= 0) badField("firstMeasure")
-    val kind = (root["kind"] as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase(Locale.ROOT)
+    val rawKind = (root["kind"] as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase(Locale.ROOT)
+    val legacyFormat = root["format"] == null || root["format"] == JsonNull ||
+        (root["format"] as? JsonPrimitive)?.contentOrNull?.equals("fretlogic-score", ignoreCase = true) == true
+    val legacyVersion = root["schemaVersion"] == null || root["schemaVersion"] == JsonNull ||
+        root.optionalInt("schemaVersion") == 1
+    val kind = if (rawKind == "unreadable" && hasReadableScoreData(root) &&
+        root["events"] == null && root["progression"] == null && legacyFormat && legacyVersion
+    ) {
+        when {
+            (root["chords"] as? JsonArray)?.isNotEmpty() == true -> "chords"
+            (root["systems"] as? JsonArray)?.isNotEmpty() == true -> "tab"
+            else -> rawKind
+        }
+    } else rawKind
     if (kind == "unreadable") throw ScoreIssue(R.string.ai_issue_unreadable)
     if (kind == "chords") {
         if ((root["systems"] ?: JsonNull) != JsonNull) badField("systems")
@@ -155,7 +244,12 @@ internal fun readMeasureNotes(notes: JsonArray, measure: Int, barPath: String): 
         val path = "$barPath[$i]"
         val tuple = when (item) {
             is JsonArray -> item
-            is JsonObject -> listOf(item["tick"], item["string"], item["fret"], item["art"])
+            is JsonObject -> listOf(
+                item["tick"] ?: item["startTick"],
+                item["string"] ?: item["stringNumber"],
+                item["fret"],
+                item["art"] ?: item["technique"]
+            )
             else -> badField(path)
         }
         if (tuple.size !in 3..4) badField(path)
@@ -164,7 +258,7 @@ internal fun readMeasureNotes(notes: JsonArray, measure: Int, barPath: String): 
         val fret = tuple[2].integer() ?: badField("$path.fret")
         val rawArt = tuple.getOrNull(3)
         val art = if (rawArt == null || rawArt == JsonNull) "PICK"
-            else (rawArt as? JsonPrimitive)?.content?.trim()?.uppercase(Locale.ROOT) ?: badField("$path.art")
+            else (rawArt as? JsonPrimitive)?.content?.trim()?.let(::canonicalScoreTechnique) ?: badField("$path.art")
         if (string !in 1..6 || fret !in 0..24) throw ScoreIssue(R.string.ai_issue_position, measure, i + 1, string, fret)
         if (art !in scoreTechniques) throw ScoreIssue(R.string.ai_issue_technique, measure, i + 1, art.take(32))
         val note = TablatureNoteEvent(string, fret, art)

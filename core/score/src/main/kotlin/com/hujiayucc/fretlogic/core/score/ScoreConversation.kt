@@ -94,6 +94,8 @@ internal class ScoreConversation(val config: ScoreApiConfig, private val instruc
     private fun buildOpenAiResponsesBody(turns: List<JsonObject>) = buildJsonObject {
         put("model", config.model.trim())
         put("stream", true)
+        if (config.subscription) put("store", false)
+        else if (config.usesBackgroundMode()) put("background", true)
         put("instructions", instructions)
         putJsonObject("reasoning") {
             if (config.effort.isNotEmpty()) put("effort", config.effort)

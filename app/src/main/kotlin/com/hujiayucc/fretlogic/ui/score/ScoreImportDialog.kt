@@ -45,15 +45,22 @@ import com.hujiayucc.fretlogic.core.score.ConvertedScore
 import com.hujiayucc.fretlogic.core.score.MissingScoreApiConfig
 import com.hujiayucc.fretlogic.core.score.R as ScoreR
 import com.hujiayucc.fretlogic.core.score.ScoreConverter
+import com.hujiayucc.fretlogic.core.score.ScoreCheckpoint
+import com.hujiayucc.fretlogic.core.score.ScoreCheckpointOperation
+import com.hujiayucc.fretlogic.core.score.ScoreCheckpointConfigurationChanged
+import com.hujiayucc.fretlogic.core.score.ScoreCheckpointInputUnavailable
+import com.hujiayucc.fretlogic.core.score.ScoreFailureDiagnostic
 import com.hujiayucc.fretlogic.core.score.ScoreHttpException
 import com.hujiayucc.fretlogic.core.score.ScoreIssue
 import com.hujiayucc.fretlogic.core.score.ScoreSource
 import com.hujiayucc.fretlogic.core.score.ScoreStage
-import com.hujiayucc.fretlogic.core.score.scorePageJpeg
+import com.hujiayucc.fretlogic.core.score.scoreFailureDiagnostic
+import com.hujiayucc.fretlogic.core.score.prepareScorePage
 import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetTextImporter
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
+import com.hujiayucc.fretlogic.core.theory.codec.ScoreInstrument
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureImportPreview
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
@@ -135,6 +142,7 @@ internal fun ScoreImportDialog(
     var modeIndex by rememberSaveable { mutableIntStateOf(session.mode.ordinal) }
     var imageUris by rememberSaveable(stateSaver = uriListSaver) { mutableStateOf<List<Uri>>(emptyList()) }
     var imageSelection by rememberSaveable { mutableIntStateOf(0) }
+    var includeRepairImages by remember(imageSelection, importMode) { mutableStateOf(false) }
     var importedPageCount by rememberSaveable { mutableIntStateOf(1) }
     var processing by remember { mutableStateOf(false) }
     var error by rememberSaveable { mutableIntStateOf(0) }
@@ -175,7 +183,30 @@ internal fun ScoreImportDialog(
     var stream by remember { mutableStateOf(ScoreStreamOutput()) }
     var aiSettings by rememberSaveable { mutableStateOf(false) }
     var issue by remember { mutableStateOf<ScoreIssue?>(null) }
+    var diagnostic by remember { mutableStateOf<ScoreFailureDiagnostic?>(null) }
+    var checkpointList by remember { mutableStateOf<List<ScoreCheckpoint>>(emptyList()) }
+    var checkpointCompatibility by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var checkpointRefresh by remember { mutableIntStateOf(0) }
     val busy = processing || conversion != null
+
+    LaunchedEffect(conversion, issue?.reason, checkpointRefresh) {
+        try {
+            val saved = withContext(Dispatchers.IO) {
+                converter.pendingCheckpoints().filter {
+                    it.operation == ScoreCheckpointOperation.TRANSCRIBE ||
+                        it.operation == ScoreCheckpointOperation.REPAIR
+                }
+            }
+            val compatible = withContext(Dispatchers.IO) {
+                saved.associate { it.id to converter.canResume(it) }
+            }
+            checkpointList = saved
+            checkpointCompatibility = compatible
+        } catch (_: Exception) {
+            checkpointList = emptyList()
+            checkpointCompatibility = emptyMap()
+        }
+    }
 
     fun resetPreview() {
         converted = false
@@ -189,6 +220,7 @@ internal fun ScoreImportDialog(
         importedPageCount = 1
         error = 0
         issue = null
+        diagnostic = null
         stream = ScoreStreamOutput()
     }
 
@@ -206,6 +238,7 @@ internal fun ScoreImportDialog(
             beforeRepair = null
             changedPositions = emptyList()
             issue = null
+            diagnostic = null
             error = 0
         }
         container.updatePreferences { it.copy(scoreImportMode = next) }
@@ -217,7 +250,8 @@ internal fun ScoreImportDialog(
         if (tablaturePreview != null) {
             val score = reviewedTab ?: return
             if (document is ImportedScoreDocument.Tablature && onImportDocument != null) {
-                onImportDocument(document.copy(score = score))
+                val preview = tablaturePreview ?: document.preview
+                onImportDocument(document.copy(score = score, preview = preview.copy(score = score)))
             } else importTab(score)
         } else {
             val progression = preview?.progression ?: return
@@ -228,19 +262,57 @@ internal fun ScoreImportDialog(
         closeDialog()
     }
 
+    suspend fun acceptConvertedResult(result: ConvertedScore?) {
+        when (result) {
+            is ConvertedScore.Tab -> {
+                showTab(result.preview)
+                importedDocument = ImportedScoreDocument.Tablature(
+                    result.preview.score,
+                    result.preview,
+                    instrument = result.instrument
+                )
+            }
+            is ConvertedScore.Chords -> {
+                var start = 0
+                val generatedDraft = result.pageEnds.ifEmpty { listOf(result.symbols.size) }.joinToString("\n\u000c\n") { end ->
+                    result.symbols.subList(start, end).joinToString(" | ").also { start = end }
+                }
+                draft = generatedDraft
+                result.progression?.let { progression ->
+                    importedDocument = ImportedScoreDocument.ChordSheet(
+                        progression,
+                        result.bpm ?: container.preferences.bpm,
+                        result.instrument
+                    )
+                }
+                convertedPreview = result.progression?.let {
+                    ChordSheetImportPreview(it, it.bars.size, 0, false)
+                } ?: withContext(Dispatchers.Default) {
+                    ChordSheetTextImporter.parse(generatedDraft, keyRoot, mode, customQualities).getOrNull()
+                }
+            }
+            null -> Unit
+        }
+    }
+
     fun startConversion() {
         val uris = imageUris
+        val sendReferences = repairing && includeRepairImages && uris.isNotEmpty()
         val tab = tablaturePreview
         val baseline = if (repairing) BeforeScoreRepair(draft, tab, tablatureEvents, preview?.requiresStructureReview == true) else null
         error = 0
         issue = null
+        diagnostic = null
         val output = ScoreStreamOutput()
         stream = output
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val result = if (baseline != null) {
                     val input = if (tab != null) {
-                        ConvertedScore.Tab(tab.copy(score = requireNotNull(reviewedTab)))
+                        ConvertedScore.Tab(
+                            tab.copy(score = requireNotNull(reviewedTab)),
+                            importedDocument?.instrument ?: ScoreInstrument()
+                        )
                     } else {
                         val bars = requireNotNull(preview).progression.bars
                         val symbols = bars.map { it.chord.displayName() }
@@ -253,38 +325,29 @@ internal fun ScoreImportDialog(
                         } else emptyList()
                         ConvertedScore.Chords(symbols, ends)
                     }
-                    val repaired = converter.repair(input, customQualities, output::update, output::append, output::retry)
+                    val references = if (sendReferences) ScoreSource.Images.prepared(uris.size) { index ->
+                        prepareScorePage(context, uris[index])
+                    } else null
+                    val repaired = converter.repair(
+                        input, customQualities, output::update, output::append, output::retry,
+                        referenceImages = references
+                    )
                     beforeRepair = baseline
                     changedPositions = repaired.changedPositions
                     repaired.score.takeIf { repaired.changedPositions.isNotEmpty() }
                 } else {
                     val source = if (uris.isEmpty()) ScoreSource.Text(sourceText)
-                        else ScoreSource.Images(uris.size) { index -> scorePageJpeg(context, uris[index]) }
+                        else ScoreSource.Images.prepared(uris.size) { index -> prepareScorePage(context, uris[index]) }
                     converter.convert(source, container.preferences.bpm, "${keyRoot.displayName()} ${mode.name}",
                         customQualities, output::update, output::append, output::retry)
                 }
-                when (result) {
-                    is ConvertedScore.Tab -> showTab(result.preview)
-                    is ConvertedScore.Chords -> {
-                        var start = 0
-                        val generatedDraft = result.pageEnds.ifEmpty { listOf(result.symbols.size) }.joinToString("\n\u000c\n") { end ->
-                            result.symbols.subList(start, end).joinToString(" | ").also { start = end }
-                        }
-                        draft = generatedDraft
-                        convertedPreview = result.progression?.let {
-                            ChordSheetImportPreview(it, it.bars.size, 0, false)
-                        } ?: withContext(Dispatchers.Default) {
-                            ChordSheetTextImporter.parse(generatedDraft, keyRoot, mode, customQualities).getOrNull()
-                        }
-                    }
-                    null -> Unit // The service found no changes. Preserve the user's text and annotations.
-                }
+                acceptConvertedResult(result)
                 if (direct) importedPageCount = uris.size.coerceAtLeast(1)
                 converted = true
                 stream = ScoreStreamOutput()
             } catch (failure: Exception) {
                 ensureActive()
-                issue = when (failure) {
+                val mappedIssue = when (failure) {
                     is CancellationException -> throw failure
                     is MissingScoreApiConfig -> ScoreIssue(ScoreR.string.ai_missing)
                     is ScoreHttpException -> ScoreIssue(ScoreR.string.ai_http_error, failure.status)
@@ -297,6 +360,114 @@ internal fun ScoreImportDialog(
                         else -> R.string.ai_failed
                     })
                 }
+                issue = mappedIssue
+                val protocol = runCatching { container.scoreApiStore.read()?.resolvedProtocol() }.getOrNull()
+                diagnostic = scoreFailureDiagnostic(failure, output.stage, protocol)
+            } finally {
+                if (conversion === coroutineContext[Job]) conversion = null
+            }
+        }
+        conversion = job
+        job.start()
+    }
+
+    fun resumeCheckpoint(checkpoint: ScoreCheckpoint) {
+        if (busy || checkpointCompatibility[checkpoint.id] != true) return
+        val targetMode = when (checkpoint.operation) {
+            ScoreCheckpointOperation.TRANSCRIBE -> ScoreImportMode.TRANSCRIBE
+            ScoreCheckpointOperation.REPAIR -> ScoreImportMode.REPAIR
+            ScoreCheckpointOperation.CREATE -> return
+        }
+        if (targetMode != importMode) setMode(targetMode)
+        imageUris = emptyList()
+        includeRepairImages = false
+        converted = false
+        beforeRepair = null
+        changedPositions = emptyList()
+        tablaturePreview = null
+        tablatureEvents = emptyList()
+        importedDocument = null
+        convertedPreview = null
+        error = 0
+        issue = null
+        diagnostic = null
+        val output = ScoreStreamOutput()
+        stream = output
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                when (checkpoint.operation) {
+                    ScoreCheckpointOperation.TRANSCRIBE -> {
+                        val result = converter.resumeConversion(
+                            checkpoint.id, output::update, output::append, output::retry
+                        )
+                        acceptConvertedResult(result)
+                        importedPageCount = checkpoint.pageCount
+                    }
+                    ScoreCheckpointOperation.REPAIR -> {
+                        val repaired = converter.resumeRepair(
+                            checkpoint.id, output::update, output::append, output::retry
+                        )
+                        val original = repaired.originalScore ?: throw ScoreCheckpointInputUnavailable()
+                        when (original) {
+                            is ConvertedScore.Tab -> {
+                                val baseline = original.preview.score.withEditedEvents(original.preview.score.events)
+                                    .getOrThrow()
+                                val preview = original.preview.copy(score = baseline)
+                                beforeRepair = BeforeScoreRepair(
+                                    draft, preview,
+                                    preview.score.events.flatMap { event -> event.notes.map { event.copy(notes = listOf(it)) } },
+                                    false
+                                )
+                                importedDocument = ImportedScoreDocument.Tablature(
+                                    preview.score, preview, instrument = original.instrument
+                                )
+                                showTab(preview)
+                            }
+                            is ConvertedScore.Chords -> {
+                                var start = 0
+                                val baselineText = original.pageEnds.ifEmpty { listOf(original.symbols.size) }
+                                    .joinToString("\n\u000c\n") { end ->
+                                        original.symbols.subList(start, end).joinToString(" | ").also { start = end }
+                                    }
+                                beforeRepair = BeforeScoreRepair(baselineText, null, emptyList(), false)
+                                draft = baselineText
+                                importedDocument = null
+                                convertedPreview = original.progression?.let {
+                                    ChordSheetImportPreview(it, it.bars.size, 0, false)
+                                } ?: withContext(Dispatchers.Default) {
+                                    ChordSheetTextImporter.parse(baselineText, keyRoot, mode, customQualities).getOrNull()
+                                }
+                                original.progression?.let {
+                                    importedDocument = ImportedScoreDocument.ChordSheet(it, original.bpm ?: container.preferences.bpm,
+                                        original.instrument)
+                                }
+                            }
+                        }
+                        changedPositions = repaired.changedPositions
+                        if (repaired.changedPositions.isNotEmpty()) acceptConvertedResult(repaired.score)
+                    }
+                    ScoreCheckpointOperation.CREATE -> Unit
+                }
+                converted = true
+                checkpointRefresh++
+                stream = ScoreStreamOutput()
+            } catch (failure: Exception) {
+                ensureActive()
+                val mappedIssue = when (failure) {
+                    is CancellationException -> throw failure
+                    is ScoreCheckpointConfigurationChanged -> ScoreIssue(R.string.ai_checkpoint_config_changed)
+                    is ScoreCheckpointInputUnavailable -> ScoreIssue(R.string.ai_checkpoint_unavailable)
+                    is MissingScoreApiConfig -> ScoreIssue(ScoreR.string.ai_missing)
+                    is ScoreHttpException -> ScoreIssue(ScoreR.string.ai_http_error, failure.status)
+                    is ScoreIssue -> failure
+                    is java.net.SocketTimeoutException -> ScoreIssue(ScoreR.string.ai_issue_timeout)
+                    is IOException -> ScoreIssue(ScoreR.string.ai_issue_network)
+                    else -> ScoreIssue(R.string.ai_failed)
+                }
+                issue = mappedIssue
+                val protocol = runCatching { container.scoreApiStore.read()?.resolvedProtocol() }.getOrNull()
+                diagnostic = scoreFailureDiagnostic(failure, output.snapshot().stage, protocol)
+                checkpointRefresh++
             } finally {
                 if (conversion === coroutineContext[Job]) conversion = null
             }
@@ -373,7 +544,10 @@ internal fun ScoreImportDialog(
         if (!pageActive) closeDialog()
     }
 
-    if (pageActive && aiSettings) ScoreApiSettingsDialog(container) { aiSettings = false }
+    if (pageActive && aiSettings) ScoreApiSettingsDialog(container) {
+        aiSettings = false
+        checkpointRefresh++
+    }
     if (pageActive) {
         AlertDialog(
             onDismissRequest = { if (!busy) closeDialog() },
@@ -384,9 +558,59 @@ internal fun ScoreImportDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (conversion != null || issue != null) {
-                        ScoreStreamPreview(stream, receiving = conversion != null, issue = issue, repairing = repairing)
+                        ScoreStreamPreview(
+                            stream,
+                            receiving = conversion != null,
+                            issue = issue,
+                            repairing = repairing,
+                            diagnostic = diagnostic
+                        )
                     }
                     if (conversion == null) {
+                        checkpointList.forEach { checkpoint ->
+                            val compatible = checkpointCompatibility[checkpoint.id] == true
+                            val label = when (checkpoint.operation) {
+                                ScoreCheckpointOperation.TRANSCRIBE -> R.string.ai_checkpoint_transcribe
+                                ScoreCheckpointOperation.REPAIR -> R.string.ai_checkpoint_repair
+                                ScoreCheckpointOperation.CREATE -> R.string.ai_checkpoint_create
+                            }
+                            Column(
+                                Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
+                                if (checkpoint.operation == ScoreCheckpointOperation.REPAIR && checkpoint.imageAssetCount > 0) {
+                                    Text(stringResource(R.string.ai_repair_images_notice), style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text(
+                                    stringResource(R.string.ai_saved_progress, checkpoint.savedPageCount,
+                                        checkpoint.pageCount, checkpoint.currentReplyLength),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(
+                                        onClick = { resumeCheckpoint(checkpoint) },
+                                        enabled = !busy && compatible
+                                    ) { Text(stringResource(R.string.ai_checkpoint_resume)) }
+                                    TextButton(
+                                        onClick = {
+                                            scope.launch(Dispatchers.IO) {
+                                                converter.discardCheckpoint(checkpoint.id)
+                                                checkpointRefresh++
+                                            }
+                                        },
+                                        enabled = !busy
+                                    ) { Text(stringResource(R.string.ai_checkpoint_discard)) }
+                                }
+                                if (!compatible) {
+                                    Text(
+                                        stringResource(R.string.ai_checkpoint_config_changed),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (option in ScoreImportMode.entries) {
@@ -403,6 +627,17 @@ internal fun ScoreImportDialog(
                         else {
                             Text(stringResource(if (repairing) R.string.ai_repair_disclosure else R.string.ai_disclosure),
                                 style = MaterialTheme.typography.bodySmall)
+                            if (needsRepair && imageUris.isNotEmpty()) {
+                                FilterChip(
+                                    selected = includeRepairImages,
+                                    onClick = { includeRepairImages = !includeRepairImages },
+                                    enabled = !busy,
+                                    label = { Text(stringResource(R.string.ai_repair_images)) }
+                                )
+                                if (includeRepairImages) {
+                                    Text(stringResource(R.string.ai_repair_images_notice), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                             TextButton({ aiSettings = true }, enabled = !busy) {
                                 Text(stringResource(R.string.ai_settings))
                             }
@@ -481,6 +716,7 @@ internal fun ScoreImportDialog(
                                     draft = value.take(maxScoreTextLength)
                                     if (!converted && imageUris.isEmpty()) sourceText = draft
                                     issue = null
+                                    diagnostic = null
                                     error = 0
                                     tablaturePreview = null
                                     tablatureEvents = emptyList()
@@ -594,9 +830,9 @@ internal fun ScoreImportDialog(
                 TextButton(onClick = {
                     if (conversion != null) {
                         conversion?.cancel()
-                        conversion = null
                         issue = ScoreIssue(ScoreR.string.ai_cancelled)
-                    } else closeDialog()
+                        diagnostic = null
+                        } else closeDialog()
                 }, enabled = !processing) {
                     Text(stringResource(if (conversion != null) R.string.ai_cancel else R.string.label_cancel))
                 }

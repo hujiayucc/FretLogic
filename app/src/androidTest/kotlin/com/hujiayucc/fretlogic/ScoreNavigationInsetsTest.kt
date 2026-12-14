@@ -15,9 +15,6 @@ import com.hujiayucc.fretlogic.data.BottomNavigationAppearance
 import com.hujiayucc.fretlogic.data.BottomNavigationStyle
 import com.hujiayucc.fretlogic.debug.DebugLaunchConfig
 import com.hujiayucc.fretlogic.ui.components.TablatureScoreCanvas
-import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
-import com.hujiayucc.fretlogic.ui.theme.DarkModePreference
-import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
 import com.hujiayucc.fretlogic.ui.workbench.FretWorkbench
 import com.hujiayucc.fretlogic.workbench.ScoreContent
 import com.hujiayucc.fretlogic.workbench.ScoreDocument
@@ -36,7 +33,7 @@ class ScoreNavigationInsetsTest {
         val tick = mutableStateOf<PlaybackTick?>(null)
         val padding = PaddingValues(top = 64.dp, bottom = 80.dp)
         compose.activity.setContent {
-            FretLogicTheme(AppThemeStyle.CLASSIC_STUDIO, DarkModePreference.LIGHT, PerformanceMode.POWER_SAVER) {
+            DefaultTestTheme {
                 Box(Modifier.height(500.dp)) {
                     TablatureScoreCanvas(score, tick.value, "staff", contentPadding = padding)
                 }
@@ -72,7 +69,7 @@ class ScoreNavigationInsetsTest {
         val originalEditor = session.scores.value
         val previousPage = session.page
         val score = TablatureScore(96, 4, 4, 4f, 8, 32, 40, emptyList(), (2..40 step 2).toList())
-        val debug = DebugLaunchConfig(tab = "scores", theme = "classic", darkMode = "light", lang = "en")
+        val debug = DebugLaunchConfig(tab = "scores")
         try {
             compose.runOnUiThread {
                 container.appliedDebugConfig = null

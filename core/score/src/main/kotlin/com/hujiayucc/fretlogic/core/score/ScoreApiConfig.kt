@@ -107,6 +107,7 @@ fun fetchScoreModels(baseUrl: String, apiKey: String, apiProtocol: String = ""):
     val protocol = resolveScoreApiProtocol(base, apiProtocol)
     val connection = URL(scoreModelsEndpoint(baseUrl, apiProtocol).toString()).openConnection() as HttpURLConnection
     try {
+        connection.instanceFollowRedirects = false
         connection.requestMethod = "GET"
         connection.connectTimeout = 15_000
         connection.readTimeout = 20_000
@@ -216,19 +217,64 @@ internal fun scoreModelsEndpoint(baseUrl: String, apiProtocol: String = ""): URI
     return URI("${base.scheme}://${base.rawAuthority}$endpoint")
 }
 
+/** Fixed destinations for personal credentials. ChatGPT uses its separate Responses session. */
+@Serializable
+enum class ScorePlan(
+    val label: String,
+    val base: String,
+    val keysUrl: String?,
+    val protocol: String = ScoreApiConfig.PROTOCOL_OPENAI_CHAT,
+    val modelsBase: String = base
+) {
+    POE("Poe", "https://api.poe.com/v1", "https://poe.com/api/keys"),
+    NANOGPT("NanoGPT", "https://nano-gpt.com/api/subscription/v1", "https://nano-gpt.com/api"),
+    MISTRAL("Mistral", "https://api.mistral.ai/openai/v1", "https://console.mistral.ai/api-keys",
+        modelsBase = "https://api.mistral.ai/v1"),
+    MINIMAX_CN("MiniMax M Plan · CN", "https://api.minimax.cn/anthropic/v1",
+        "https://platform.minimax.cn/console/plan", ScoreApiConfig.PROTOCOL_ANTHROPIC),
+    MINIMAX("MiniMax M Plan · Global", "https://api.minimax.io/anthropic/v1",
+        "https://platform.minimax.io/console/plan", ScoreApiConfig.PROTOCOL_ANTHROPIC),
+    OLLAMA("Ollama Cloud", "https://ollama.com/v1", "https://ollama.com/settings/keys"),
+    HUGGING_FACE("Hugging Face", "https://router.huggingface.co/v1", "https://huggingface.co/settings/tokens"),
+    COPILOT("GitHub Copilot", "http://127.0.0.1:41739/v1", null),
+    OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys");
+
+    fun acceptsKey(key: String): Boolean = key.isNotEmpty() && key.all { it.code in 33..126 } &&
+        (this != COPILOT || key.matches(Regex("[a-zA-Z0-9-]+[.][a-zA-Z0-9_-]{32,}")))
+
+    fun config(key: String, model: String) = ScoreApiConfig(
+        base, key, model, apiProtocol = protocol, plan = this
+    )
+}
+
 @Serializable
 class ScoreApiConfig(
     val baseUrl: String,
     val apiKey: String,
     val model: String,
     val effort: String = "",
-    val apiProtocol: String = PROTOCOL_AUTO
+    val apiProtocol: String = PROTOCOL_AUTO,
+    val backgroundModeEnabled: Boolean = false,
+    val chatGptClientId: String? = null,
+    val plan: ScorePlan? = null
 ) {
+    val subscription: Boolean get() = chatGptClientId != null
+    @kotlinx.serialization.Transient
+    internal var subscriptionToken: (() -> String)? = null
+
     fun endpoint(): URI {
         val base = parseBaseUri(baseUrl)
         val trimmedModel = model.trim()
         require(trimmedModel.isNotBlank() && apiKey.all { it.code in 33..126 })
         require(effort in efforts)
+        if (plan != null) {
+            require(!subscription && baseUrl == plan.base && apiProtocol == plan.protocol)
+            require(plan.acceptsKey(apiKey) && !backgroundModeEnabled)
+        }
+        if (subscription) {
+            require(baseUrl == CHATGPT_BASE && apiProtocol == PROTOCOL_OPENAI_RESPONSES)
+            require(apiKey.isEmpty() && !chatGptClientId.isNullOrBlank())
+        }
         val resolved = resolveScoreApiProtocol(base, apiProtocol)
         val path = base.rawPath.orEmpty().trimEnd('/')
         if (resolved == ScoreApiProtocol.GEMINI_NATIVE) {
@@ -286,7 +332,18 @@ class ScoreApiConfig(
 
     internal fun protocol(): ScoreApiProtocol = resolvedProtocol()
 
+    /** Background mode is restricted to the official OpenAI Responses endpoint. */
+    fun backgroundModeAvailable(): Boolean = runCatching {
+        val base = parseBaseUri(baseUrl)
+        !subscription && plan == null && base.scheme.equals("https", ignoreCase = true) &&
+            base.host.equals("api.openai.com", ignoreCase = true) &&
+            resolvedProtocol() == ScoreApiProtocol.RESPONSES
+    }.getOrDefault(false)
+
+    internal fun usesBackgroundMode(): Boolean = backgroundModeEnabled && backgroundModeAvailable()
+
     companion object {
+        const val CHATGPT_BASE = "https://api.openai.com/v1"
         const val PROTOCOL_AUTO = ""
         const val PROTOCOL_OPENAI_CHAT = "openai_chat"
         const val PROTOCOL_OPENAI_RESPONSES = "openai_responses"
@@ -319,27 +376,82 @@ class ScoreApiConfig(
 
 /** Stores the settings as a single encrypted record. A blank key in an edit retains the stored key. */
 class ScoreApiConfigStore(context: Context, private val alias: String = "score-calibration-v1") {
-    private val file = AtomicFile(File(context.noBackupFilesDir, alias))
+    private val record = EncryptedScoreRecord(context, alias)
+    private val profiles = (ScorePlan.entries + null).associateWith { plan ->
+        EncryptedScoreRecord(context, "$alias-${plan?.name ?: "api"}")
+    }
+    val chatGpt = ChatGptSession(context, "$alias-chatgpt")
 
     @Synchronized
     fun read(): ScoreApiConfig? {
-        val bytes = try { file.readFully() } catch (_: java.io.FileNotFoundException) { return null }
-        require(bytes.size >= 12 + 16)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
-        return Json.decodeFromString<ScoreApiConfig>(cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString())
+        val config = record.read()?.let { Json.decodeFromString<ScoreApiConfig>(it) } ?: return null
+        config.chatGptClientId?.let { id -> config.subscriptionToken = { chatGpt.accessToken(id) } }
+        return config
+    }
+
+    @Synchronized
+    fun apiSettings(plan: ScorePlan? = null): ScoreApiConfig? = profile(read(), plan)
+
+    @Synchronized
+    fun planSettings(): Map<ScorePlan, ScoreApiConfig> {
+        val active = read()
+        return ScorePlan.entries.mapNotNull { plan -> profile(active, plan)?.let { plan to it } }.toMap()
+    }
+
+    private fun profile(active: ScoreApiConfig?, plan: ScorePlan?): ScoreApiConfig? {
+        if (active != null && !active.subscription && active.plan == plan) return active
+        return profiles.getValue(plan).read()?.let {
+            Json.decodeFromString<ScoreApiConfig>(it).also { saved ->
+                require(!saved.subscription && saved.plan == plan)
+                saved.endpoint()
+            }
+        }
     }
 
     @Synchronized
     fun save(config: ScoreApiConfig) {
         config.endpoint()
-        val saved = if (config.apiKey.isEmpty()) {
-            ScoreApiConfig(config.baseUrl, read()?.apiKey.orEmpty(), config.model, config.effort, config.apiProtocol)
+        val old = read()
+        val saved = if (!config.subscription && config.plan == null && config.apiKey.isEmpty()) {
+            ScoreApiConfig(
+                config.baseUrl, apiSettings()?.apiKey.orEmpty(), config.model, config.effort,
+                config.apiProtocol, config.backgroundModeEnabled
+            )
         } else config
+        if (saved.subscription) require(chatGpt.activeClient() == saved.chatGptClientId)
+        if (old != null && !old.subscription && (saved.subscription || old.plan != saved.plan)) {
+            profiles.getValue(old.plan).write(Json.encodeToString(old))
+        }
+        record.write(Json.encodeToString(saved))
+        if (!saved.subscription) profiles.getValue(saved.plan).clear()
+    }
+
+    @Synchronized
+    fun clear() {
+        record.clear()
+        profiles.values.forEach { it.clear() }
+        chatGpt.clear()
+    }
+}
+
+internal class EncryptedScoreRecord(context: Context, private val alias: String) {
+    private val file = AtomicFile(File(context.noBackupFilesDir, alias))
+
+    @Synchronized
+    fun read(): String? {
+        val bytes = try { file.readFully() } catch (_: java.io.FileNotFoundException) { return null }
+        require(bytes.size >= 12 + 16)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+        return cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString()
+    }
+
+    @Synchronized
+    fun write(value: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key(true))
         require(cipher.iv.size == 12)
-        val encrypted = cipher.doFinal(Json.encodeToString(saved).encodeToByteArray())
+        val encrypted = cipher.doFinal(value.encodeToByteArray())
         val out = file.startWrite()
         try {
             out.write(cipher.iv)

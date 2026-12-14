@@ -19,15 +19,11 @@ import com.hujiayucc.fretlogic.core.theory.codec.ChordSheetTextImporter
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
-import com.hujiayucc.fretlogic.core.theory.model.PerformanceMode
 import com.hujiayucc.fretlogic.ui.components.TablatureScoreCanvas
 import com.hujiayucc.fretlogic.ui.score.recognizeScoreBitmap
 import com.hujiayucc.fretlogic.ui.score.recognizeScoreBitmapsResult
 import com.hujiayucc.fretlogic.ui.score.recognizeScoreImage
 import com.hujiayucc.fretlogic.ui.score.recognition.TablatureStaffDetector
-import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
-import com.hujiayucc.fretlogic.ui.theme.DarkModePreference
-import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -118,11 +114,7 @@ class ScoreImageRecognitionTest {
                 secondRow = activity.getString(R.string.score_measure_range, 5, 8)
                 lastRow = activity.getString(R.string.score_measure_range, 93, 96)
                 activity.setContent {
-                    FretLogicTheme(
-                        style = AppThemeStyle.CLASSIC_STUDIO,
-                        darkMode = DarkModePreference.LIGHT,
-                        performanceMode = PerformanceMode.HIGH_QUALITY
-                    ) {
+                    DefaultTestTheme {
                         TablatureScoreCanvas(
                             score,
                             tick = playback.value,

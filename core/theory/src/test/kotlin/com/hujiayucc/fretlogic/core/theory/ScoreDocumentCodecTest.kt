@@ -1,6 +1,7 @@
 package com.hujiayucc.fretlogic.core.theory
 
 import com.hujiayucc.fretlogic.core.theory.codec.ImportedScoreDocument
+import com.hujiayucc.fretlogic.core.theory.codec.MeasureInstruments
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.ScoreDocumentCodec
@@ -15,6 +16,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
+import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -135,27 +137,32 @@ class ScoreDocumentCodecTest {
                 ),
                 TablatureScoreEvent(2, 4, 4, "HAMMER", listOf(TablatureNoteEvent(1, 5, "HAMMER")))
             ),
+            systemEndMeasures = listOf(2),
             techniqueSpans = listOf(
                 TablatureTechniqueSpan(
                     "HAMMER",
                     TablaturePosition(1, 0, 1),
                     TablaturePosition(2, 4, 1)
                 )
-            )
+            ),
+            measureInstruments = listOf(MeasureInstruments(2, listOf(InstrumentId.ELECTRIC_CLEAN)))
         ).let { it.withEditedEvents(it.events).getOrThrow() }
         val json = ScoreDocumentCodec.encodeTablature(
             score, "standard", listOf(40, 45, 50, 55, 59, 64), 0, 96
         )
         val decoded = ScoreDocumentCodec.decode(json).getOrThrow() as ImportedScoreDocument.Tablature
+        assertEquals(score, decoded.score)
         assertEquals(score.techniqueSpans, decoded.score.techniqueSpans)
+        assertEquals(score.measureInstruments, decoded.score.measureInstruments)
         assertEquals(15, decoded.score.events.first { it.measure == 1 && it.startTick == 8 }
             .notes.single().harmonicNodeFret)
 
         val legacyJson = JsonObject(
-            Json.parseToJsonElement(json).jsonObject - "techniqueSpans"
+            Json.parseToJsonElement(json).jsonObject - "techniqueSpans" - "measureInstruments"
         ).toString().replace(",\"harmonicNodeFret\":15", "")
         val legacy = ScoreDocumentCodec.decode(legacyJson).getOrThrow() as ImportedScoreDocument.Tablature
         assertEquals(emptyList(), legacy.score.techniqueSpans)
+        assertEquals(emptyList(), legacy.score.measureInstruments)
         assertEquals(null, legacy.score.events.first { it.measure == 1 && it.startTick == 8 }
             .notes.single().harmonicNodeFret)
     }

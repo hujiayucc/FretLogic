@@ -293,7 +293,7 @@ class ScoreConversionTest {
         assertEquals("HAMMER", events.last().notes.single().art)
     }
 
-    @Test fun multiPageResultsFallBackToPrintedFirstMeasureWhenPageNumbersAreMissing() = runBlocking {
+    @Test fun nonContinuousPrintedMeasureNumbersPreserveUserSelectedPageOrder() = runBlocking {
         val later = """{"kind":"tab","firstMeasure":9,"systems":[[[[0,2,7]]]]}"""
         val earlier = """{"kind":"tab","firstMeasure":1,"systems":[[[[0,1,3]]]]}"""
         var calls = 0
@@ -308,7 +308,7 @@ class ScoreConversionTest {
         }
         val result = converter.convert(ScoreSource.Images(2) { byteArrayOf(it.toByte()) }, 96, "C", emptyList()) as ConvertedScore.Tab
         assertEquals(1, calls)
-        assertEquals(listOf(3, 7), result.preview.score.events.flatMap { it.notes }.map { it.fret })
+        assertEquals(listOf(7, 3), result.preview.score.events.flatMap { it.notes }.map { it.fret })
     }
 
     @Test fun rejectsIncompleteOrInvalidScoresBeforeImport() = runBlocking {
@@ -399,6 +399,50 @@ class ScoreConversionTest {
         assertEquals(listOf(9), result.preview.score.events.flatMap { it.notes }.map { it.fret })
     }
 
+    @Test fun completedScoreDoesNotRestartOnLocalValidationError() = runBlocking {
+        for (input in listOf(source, ScoreSource.Images(1) { byteArrayOf(1) })) {
+            var calls = 0
+            val converter = ScoreConverter({ config }, pause = { fail("Must not retry local validation") }) { _, _, emit ->
+                calls++
+                val invalid = """{"kind":"tab","systems":[[[[0,7,3]]]]}"""
+                emit(ScoreStreamDelta(ScoreStreamKind.SCORE, invalid))
+                invalid
+            }
+            assertEquals(R.string.ai_issue_position, assertFailsWith<ScoreIssue> { converter.read(input) }.reason)
+            assertEquals(1, calls)
+        }
+    }
+
+    @Test fun completeScoreBeforeDisconnectOrOutputLimitRequiresNoContinuation() = runBlocking {
+        for (failure in listOf(SocketTimeoutException(), ScoreIssue(R.string.ai_issue_disconnect),
+            ScoreOutputLimit("$chordPage\nEnd of transcription."))) {
+            var calls = 0
+            val converter = ScoreConverter({ config }, pause = { fail("Already complete") }) { _, _, emit ->
+                calls++
+                emit(ScoreStreamDelta(ScoreStreamKind.SCORE, chordPage))
+                throw failure
+            }
+            assertEquals(listOf("Am", "G7", "F"), (converter.read() as ConvertedScore.Chords).symbols)
+            assertEquals(1, calls)
+        }
+    }
+
+    @Test fun lateResponsesSummaryDoesNotReopenThinkingOrSkipTerminalErrors() {
+        val score = """data: {"type":"response.output_text.delta","delta":${JsonPrimitive(chordPage)}}"""
+        val late = """data: {"type":"response.reasoning_summary_text.delta","delta":"late"}"""
+        val end = """data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"reasoning","summary":[{"text":"late"}]}]}}"""
+        val deltas = mutableListOf<ScoreStreamDelta>()
+        fun read(terminal: String) = readScoreReply(
+            "$score\n\n$late\n\n$terminal\n\n".reader().buffered(), "text/event-stream", deltas::add,
+            ScoreApiProtocol.RESPONSES
+        )
+        assertEquals(chordPage, read(end))
+        assertEquals(listOf(ScoreStreamDelta(ScoreStreamKind.SCORE, chordPage)), deltas)
+        assertEquals(R.string.ai_issue_refusal, assertFailsWith<ScoreIssue> {
+            read("""data: {"type":"response.refusal.delta","delta":"refused"}""")
+        }.reason)
+    }
+
     @Test fun boundedContinuationAndInterruptedStreamsCannotReturnPartialScores() = runBlocking {
         var attempts = 0
         val limited = ScoreConverter({ config }, pause = {}) { _, _, emit ->
@@ -408,7 +452,7 @@ class ScoreConversionTest {
             throw ScoreOutputLimit(prefix)
         }
         assertEquals(R.string.ai_issue_limit, assertFailsWith<ScoreOutputLimit> { limited.read() }.reason)
-        assertEquals(18, attempts)
+        assertEquals(3, attempts, "The bounded continuation loop must not restart from scratch")
         val part = """data: {"choices":[{"delta":{"content":"partial"}}]}""" + "\n\n"
         val received = mutableListOf<String>()
         val err = assertFailsWith<ScoreIssue> { readScoreReply(part.reader().buffered(), null, { received += it.text }) }
@@ -444,7 +488,7 @@ class ScoreConversionTest {
                     val response = if (calls == 1) buildJsonObject {
                         putJsonArray("pages") {
                             add(Json.parseToJsonElement(good))
-                            add(JsonNull)
+                            addJsonObject { put("kind", "unreadable") }
                         }
                     }.toString() else page
                     emit(ScoreStreamDelta(ScoreStreamKind.SCORE, response))
@@ -452,7 +496,7 @@ class ScoreConversionTest {
                 }.convert(ScoreSource.Images(2) { byteArrayOf(1) }, 96, "C", emptyList(),
                     onStage = { index, _, stage -> lastStage = index to stage })
             }
-            assertEquals(6, calls)
+            assertEquals(2, calls, "Only one isolated read of the invalid batch entry")
             return issue to lastStage
         }
         val (syntax, parse) = failure("{")
@@ -485,6 +529,8 @@ class ScoreConversionTest {
             }.convert(ScoreSource.Images(2) { byteArrayOf(1) }, 96, "C", emptyList())
         }
         assertEquals(R.string.ai_issue_meter_change, tempoIssue.reason)
+        assertEquals(1, calls, "Merge conflicts are terminal and must not become a later page unreadable result")
+        assertEquals(1, tempoIssue.diagnosticPage)
     }
 
     @Test fun endpointRequestsResponsesAndStreamsReasoningSeparatelyFromScore() {
@@ -571,33 +617,46 @@ class ScoreConversionTest {
             ScoreStreamDelta(ScoreStreamKind.SCORE, score)), events)
     }
 
-    @Test fun retriesUseFiveIncreasingDelaysAndResetForEveryPage() = runBlocking {
-        val bad = buildJsonObject { put("kind", "chords"); putJsonArray("chords") { add("unknown") } }
-        val root = buildJsonObject { putJsonArray("pages") { add(bad); add(bad) } }.toString()
+    @Test fun completedBatchWithInvalidFirstPageStopsWithoutResendingAnyImage() = runBlocking {
+        val bad = """{"kind":"chords","chords":["unknown"]}"""
+        val batch = """{"pages":[$bad,$chordPage]}"""
+        val requests = mutableListOf<String>()
         val delays = mutableListOf<Long>()
-        val retries = mutableListOf<Pair<Int, Int>>()
-        val conversationSizes = mutableListOf<Int>()
-        var calls = 0
         val converter = ScoreConverter({ config }, pause = { delays += it }) { _, body, emit ->
-            calls++
-            val messages = Json.parseToJsonElement(body).jsonObject.getValue("messages").jsonArray
-            conversationSizes += messages.size
-            val result = when (calls) {
-                1 -> root
-                2 -> """{"kind":"chords","chords":["C"]}"""
-                3 -> """{"kind":"chords","chords":["Am"]}"""
-                else -> error("Unexpected retry request")
-            }
-            emit(ScoreStreamDelta(ScoreStreamKind.SCORE, result))
-            result
+            requests += body
+            emit(ScoreStreamDelta(ScoreStreamKind.SCORE, batch))
+            batch
         }
-        val converted = converter.convert(ScoreSource.Images(2) { byteArrayOf(it.toByte()) }, 96, "C", emptyList(),
-            onRetry = { page, _, attempt, _ -> retries += page to attempt }) as ConvertedScore.Chords
-        assertEquals(listOf("C", "Am"), converted.symbols)
-        assertEquals(listOf(1 to 1, 2 to 1), retries)
-        assertEquals(listOf(2, 4, 6), conversationSizes)
-        assertEquals(listOf(5_000L, 5_000L), delays)
+        val failure = assertFailsWith<ScoreIssue> {
+            converter.read(ScoreSource.Images(2) { byteArrayOf(it.toByte()) })
+        }
+        assertEquals(1, requests.size)
+        assertTrue(delays.isEmpty())
+        assertEquals(1, failure.diagnosticPage)
+        assertEquals(2, failure.diagnosticPageCount)
+        assertEquals(R.string.ai_issue_chord, failure.reason)
     }
+
+    @Test fun batchNetworkRetryIsNotLabeledAsFirstImage() = runBlocking {
+        var calls = 0
+        val retries = mutableListOf<Int>()
+        val received = mutableListOf<Int>()
+        val converter = ScoreConverter({ config }, pause = {}) { _, body, emit ->
+            assertTrue("multiple images" in body)
+            if (++calls == 1) throw SocketTimeoutException()
+            val batch = """{"pages":[$chordPage,$chordPage]}"""
+            emit(ScoreStreamDelta(ScoreStreamKind.SCORE, batch))
+            batch
+        }
+        val result = converter.convert(ScoreSource.Images(2) { byteArrayOf(it.toByte()) }, 96, "C", emptyList(),
+            onOutput = { page, _, _ -> received += page },
+            onRetry = { page, _, _, _ -> retries += page }) as ConvertedScore.Chords
+        assertEquals(2, calls)
+        assertEquals(listOf(0), retries)
+        assertEquals(listOf(0), received)
+        assertEquals(listOf(3, 6), result.pageEnds)
+    }
+
     @Test fun retryBackoffIsFiveThenTenTwentyFortyAndEightySeconds() = runBlocking {
         var calls = 0
         val delays = mutableListOf<Long>()
@@ -642,34 +701,20 @@ class ScoreConversionTest {
         )
     }
 
-    @Test fun multiPageEmptyTabRetryCyclesThroughAllPagesInsteadOfLoopingOnLastPage() = runBlocking {
+    @Test fun emptyBatchDoesNotRestartAtPageOne() = runBlocking {
         val emptyPage1 = """{"kind":"tab","pageNumber":1,"systems":[[{"notes":[]}]]}"""
         val emptyPage2 = """{"kind":"tab","pageNumber":2,"systems":[[{"notes":[]}]]}"""
-        val fixedPage2 = """{"kind":"tab","pageNumber":2,"systems":[[[[0,1,3]]]]}"""
-        val prompts = mutableListOf<String>()
         var calls = 0
-        val converter = ScoreConverter({ config }, pause = {}) { _, body, emit ->
+        val converter = ScoreConverter({ config }, pause = {}) { _, _, emit ->
             calls++
-            val lastContent = Json.parseToJsonElement(body).jsonObject.getValue("messages").jsonArray.last().jsonObject
-                .getValue("content")
-            prompts += (lastContent as? JsonPrimitive)?.content.orEmpty()
-            val reply = when (calls) {
-                1 -> buildJsonObject {
-                    putJsonArray("pages") {
-                        add(Json.parseToJsonElement(emptyPage1))
-                        add(Json.parseToJsonElement(emptyPage2))
-                    }
-                }.toString()
-                2 -> emptyPage1
-                else -> fixedPage2
-            }
+            val reply = """{"pages":[$emptyPage1,$emptyPage2]}"""
             emit(ScoreStreamDelta(ScoreStreamKind.SCORE, reply))
             reply
         }
-        val result = converter.convert(ScoreSource.Images(2) { byteArrayOf(it.toByte()) }, 96, "C", emptyList()) as ConvertedScore.Tab
-        assertEquals(3, calls)
-        assertTrue("input image 1" in prompts[1])
-        assertTrue("input image 2" in prompts[2])
-        assertEquals(listOf(3), result.preview.score.events.flatMap { it.notes }.map { it.fret })
+        val issue = assertFailsWith<ScoreIssue> {
+            converter.read(ScoreSource.Images(2) { byteArrayOf(it.toByte()) })
+        }
+        assertEquals(1, calls)
+        assertEquals(R.string.ai_issue_no_notes, issue.reason)
     }
 }

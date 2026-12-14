@@ -1,6 +1,7 @@
 <resources>
     <string name="ai_stage_prepare">入力を準備中</string>
     <string name="ai_stage_receive">AI の応答を受信中</string>
+    <string name="ai_stage_partial_readback">未認識の小節を再読中</string>
     <string name="ai_stage_continue">途切れた応答の続きを取得中</string>
     <string name="ai_stage_parse">JSON を解析中</string>
     <string name="ai_stage_validate">スコアを検証中</string>
@@ -15,9 +16,12 @@
     <string name="ai_issue_refusal">モデルがこのページの文字起こしを拒否しました。</string>
     <string name="ai_issue_empty">サービスは完了しましたが、スコア内容が返されませんでした。</string>
     <string name="ai_issue_service">ストリーミング中にサービスからエラーが返されました。</string>
+    <string name="ai_issue_plan_limit">ChatGPT プランが利用できないか上限に達しました。利用可能になったら再開してください。</string>
+    <string name="ai_issue_plan_unconfirmed">ChatGPT の完了通知が届きませんでした。再開して端末の下書きを確認してください。</string>
     <string name="ai_issue_disconnect">完了シグナルの前に応答ストリームが切断されました。この取り込みを再試行してください。</string>
     <string name="ai_issue_json">応答が完全な JSON ドキュメントではありません。受信済みテキストの末尾を確認してください。</string>
     <string name="ai_issue_field">JSON フィールドが不足しているか形式が不正です：%1$s。</string>
+    <string name="ai_issue_score_document">AI スコア文書が無効か、未対応のスコアデータが含まれています。</string>
     <string name="ai_issue_unreadable">モデルはこのページを楽譜として読み取れませんでした。</string>
     <plurals name="ai_issue_chords">
         <item quantity="other">このページには未対応のコード記号が %1$d 種類含まれています。各記号の初出位置：%2$s</item>
@@ -31,6 +35,8 @@
     <string name="ai_issue_mixed">コード譜と TAB 譜が混在しています。種類ごとに分けて取り込んでください。</string>
     <string name="ai_issue_meter_change">このページは他のページと拍子が異なります。拍子ごとに分けて取り込んでください。</string>
     <string name="ai_issue_tempo_change">テンポが %1$d から %2$d BPM に変化しています。区間ごとに分けて取り込んでください。</string>
+    <string name="ai_issue_resolution_change">ページ間でタイミングの解像度が異なります。解像度ごとに分けて取り込んでください。</string>
+    <string name="ai_issue_instrument_change">ページ間で楽器設定が異なります。チューニングまたはカポごとに分けて取り込んでください。</string>
     <string name="ai_issue_tick">このページの %1$d 小節目のティック位置が %2$d です。この拍子では 0–%3$d の範囲内である必要があります。</string>
     <string name="ai_issue_no_notes">変換結果に再生可能な音符が含まれていません。</string>
     <string name="ai_stage_retry">再試行を待機中</string>
@@ -38,6 +44,6 @@
         <item quantity="other">%1$d ページを想定していましたが、%2$d ページ返されました。</item>
     </plurals>
     <string name="ai_missing">変換する前に API を設定してください。</string>
-    <string name="ai_cancelled">変換をキャンセルしました。入力データはそのまま再試行できます。</string>
+    <string name="ai_cancelled">停止しました。保存した位置から再開できます。</string>
     <string name="ai_http_error">サービスから HTTP %1$d が返されました。API 設定を確認して再試行してください。</string>
 </resources>

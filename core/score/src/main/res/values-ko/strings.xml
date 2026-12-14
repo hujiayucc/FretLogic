@@ -1,6 +1,7 @@
 <resources>
     <string name="ai_stage_prepare">입력 준비 중</string>
     <string name="ai_stage_receive">AI 응답 수신 중</string>
+    <string name="ai_stage_partial_readback">인식되지 않은 마디를 다시 읽는 중</string>
     <string name="ai_stage_continue">잘린 응답 이어 받는 중</string>
     <string name="ai_stage_parse">JSON 구문 분석 중</string>
     <string name="ai_stage_validate">악보 검증 중</string>
@@ -15,9 +16,12 @@
     <string name="ai_issue_refusal">모델이 이 페이지의 전사를 거부했습니다.</string>
     <string name="ai_issue_empty">서비스가 완료되었지만 악보 내용을 반환하지 않았습니다.</string>
     <string name="ai_issue_service">스트리밍 도중 서비스에서 오류를 보고했습니다.</string>
+    <string name="ai_issue_plan_limit">ChatGPT 구독을 사용할 수 없거나 한도에 도달했습니다. 사용 가능해지면 재개하세요.</string>
+    <string name="ai_issue_plan_unconfirmed">ChatGPT에서 완료를 확인하지 못했습니다. 재개하여 기기에 저장된 초안을 검토하세요.</string>
     <string name="ai_issue_disconnect">완료 신호가 도착하기 전에 응답 스트림이 닫혔습니다. 다시 시도하세요.</string>
     <string name="ai_issue_json">응답이 완전한 JSON 문서가 아닙니다. 수신된 텍스트 끝부분을 확인하세요.</string>
     <string name="ai_issue_field">JSON 필드가 누락되었거나 형식이 잘못되었습니다: %1$s.</string>
+    <string name="ai_issue_score_document">AI 악보 문서가 올바르지 않거나 지원되지 않는 악보 데이터가 포함되어 있습니다.</string>
     <string name="ai_issue_unreadable">모델이 이 페이지를 악보로 읽지 못했습니다.</string>
     <plurals name="ai_issue_chords">
         <item quantity="other">이 페이지에 지원하지 않는 코드 기호 %1$d종이 포함되어 있습니다. 각 기호의 첫 등장 위치: %2$s</item>
@@ -31,6 +35,8 @@
     <string name="ai_issue_mixed">코드 악보와 타브 악보가 섞여 있습니다. 유형별로 따로 가져오세요.</string>
     <string name="ai_issue_meter_change">이 페이지는 다른 페이지와 박자표가 다릅니다. 박자표별로 나누어 가져오세요.</string>
     <string name="ai_issue_tempo_change">템포가 %1$d에서 %2$d BPM으로 바뀝니다. 구간별로 나누어 가져오세요.</string>
+    <string name="ai_issue_resolution_change">페이지마다 박자 해상도가 다릅니다. 해상도별로 나누어 가져오세요.</string>
+    <string name="ai_issue_instrument_change">페이지마다 악기 설정이 다릅니다. 튜닝이나 카포 설정별로 나누어 가져오세요.</string>
     <string name="ai_issue_tick">이 페이지 %1$d마디의 틱 위치가 %2$d입니다. 현재 박자표에서는 0–%3$d 범위여야 합니다.</string>
     <string name="ai_issue_no_notes">변환 결과에 재생 가능한 음표가 없습니다.</string>
     <string name="ai_stage_retry">재시도 대기 중</string>
@@ -38,6 +44,6 @@
         <item quantity="other">%1$d페이지가 필요하지만 %2$d페이지가 반환되었습니다.</item>
     </plurals>
     <string name="ai_missing">변환하기 전에 API를 먼저 설정하세요.</string>
-    <string name="ai_cancelled">변환이 취소되었습니다. 입력 자료로 바로 다시 시도할 수 있습니다.</string>
+    <string name="ai_cancelled">중지했습니다. 저장한 지점부터 재개할 수 있습니다.</string>
     <string name="ai_http_error">서비스가 HTTP %1$d 오류를 반환했습니다. API 설정을 확인하고 다시 시도하세요.</string>
 </resources>

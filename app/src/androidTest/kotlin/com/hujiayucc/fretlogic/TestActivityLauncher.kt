@@ -3,6 +3,7 @@ package com.hujiayucc.fretlogic
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -13,6 +14,8 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.By
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.data.WorkbenchPreferences
+import com.hujiayucc.fretlogic.ui.theme.FretLogicTheme
+import com.hujiayucc.fretlogic.ui.theme.FretLogicThemeTokens
 import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -21,6 +24,18 @@ import org.junit.Assert.assertTrue
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+
+internal const val testDisplayArgs = "--es debug_lang system --es debug_theme default --es debug_dark_mode system"
+private val testDefaults = WorkbenchPreferences()
+
+@Composable
+internal fun DefaultTestTheme(
+    content: @Composable (FretLogicThemeTokens) -> Unit
+) {
+    FretLogicTheme(
+        testDefaults.theme, testDefaults.darkMode, testDefaults.performance, testDefaults.glassMotion, content
+    )
+}
 
 internal fun scrollVertically(device: UiDevice, packageName: String, direction: Direction, distance: Float = 0.65f): Boolean {
     val target = device.findObjects(By.pkg(packageName).scrollable(true))
@@ -112,8 +127,7 @@ internal fun launchScoresActivity(
         val result = instrumentation.uiAutomation.executeShellCommand(
             "am start -W --activity-clear-top --activity-single-top " +
                 "-n ${context.packageName}/.MainActivity " +
-                "--es debug_tab $tab --es debug_lang en --es debug_theme classic " +
-                "--es debug_dark_mode light"
+                "--es debug_tab $tab $testDisplayArgs"
         )
         val output = android.os.ParcelFileDescriptor.AutoCloseInputStream(result)
             .bufferedReader().use { it.readText() }

@@ -2,9 +2,24 @@ package com.hujiayucc.fretlogic
 
 import com.hujiayucc.fretlogic.ui.score.ScoreStreamOutput
 import com.hujiayucc.fretlogic.core.score.ScoreStage
+import com.hujiayucc.fretlogic.core.score.ScoreStreamDelta
+import com.hujiayucc.fretlogic.core.score.ScoreStreamKind
 import kotlin.test.*
 
 class ScoreStreamOutputTest {
+    @Test fun retryKeepsTextAndRestoreReplacesOnlyTheCurrentPage() {
+        val output = ScoreStreamOutput()
+        output.append(1, 2, "first")
+        output.append(2, 2, "saved")
+        output.retry(2, 2, 1, 5)
+        assertEquals("saved", output.snapshot().score.joinToString(""))
+        output.append(2, 2, ScoreStreamDelta(ScoreStreamKind.SCORE, "saved", replacePage = true))
+        output.append(2, 2, " suffix")
+        assertEquals("saved suffix", output.snapshot().score.joinToString(""))
+        output.update(1, 2, ScoreStage.VALIDATE)
+        assertEquals("first", output.snapshot().score.joinToString(""))
+    }
+
     @Test fun framesStayImmutableAcrossFastAppendsContinuationAndReorderedPageDiagnostics() {
         val output = ScoreStreamOutput()
         output.update(1, 2, ScoreStage.RECEIVE)

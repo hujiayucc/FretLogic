@@ -100,8 +100,8 @@
     <string name="score_import_single_note_unsupported">The TXT contains TAB, but text has no staff-line coordinates. Use image recognition or import a chord sheet.</string>
     <string name="score_import_tab_summary" tools:ignore="PluralsCandidate">Recognized %1$d measures and %2$d notes at %3$d BPM. %4$d numbers could not be assigned to a measure.</string>
     <plurals name="score_import_pages_merged">
-        <item quantity="one">Sorted and combined %1$d score page by detected page numbers.</item>
-        <item quantity="other">Sorted and combined %1$d score pages by detected page numbers.</item>
+        <item quantity="one">Combined %1$d score page.</item>
+        <item quantity="other">Combined %1$d score pages.</item>
     </plurals>
     <string name="score_import_tab_review">Beat positions are estimated. Select a measure to review and edit each note value, string, fret, and technique.</string>
     <string name="score_import_tab_conflict">Two notes share the same string and beat. Change the beat or string before importing.</string>
@@ -512,7 +512,7 @@
     <string name="collection_library">Favorites and custom music data</string>
     <string name="collection_library_body">Saved favorites, custom tunings, chord types, scales, and progressions, including names you enter, are retained on the device until replaced or app storage is cleared. Backup exports contain the library and an export timestamp.</string>
     <string name="collection_import">Selected files and pasted input</string>
-    <string name="collection_import_body">Selected backup files and pasted backups are read to verify JSON. Local recognition processes score images and text on-device. On submission, AI transcription sends the selected images or full text and AI repair sends the structured draft to the configured service. You can edit the results before import.</string>
+    <string name="collection_import_body">Selected backup files and pasted backups are read to verify JSON. Local recognition processes score images and text on-device. On submission, AI transcription sends the selected images or full text and AI repair sends the structured draft to the configured service. You can edit the results before import. Repair includes images only if you opt in.</string>
     <string name="sharing_intro">FretLogic performs no routine uploads to the developer or third parties. Backups can pass to other apps or services through the following Android functions.</string>
     <string name="sharing_targets">File providers and share recipients</string>
     <string name="sharing_targets_body">Export sends the backup contents to the location you pick in the Android file picker. Share passes a text copy to Android and the app you select. The identity of the provider or recipient depends on your choice. Its own policy governs storage, transmission, and deletion of that copy.</string>
@@ -544,7 +544,7 @@
     <string name="ai_clear">Remove saved configuration</string>
     <string name="ai_storage_error">Could not access the saved configuration. You can replace or remove it.</string>
     <string name="ai_disclosure">Transcribe and review sends the selected images or full text, including lyrics, to your configured service.</string>
-    <string name="ai_privacy">AI transcription sends the selected page images or full score text to your configured service after you tap Transcribe and review. This includes visible annotations and lyrics. AI repair sends the current draft’s chord symbols or structured TAB notes and timing after you tap Repair and review. Both modes use your API key if configured. The provider handles the request under its own policy. The app removes the original image metadata before sending images. The encrypted API settings are excluded from backup and can be deleted in AI settings.</string>
+    <string name="ai_privacy">AI transcription sends the selected page images or full score text to your configured service after you tap Transcribe and review. This includes visible annotations and lyrics. AI repair sends the current draft’s chord symbols or structured TAB notes and timing after you tap Repair and review. Both modes use your API key if configured. The provider handles the request under its own policy. The app removes the original image metadata before sending images. The encrypted API settings are excluded from backup and can be deleted in AI settings. Repair includes images only if you opt in.</string>
     <string name="ai_applied">Review the AI transcription before importing.</string>
     <string name="ai_failed">The result could not be validated. Retry or choose on-device recognition.</string>
     <string name="ai_restore">Back to source</string>
@@ -558,7 +558,9 @@
     <string name="ai_repair">AI repair</string>
     <string name="score_mode_local">On device</string>
     <string name="ai_repair_review">Repair and review</string>
-    <string name="ai_repair_disclosure">Review the draft first. Repair and review sends its chord symbols or structured TAB notes and timing to your service. Images and lyrics stay on this device.</string>
+    <string name="ai_repair_disclosure">Review the draft first. By default, repair sends only the structured draft to your configured service.</string>
+    <string name="ai_repair_images">Send score images for comparison</string>
+    <string name="ai_repair_images_notice">Submitting or resuming this repair sends the selected images, including visible lyrics and annotations.</string>
     <string name="ai_stream_repair">Draft repair · %1$s</string>
     <string name="ai_import_draft">Import current draft directly</string>
     <string name="ai_restore_draft">Restore draft before repair</string>
@@ -573,6 +575,26 @@
     </plurals>
     <string name="ai_stream_thoughts">Model reasoning</string>
     <string name="ai_stream_result">Score output</string>
+    <string name="ai_stream_expand_thoughts">Expand reasoning</string>
+    <string name="ai_stream_collapse_thoughts">Collapse reasoning</string>
+    <string name="ai_diagnostics_show">Show diagnostic details</string>
+    <string name="ai_diagnostics_hide">Hide diagnostic details</string>
+    <string name="ai_diagnostics_copy">Copy diagnostics</string>
+    <string name="ai_diagnostics_copied">Copied</string>
+    <string name="ai_diagnostic_unknown">Unknown</string>
+    <string name="ai_diagnostic_stage">Stage: %1$s</string>
+    <string name="ai_diagnostic_protocol">Protocol: %1$s</string>
+    <string name="ai_diagnostic_summary">Error: %1$s</string>
+    <string name="ai_diagnostic_code">Code: %1$s</string>
+    <string name="ai_diagnostic_exception">Exception type: %1$s</string>
+    <string name="ai_diagnostic_page">Selected page: %1$d of %2$d</string>
+    <string name="ai_diagnostic_image">Image: original %1$s → sent %2$s, %3$d bytes, %4$s, detail %5$s</string>
+    <string name="ai_diagnostic_reason">Model reason: %1$s</string>
+    <string name="ai_diagnostic_issue">Model issue: %1$s</string>
+    <string name="ai_diagnostic_response">Response summary: %1$s</string>
+    <string name="ai_diagnostic_copy_format">Stage: %1$s\nProtocol: %2$s\nError: %3$s\nCode: %4$s\nException type: %5$s</string>
+    <string name="ai_diagnostic_clip_label">FretLogic AI diagnostics</string>
+    <string name="ai_failure_unknown">The conversion failed.</string>
     <string name="ai_base_url">Base URL or endpoint</string>
     <string name="ai_api_key">API key (optional)</string>
     <string name="ai_model">Model</string>
@@ -597,6 +619,30 @@
     <string name="launch_copyright">Copyright © 2026 HUJIAYUCC</string>
     <string name="ai_presets">Quick presets</string>
     <string name="ai_protocol_label">API protocol</string>
+    <string name="ai_background_mode">Resumable OpenAI Background mode</string>
+    <string name="ai_background_mode_disclosure">When enabled, OpenAI temporarily stores the response on its servers so a Responses task can resume after a disconnect. This option is off by default. Local recovery is on. Replies are encrypted on this device. Continuing may incur extra charges.</string>
+    <string name="ai_plan_usage">Manage ChatGPT usage</string>
+    <string name="ai_plan_welcome">After you save, eligible AI requests use your ChatGPT plan. Manage usage in ChatGPT settings.</string>
+    <string name="ai_provider_info">Use your own provider key and a vision model for photos. Plan limits apply. Extra usage may draw on paid credits.</string>
+    <string name="ai_companion_info">Use your desktop Copilot bridge key. Start scripts/copilot and connect with adb reverse tcp:41739 tcp:41739.</string>
+    <string name="ai_router_info">OpenRouter uses account credits. Authorize or enter a key, then save.</string>
+    <string name="ai_router_login">Continue with OpenRouter</string>
+    <string name="ai_provider_error">Could not open or authorize the provider.</string>
+    <string name="ai_plan_return">Return to FretLogic to finish signing in.</string>
+    <string name="ai_plan_login">Continue with ChatGPT</string>
+    <string name="ai_plan_logout">Sign out of ChatGPT</string>
+    <string name="ai_plan_info">Uses your ChatGPT plan via OpenAI Responses. Replies are encrypted locally. Continuing uses plan allowance and never switches to API billing.</string>
+    <string name="ai_plan_login_error">Could not authorize ChatGPT. Check that this account allows plan usage and try again.</string>
+    <string name="ai_plan_logout_error">Signed out locally. Revocation was not confirmed. Disconnect the app in ChatGPT settings.</string>
+    <string name="ai_local_recovery">Local recovery is on. Replies are encrypted on this device. Continuing may incur extra charges.</string>
+    <string name="ai_saved_progress">Completed pages: %1$d/%2$d · Characters saved: %3$d</string>
+    <string name="ai_checkpoint_resume">Resume interrupted task</string>
+    <string name="ai_checkpoint_discard">Discard saved task</string>
+    <string name="ai_checkpoint_transcribe">Resume score transcription</string>
+    <string name="ai_checkpoint_repair">Resume score repair</string>
+    <string name="ai_checkpoint_create">Resume score creation</string>
+    <string name="ai_checkpoint_config_changed">The saved task uses different API settings. Restore those settings or discard the saved task.</string>
+    <string name="ai_checkpoint_unavailable">The saved task is damaged or expired. Start a new task.</string>
     <string name="ai_preset_dashscope">Qwen</string>
     <string name="ai_preset_zhipu">Zhipu GLM</string>
     <string name="ai_preset_ark">Doubao / Ark</string>

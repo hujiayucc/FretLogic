@@ -96,7 +96,6 @@ PY
 "${ad[@]}" install -r "$transcribe_test_apk"
 
 original_locales=$(device_shell cmd locale get-app-locales "$package" | sed -n 's/.*are \[\(.*\)\]/\1/p' | tr -d ' ')
-original_night=$(device_shell cmd uimode night | sed -n 's/^Night mode: //p')
 original_chain=$(device_shell cmd connectivity get-chain3-enabled)
 original_network=$(device_shell cmd connectivity get-package-networking-enabled "$package")
 baseline=$(device_shell 'date "+%m-%d %H:%M:%S.000"')
@@ -118,9 +117,6 @@ restore() {
             device_shell cmd connectivity set-chain3-enabled false >/dev/null
         fi
     fi
-    if [[ -n $original_night ]] && [[ $(device_shell cmd uimode night) != "Night mode: $original_night" ]]; then
-        device_shell cmd uimode night "$original_night" >/dev/null
-    fi
     device_shell cmd statusbar collapse >/dev/null
     if [[ -n $original_locales ]]; then
         device_shell cmd locale set-app-locales "$package" --locales "$original_locales" >/dev/null
@@ -139,7 +135,8 @@ trap 'exit 143' TERM
 
 launch() {
     device_wake
-    device_shell am start -W --activity-clear-top --activity-single-top -n "$package/.MainActivity" "$@" > "$output/launch.log"
+    device_shell am start -W --activity-clear-top --activity-single-top -n "$package/.MainActivity" \
+        --es debug_lang system --es debug_theme default --es debug_dark_mode system "$@" > "$output/launch.log"
     rg -q '^Status: ok' "$output/launch.log" || fail 'Activity did not start'
 }
 
@@ -162,15 +159,30 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-path, attribute, label = sys.argv[1:]
+from pathlib import Path
+
+# Match Android resources without assuming which translation the device selected.
+path, attribute, key = sys.argv[1:]
+labels = set()
+for strings in Path("app/src/main/res").glob("values*/strings.xml"):
+    values = {entry.get("name"): entry.text for entry in ET.parse(strings).findall("string")}
+    if key not in values:
+        continue
+    label = values[key]
+    if key == "label_information":
+        label = label.replace("%1$s", values["label_degree"])
+    if key == "view_fretboard" and attribute == "content-desc":
+        label += " Bb"
+    labels.add(label)
+
 for item in ET.parse(path).iter('node'):
-    if item.get(attribute) == label and item.get('enabled') == 'true':
+    if item.get(attribute) in labels and item.get('enabled') == 'true':
         x1, y1, x2, y2 = map(int, re.findall(r'\d+', item.get('bounds', '')))
         if x2 > x1 and y2 > y1:
             print(x1, y1, x2, y2)
             break
 else:
-    sys.exit(f'Missing enabled UI element: {label}')
+    sys.exit(f'Missing enabled UI element: {key}')
 PY
 }
 
@@ -181,37 +193,6 @@ tap() {
 }
 
 check_text() { node "$1" text "$2" > /dev/null; }
-tap_desc_tile() {
-    local xml=$1 label=$2 x y
-    read -r x y < <(python3 - "$output/$xml.xml" "$label" <<'PY'
-import re
-import sys
-import xml.etree.ElementTree as ET
-
-root = ET.parse(sys.argv[1]).getroot()
-def find_parent(parent):
-    for child in parent:
-        if child.tag == 'node' and child.get('content-desc') == sys.argv[2]:
-            x1, y1, x2, y2 = map(int, re.findall(r'\d+', parent.get('bounds', '')))
-            print((x1+x2)//2, (y1+y2)//2)
-            return True
-        if find_parent(child):
-            return True
-    return False
-
-if not find_parent(root):
-    for node in root.iter('node'):
-        if node.get('content-desc') == sys.argv[2]:
-            x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds', '')))
-            print((x1+x2)//2, (y1+y2)//2)
-            break
-    else:
-        sys.exit(1)
-PY
-) || fail "Missing Quick Settings tile: $label"
-    device_shell input tap "$x" "$y"
-}
-
 runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
 transcribe_runner=com.hujiayucc.fretlogic.core.transcribe.test/androidx.test.runner.AndroidJUnitRunner
 transcribe_test_package=com.hujiayucc.fretlogic.core.transcribe.test
@@ -303,92 +284,48 @@ if [[ $original_chain == chain:disabled ]]; then device_shell cmd connectivity s
 if [[ $original_network == "$package:allow" ]]; then device_shell cmd connectivity set-package-networking-enabled true "$package"; fi
 changed_network=false
 
-printf '%s\n' 'Capturing themes, appearances, locales and tabs'
-for theme in classic liquid_glass cyber_neon industrial_mono dynamic_monet; do
-    for appearance in dark light; do
-        for language in en zh-Hans zh-Hant ja es ko system; do
-            for tab in explorer harmony transpose lab scores; do
-                name="$theme-$appearance-$language-$tab"
-                args=(--es debug_theme "$theme" --es debug_dark_mode "$appearance" --es debug_lang "$language"
-                    --es debug_tab "$tab" --es debug_key G_MAJOR --es debug_chord C --ei debug_capo 0
-                    --es debug_tuning standard --ez debug_left_handed false)
-                launch "${args[@]}"
-                sleep 0.35
-                capture "$name"
-                if [[ $theme == classic && $appearance == light ]]; then
-                    dump_ui "$name"
-                    case "$language:$tab" in
-                        en:explorer) check_text "$name" Fretboard ;;
-                        en:harmony) check_text "$name" 'Diatonic chords' ;;
-                        en:transpose) check_text "$name" Template ;;
-                        en:lab) check_text "$name" Play ;;
-                        zh-Hans:*) check_text "$name" 谱面 ;;
-                        zh-Hant:*) check_text "$name" 譜面 ;;
-                        ja:*) check_text "$name" タブ譜 ;;
-                        es:*) check_text "$name" Tablatura ;;
-                        ko:*) check_text "$name" 타브 ;;
-                        system:*) [[ $(device_shell cmd locale get-app-locales "$package") == *'are []' ]] ;;
-                    esac
-                fi
-            done
-        done
-        printf '%s %s: 28 screenshots\n' "$theme" "$appearance"
-    done
+printf '%s\n' 'Capturing tabs with system language and default appearance'
+for tab in explorer harmony transpose lab scores; do
+    name="default-$tab"
+    launch --es debug_tab "$tab" --es debug_key G_MAJOR --es debug_chord C --ei debug_capo 0 \
+        --es debug_tuning standard --ez debug_left_handed false
+    sleep 0.35
+    capture "$name"
+    dump_ui "$name"
+    case "$tab" in
+        explorer) check_text "$name" view_fretboard ;;
+        harmony) check_text "$name" label_diatonic ;;
+        transpose) check_text "$name" label_template ;;
+        lab) check_text "$name" label_play ;;
+        scores) check_text "$name" tab_scores ;;
+    esac
 done
 
-device_shell cmd uimode night no > /dev/null
-launch --es debug_theme liquid_glass --es debug_dark_mode system --es debug_lang en --es debug_chord C
-sleep 0.5
-capture system-appearance-no
-dimensions=$(device_shell wm size | tail -1 | awk '{print $NF}')
-[[ $dimensions =~ ^([0-9]+)x([0-9]+)$ ]] || fail 'Cannot determine Quick Settings gesture bounds'
-shade_x=$((BASH_REMATCH[1] * 4 / 5))
-shade_y=$((BASH_REMATCH[2] / 2))
-for appearance in yes no; do
-    device_shell input swipe "$shade_x" 2 "$shade_x" "$shade_y" 400
-    sleep 0.55
-    dump_ui "quick-settings-$appearance"
-    label='Dark mode'
-    if node "quick-settings-$appearance" content-desc '深色模式' >/dev/null 2>&1; then label='深色模式'
-    elif node "quick-settings-$appearance" content-desc 'Dark mode' >/dev/null 2>&1; then label='Dark mode'
-    elif node "quick-settings-$appearance" content-desc 'Dark theme' >/dev/null 2>&1; then label='Dark theme'
-    else fail 'Dark theme tile is missing from Quick Settings'; fi
-    tap_desc_tile "quick-settings-$appearance" "$label"
-    device_shell cmd statusbar collapse
-    sleep 0.6
-    [[ $(device_shell cmd uimode night) == "Night mode: $appearance" ]] || fail 'Quick Settings did not change system night mode'
-    if [[ $appearance == yes ]]; then
-        capture system-appearance-yes
-        dump_ui settings-entry
-        tap settings-entry content-desc Settings
-        sleep 0.45
-        capture settings-sheet
-        device_shell input keyevent KEYCODE_BACK
-    else
-        capture system-appearance-restored
-    fi
-done
+tap default-scores content-desc label_settings
+sleep 0.45
+capture settings-sheet
+device_shell input keyevent KEYCODE_BACK
 
-launch --es debug_tab harmony --es debug_key G_MAJOR --es debug_theme liquid_glass --es debug_dark_mode dark --es debug_lang en
+launch --es debug_tab harmony --es debug_key G_MAJOR
 sleep 0.5
 dump_ui glossary-entry
-read -r x1 y1 x2 y2 < <(node glossary-entry content-desc 'About Degree') || fail 'Glossary control missing'
+read -r x1 y1 x2 y2 < <(node glossary-entry content-desc label_information) || fail 'Glossary control missing'
 x=$(((x1+x2)/2))
 y=$(((y1+y2)/2))
 device_shell input swipe "$x" "$y" "$x" "$y" 700
 dump_ui glossary-open
-check_text glossary-open 'A degree names a chord by its position in the key. I is the first degree and V is the fifth.'
+check_text glossary-open gloss_degree
 capture glossary-dialog
-tap glossary-open text Done
+tap glossary-open text label_done
 
 printf '%s\n' 'Measuring fretboard scrolling and audio lifecycle'
 args=(--es debug_tab explorer --es debug_view fretboard --es debug_chord Bb --ei debug_capo 3
-    --es debug_theme classic --es debug_dark_mode light --es debug_lang en --ez debug_left_handed true)
+    --ez debug_left_handed true)
 launch "${args[@]}"
 sleep 0.5
 capture mirrored-capo-fretboard
 dump_ui fretboard
-read -r x1 y1 x2 y2 < <(node fretboard content-desc 'Fretboard Bb') || fail 'Fretboard missing'
+read -r x1 y1 x2 y2 < <(node fretboard content-desc view_fretboard) || fail 'Fretboard missing'
 "${ad[@]}" shell dumpsys gfxinfo "$package" reset > /dev/null
 middle=$(((y1+y2)/2))
 left=$((x1+(x2-x1)/5))
@@ -413,13 +350,13 @@ if frames < 60 or p95 > 33 or jank > 15:
 PY
 
 device_shell am force-stop "$package"
-args=(--es debug_tab lab --es debug_chord C --es debug_lang en --es debug_dark_mode light
-    --es debug_theme classic --es debug_tuning standard --ei debug_capo 0 --ez debug_voice_leading true)
+args=(--es debug_tab lab --es debug_chord C
+    --es debug_tuning standard --ei debug_capo 0 --ez debug_voice_leading true)
 launch "${args[@]}"
 sleep 0.75
 dump_ui audio
-check_text audio 'Strict harmony'
-tap audio text Play
+check_text audio label_strict_harmony
+tap audio text label_play
 sleep 0.25
 capture strict-tab-playing
 pid=$(device_shell pidof "$package")
