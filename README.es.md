@@ -103,7 +103,7 @@
 - **Transcripción Audio-to-TAB sin conexión**: Convierte archivos de audio locales o grabaciones por micrófono en borradores TAB editables 100 % en el dispositivo mediante Basic Pitch (ONNX) + remuestreo SpeexDSP, con separación opcional de guitarra en 6 pistas HTDemucs.
 - **Revisión sincronizada en doble pista, práctica por secciones y recálculo instantáneo**: Escucha el audio original junto con la tablatura sintetizada con velocidad sin cambio de tono (`0.50x`–`1.00x`), bucle A-B, práctica en bucle con aceleración progresiva y mezcla; incluye revisión de compases de baja confianza y conservación/revinculación del audio fuente, ajustando BPM, desplazamiento del pulso 1, rejilla, afinación/capo y cambio de cuerda en vivo sin repetir la inferencia de IA.
 - **Tablatura de 6 líneas, notación numérica y hojas de acordes**: Alterna entre tablatura de 6 líneas, **notación musical numérica** completa (encabezado `1=Tonalidad`, puntos de octava, líneas de duración, apoyaturas, tresillos, dinámicas y barras de repetición), modo ritmo y hojas de acordes; importa desde imágenes (OCR ML Kit), texto/ChordPro, JSON o IA BYOK opcional.
-- **Referencias de acorde con capo (`X`) y edición en línea**: Coloca múltiples marcas de acorde por compás con reproducción `X` adaptada al capo, toca cuerdas para editar trastes y flechas de rasgueo/arpegio, selecciona varios compases en lote y deshaz cambios.
+- **Referencias de acorde con capo (`X`), técnicas e instrumentos por compás**: Coloca múltiples marcas de acorde por compás con reproducción `X` adaptada al capo, toca cuerdas para editar trastes y flechas de rasgueo/arpegio, renderiza y edita técnicas de guitarra entre compases, asigna instrumentos por compás para reproducción multicapa, selecciona varios compases en lote y deshaz cambios.
 - **Proyectos y exportación**: Guarda proyectos de partitura ZIP con autoguardado, manifiesto SHA-256 y clip de audio recortado opcional aprobado por el usuario; exporta audio estéreo `WAV` / `RF64` (hasta `768 kHz`, PCM de `16`/`24`/`32 bits` y flotante de `32 bits`; por defecto `48 kHz / 24 bits` en Automático), `MP3` (`48 kHz / 192 kbps`), `MIDI`, `MusicXML 4.0` (con comprobación de compatibilidad) o `JSON` estructurado.
 
 <details>
@@ -111,12 +111,12 @@
 
 - **Entrada de audio y separación de pistas**: Admite `WAV` / `MP3` / `M4A` / `FLAC` / `OGG` (con recorte de rango y límite de seguridad de 10 minutos) y grabación en vivo por micrófono; HTDemucs opcional admite preajuste oficial en un toque, importación local `.onnx` o URL HTTPS personalizada con verificación SHA-256.
 - **Controles de doble pista, práctica y recálculo en vivo**: Reproducción Media3 ExoPlayer con velocidad sin alterar el tono (`0.50x` / `0.75x` / `1.00x`), bucle A-B, práctica en bucle con aumento progresivo de tempo, revisión de compases de baja confianza y balance audio/TAB; recálculo en `< 100 ms` de BPM (automático / `0.5x` / `2x` / Tap Tempo), pulso 1 (arrastre en onda + `±10 ms`), rejilla (`1/16`, `1/8`, `1/8T`), compás, afinación/capo, sensibilidad de ataque, detección de acordes por compás y cambio de cuerda a la misma altura con un toque.
-- **Protocolos opcionales de IA BYOK**: Compatible con OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, presets de proveedores integrados y proxies compatibles personalizados.
+- **Protocolos opcionales de IA BYOK y reanudación**: Admite puntos de control IA reanudables, vista previa en vivo en Markdown, OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, presets y planes personales integrados (Poe, NanoGPT, Mistral, MiniMax, Ollama Cloud, Hugging Face, OpenRouter, ChatGPT OAuth), puente USB local opcional de GitHub Copilot ([scripts/copilot/README.md](scripts/copilot/README.md)) y proxies compatibles personalizados.
 
 </details>
 
 ### Audio, temas y biblioteca
-- **Motor de guitarra sintetizado, USB DAC Hi-Fi y audio inalámbrico**: Acústica de acero, clásica de nailon, eléctrica limpia, eléctrica con distorsión y bajo fingerstyle con calidad configurable (Automático y `22.05 kHz`–`768 kHz`, PCM entero de `16`/`24`/`32 bits` y flotante de `32 bits`), salida exclusiva USB DAC (UAC1/UAC2), reproducción local sin pérdida (`WAV` / `FLAC` estéreo y `DSF` / `DFF` sin comprimir experimentales mediante Native DSD o DoP), preajustes de audio inalámbrico con ruta de salida en vivo y sesión en primer plano Android `MediaSession`.
+- **Motor de guitarra sintetizado, USB DAC Hi-Fi y audio inalámbrico**: Acústica de acero, clásica de nailon, eléctrica limpia, eléctrica con distorsión y bajo fingerstyle con calidad configurable (Automático y `22.05 kHz`–`768 kHz`, PCM entero de `16`/`24`/`32 bits` y flotante de `32 bits`), salida exclusiva USB DAC (UAC1/UAC2), reproducción local sin pérdida (`WAV` / `FLAC` estéreo y `DSF` / `DFF` sin comprimir experimentales mediante Native DSD o DoP), preajustes de audio inalámbrico con ruta de salida en vivo y controles Android **`MediaSession`** con notificaciones multimedia del sistema / Music Island y **reproducción en segundo plano** opcional (servicio en primer plano `mediaPlayback`, desactivado por defecto).
 - **Temas y navegación**: Luciérnagas (Liquid Glass), Estudio clásico, Neón ciber, Industrial mono y Material You; modos claro/oscuro/sistema; barra fija, flotante o compacta; modo zurdo para mástil y diagramas.
 - **Biblioteca propia y copias de seguridad**: Renombra o elimina afinaciones, tipos de acorde, escalas y progresiones personalizadas; exporta/importa/comparte respaldos JSON vía SAF o portapapeles.
 
@@ -129,13 +129,13 @@ FretLogic/
 ├── app/            # Interfaz Android (Jetpack Compose + Material 3), navegación, ajustes, persistencia
 ├── core/
 │   ├── theory/     # Motor de teoría musical en Kotlin puro (acordes, digitaciones, armonía, conducción de voces, códec TAB/notación numérica y exportación MIDI / MusicXML 4.0)
-│   ├── audio/      # Motor de síntesis de guitarra, renderizador PCM Hi-Fi, exportadores WAV/RF64 y MP3, motor nativo NDK/CMake (libusb + libFLAC) para USB DAC exclusivo y reproducción sin pérdida
-│   ├── score/      # Cliente IA multiprotocolo opcional (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) y almacén cifrado
+│   ├── audio/      # Motor de síntesis de guitarra, reproducción multicapa por compás, renderizador PCM Hi-Fi, exportadores WAV/RF64 y MP3, motor nativo NDK/CMake (libusb + libFLAC) para USB DAC exclusivo y reproducción sin pérdida
+│   ├── score/      # Cliente IA multiprotocolo opcional (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, planes de proveedores, ChatGPT OAuth, relays), puntos de control reanudables y almacén cifrado
 │   └── transcribe/ # Pipeline Audio-to-TAB sin conexión (decodificación MediaCodec/Mic, remuestreador JNI SpeexDSP, Basic Pitch ONNX, HTDemucs opcional, cuantización rítmica, mapeo TAB Viterbi y revisión de confianza)
 ├── docs/
 │   ├── releases/   # Notas de versión opcionales en 6 idiomas (JSON)
 │   └── verification/ # Guías de verificación para Hi-Fi USB DAC, exportación de partituras y perfilado
-├── scripts/        # Scripts de verificación y modelos (paridad i18n, pruebas de audio, Hi-Fi, exportación de partituras, perfilado, exportación ONNX Basic Pitch / HTDemucs y alineación Golden)
+├── scripts/        # Scripts de verificación y modelos (paridad i18n, pruebas de audio, Hi-Fi, exportación de partituras, ELF de APKs, perfilado, exportación ONNX Basic Pitch / HTDemucs, alineación Golden y puente USB Copilot)
 └── websize/        # Sitio web estático (en / zh-CN / zh-TW / ja / es / ko, modo claro/oscuro, demo Web Audio, capturas)
 ```
 
@@ -212,7 +212,7 @@ Copyright (C) 2026 HUJIAYUCC
 
 Publicado bajo la licencia [GNU General Public License v3.0 (GPL-3.0)](LICENSE).
 
-Los componentes integrados de transcripción sin conexión y audio Hi-Fi (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, `libusb 1.0.30` `LGPL-2.1+` enlazado dinámicamente como `libfretlogic_usb.so`, `libFLAC 1.5.0` `BSD-3-Clause`, `jump3r 1.0.5` `LGPL-2.1+`, AndroidX WorkManager y Media3 `Apache-2.0`) son compatibles con GPL-3.0; los textos completos de las licencias están empaquetados en el APK y pueden consultarse dentro de la app en **Lista de SDK y componentes de terceros** → **Ver licencias de código abierto**.
+Los componentes integrados de transcripción sin conexión y audio Hi-Fi (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager y Media3 `Apache-2.0`, `libusb 1.0.30` `LGPL-2.1+` enlazado dinámicamente como `libfretlogic_usb.so`, `libFLAC 1.5.0` `BSD-3-Clause` y `jump3r 1.0.5` `LGPL-2.1+`) son compatibles con GPL-3.0; los textos completos de todas las licencias están empaquetados en el APK (`assets/audio_licenses.json`, `assets/licenses/` y `assets/models/BASIC_PITCH_LICENSE.txt`) y pueden consultarse sin conexión dentro de la app en **Lista de SDK y componentes de terceros** → **Ver licencias de código abierto**.
 
 - Sitio oficial: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) ([websize/](websize/))
 - Espejo de sitio web: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

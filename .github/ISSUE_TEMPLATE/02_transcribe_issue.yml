@@ -22,10 +22,10 @@ body:
       options:
         - "离线音频转六线谱（Basic Pitch ONNX / 解码 / 量化 / 指法映射） / Offline Audio-to-TAB (Basic Pitch / Decode / Rhythm / Viterbi)"
         - "HTDemucs 6-stem 吉他分轨（推理 / 模型下载 / 本地导入） / HTDemucs Stem Separation (Inference / Download / Import)"
-        - "双轨同步回放与实时重算（Media3 / BPM / 偏移 / 移调夹 / 同音换弦） / Dual-Track Sync & Live Recompute"
+        - "双轨同步回放、低置信度复核、分段提速与实时重算 / Dual-Track Sync, Low-Confidence Review, Loop Practice & Live Recompute"
         - "曲谱图片识别（本地 ML Kit OCR / 像素与六线谱分析） / Score Image Recognition (On-device ML Kit OCR)"
-        - "文本 / ChordPro / JSON 曲谱导入导出 / Text, ChordPro, or JSON Score Import & Export"
-        - "可选云端 AI 识谱或修谱（BYOK 协议 / 流式解析） / Optional Cloud AI Transcription or Repair (BYOK)"
+        - "文本 / ChordPro / JSON / MIDI / MusicXML / 曲谱工程包导入导出 / Text, ChordPro, JSON, MIDI, MusicXML & Score Project Import/Export"
+        - "可选云端 AI 识谱或修谱（BYOK / 续传检查点 / 订阅套餐 / Copilot 桥接） / Optional Cloud AI Transcription or Repair (BYOK / Checkpoints / Plans / Copilot Bridge)"
     validations:
       required: true
 
@@ -40,6 +40,7 @@ body:
         - "应用内麦克风录音 / In-app Microphone Recording"
         - "曲谱图片 / Score Image"
         - "文本 / ChordPro / JSON"
+        - "曲谱工程包（ZIP） / Score Project (ZIP)"
         - "不适用 / N/A"
     validations:
       required: true

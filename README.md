@@ -103,7 +103,7 @@
 - **Offline Audio-to-TAB transcription**: Convert local audio files or live microphone recordings into editable TAB drafts 100% locally via Basic Pitch (ONNX) + SpeexDSP resampling, with optional HTDemucs 6-stem guitar isolation.
 - **Dual-track sync review, low-confidence checks & loop-ramp practice**: Audition original audio alongside synthesized TAB with pitch-preserving speed (`0.50x`–`1.00x`), A-B loop, and mix balance; review flagged low-confidence bars, practice selected measures with progressive loop-and-ramp tempo stepping (synth or dual-track), keep/relink unavailable source audio, and tweak BPM, beat-1 waveform offset, grid, tuning/capo, and string assignment live without re-running AI inference.
 - **Six-line TAB, numbered notation & chord-sheet modes**: Switch seamlessly between six-line TAB, full **numbered notation** (`1=Key` header, octave dots, underlines/augmentation lines, grace notes, tuplets, dynamics, and repeats), rhythm notation, and chord sheets; import from images (on-device ML Kit OCR), text/ChordPro, JSON, or optional BYOK cloud AI.
-- **Capo-aware chord references (`X`) & inline editing**: Place multiple chord marks per measure with capo-relative `X` playback, tap strings for inline fret input with connected strum/arpeggio sweep arrows, batch-edit multi-selected measures, and undo freely.
+- **Capo-aware chord references (`X`), techniques & layered instruments**: Place multiple chord marks per measure with capo-relative `X` playback, tap strings for inline fret input with connected strum/arpeggio sweep arrows, render and edit cross-measure guitar playing techniques, assign per-measure instruments for layered multi-instrument playback, batch-edit multi-selected measures, and undo freely.
 - **Export & Score Projects**: Export high-resolution **WAV / RF64** (up to `768 kHz`, `16/24/32-bit` integer & `32-bit` float), **MP3** (`48 kHz / 192 kbps`), **MIDI**, **MusicXML 4.0** (with compatibility report), autosaved **Score Project ZIP** packages (with optional user-approved trimmed audio clip), or structured **JSON**.
 
 <details>
@@ -111,12 +111,12 @@
 
 - **Audio input & stem separation**: Supports `WAV` / `MP3` / `M4A` / `FLAC` / `OGG` (with clip range trimming and 10-minute safety guard) plus live microphone recording; optional HTDemucs supports in-app official prebuilt presets, local `.onnx` import, or custom HTTPS URLs with SHA-256 verification.
 - **Dual-track, practice & live-recompute controls**: Media3 ExoPlayer pitch-preserving playback (`0.50x` / `0.75x` / `1.00x`), A-B loop, progressive loop-and-ramp practice across selected measures, low-confidence bar review queue, and audio/TAB mix balance; instant `< 100 ms` recompute for BPM (auto / `0.5x` / `2x` / Tap Tempo), beat-1 offset (interactive waveform drag + `±10 ms`), grid (`1/16`, `1/8`, `1/8T`), time signature, tuning/capo, onset sensitivity, measure chord detection, and one-tap same-pitch string switching.
-- **Optional BYOK AI transcription/repair**: Supports OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, built-in provider presets, and custom compatible relay hubs.
+- **Optional BYOK AI transcription/repair**: Supports resumable AI checkpoints, Markdown live stream preview, OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, built-in provider presets & personal plans (Poe, NanoGPT, Mistral, MiniMax, Ollama Cloud, Hugging Face, OpenRouter, ChatGPT OAuth), optional local USB GitHub Copilot bridge ([scripts/copilot/README.md](scripts/copilot/README.md)), and custom compatible relay hubs.
 
 </details>
 
 ### Audio, Themes & Library
-- **Hi-Fi on-device guitar engine, USB DAC & lossless playback**: Acoustic Steel, Nylon Classical, Electric Clean, Electric Overdrive, and Fingerstyle Bass with configurable sample rates (`Auto` and `22.05 kHz`–`768 kHz`) and bit depths (`16/24/32-bit` integer & `32-bit` float), wireless audio presets with live output route display, **exclusive USB DAC output (UAC1/UAC2)**, **local lossless playback** (stereo WAV/FLAC plus experimental DSF/uncompressed DFF via Native DSD or DoP), and foreground Android **MediaSession** controls.
+- **Hi-Fi on-device guitar engine, USB DAC & lossless playback**: Acoustic Steel, Nylon Classical, Electric Clean, Electric Overdrive, and Fingerstyle Bass with configurable sample rates (`Auto` and `22.05 kHz`–`768 kHz`) and bit depths (`16/24/32-bit` integer & `32-bit` float), wireless audio presets with live output route display, **exclusive USB DAC output (UAC1/UAC2)**, **local lossless playback** (stereo WAV/FLAC plus experimental DSF/uncompressed DFF via Native DSD or DoP), and Android **`MediaSession`** controls with system media notifications / Music Island integration and optional **background playback** (`mediaPlayback` foreground service, disabled by default).
 - **Themes & navigation**: Fireflies (Liquid Glass), Classic Studio, Cyber Neon, Industrial Mono, and Material You (Dynamic Monet); Light/Dark/System modes; Fixed/Floating/Compact navigation styles; Left-handed fretboard & diagram mirroring.
 - **Custom library & backup**: Rename or delete saved custom tunings, chord types, scales, and progressions; export/import/share JSON backups via SAF or clipboard.
 
@@ -129,13 +129,13 @@ FretLogic/
 ├── app/            # Android UI (Jetpack Compose + Material 3), navigation, settings, persistence
 ├── core/
 │   ├── theory/     # Pure Kotlin music theory engine (chord parser, voicings, harmony, voice leading, TAB/numbered-notation codec, MIDI & MusicXML 4.0 export)
-│   ├── audio/      # Real-time guitar synth, Hi-Fi PCM/WAV/RF64 & MP3 export, NDK/CMake libusb/libFLAC native libs, exclusive USB DAC & lossless playback, practice loop-ramp
-│   ├── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) & encrypted config store
+│   ├── audio/      # Real-time guitar synth, per-measure layered playback, Hi-Fi PCM/WAV/RF64 & MP3 export, NDK/CMake libusb/libFLAC native libs, exclusive USB DAC & lossless playback, practice loop-ramp
+│   ├── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, provider plans, ChatGPT OAuth, relays), resumable AI checkpoints & encrypted config store
 │   └── transcribe/ # Offline Audio-to-TAB pipeline (MediaCodec/Mic decode & clip trim, SpeexDSP JNI resampler, Basic Pitch ONNX, optional HTDemucs, rhythm & Viterbi TAB mapper, review analyzer)
 ├── docs/
 │   ├── releases/   # Optional 6-language release notes JSON consumed by release CI
 │   └── verification/ # Profiling, MIDI/MusicXML export, review & Hi-Fi verification records
-├── scripts/        # Verification, profiling & model scripts (i18n parity, audio/Hi-Fi/export checks, Profile sampling, Basic Pitch / HTDemucs ONNX export & Golden alignment)
+├── scripts/        # Verification, profiling & model scripts (i18n parity, audio/Hi-Fi/export/APK ELF checks, Profile sampling, Basic Pitch / HTDemucs ONNX export, Golden alignment & personal Copilot USB bridge)
 └── websize/        # Static showcase website (en / zh-CN / zh-TW / ja / es / ko, light/dark sync, Web Audio demo, screenshots)
 ```
 
@@ -212,7 +212,7 @@ Copyright (C) 2026 HUJIAYUCC
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
 
-Bundled offline transcription and audio/Hi-Fi components (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager & Media3 `Apache-2.0`, `libusb` `LGPL-2.1+` dynamically linked as `libfretlogic_usb.so`, `libFLAC` `BSD-3-Clause`, and `jump3r` `LGPL-2.1+`) are GPL-3.0 compatible; full license notices are packaged inside the APK and viewable in-app under **Third-Party SDK and Component List** → **View open-source licenses**.
+Bundled offline transcription and audio/Hi-Fi components (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager & Media3 `Apache-2.0`, `libusb 1.0.30` `LGPL-2.1+` dynamically linked as `libfretlogic_usb.so`, `libFLAC 1.5.0` `BSD-3-Clause`, and `jump3r 1.0.5` `LGPL-2.1+`) are GPL-3.0 compatible; full license notices are packaged inside the APK (`assets/audio_licenses.json`, `assets/licenses/`, and `assets/models/BASIC_PITCH_LICENSE.txt`) and can all be viewed offline in-app under **Third-Party SDK and Component List** → **View open-source licenses**.
 
 - Website: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) ([websize/](websize/))
 - Website Mirror: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

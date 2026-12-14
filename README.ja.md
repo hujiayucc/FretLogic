@@ -103,7 +103,7 @@
 - **オフライン音声採譜（Audio-to-TAB）**：ローカル音声ファイルまたはマイク録音から、100% 端末内で編集可能な TAB ドラフトを生成。Basic Pitch（ONNX）+ SpeexDSP リサンプリングと選択式 HTDemucs 6 ステム・ギター分離に対応します。
 - **デュアルトラック同期レビュー・区間練習＆即時再計算**：原曲と合成 TAB をピッチ維持変速（`0.50x`–`1.00x`）・A-B ループ・区間ループ加速練習・ミックス調整付きで同期再生。低信頼度小節レビューと元音声リンク保持／再紐付けを備え、AI 再推論なしで BPM・1 拍目波形オフセット・グリッド・チューニング／カポ・同音異弦切替を即時反映できます。
 - **6 線 TAB 譜・数字譜・コード譜モード**：6 線 TAB 譜、フル**数字譜**（`1=キー` ヘッダ、オクターブ点、増減時線、装飾音、連符、強弱・反復記号）、リズム譜、コード譜を切替可能。楽譜画像（端末内 ML Kit OCR）、テキスト／ChordPro、JSON、任意 BYOK クラウド AI から取り込めます。
-- **カポ連動コード参照（`X`）＆直感編集**：1 小節に複数コードを配置してカポ連動の `X` フォームで自動発音。弦タップでの高速入力、連続ストローク／アルペジオ矢印、複数小節の一括編集とアンドゥに対応します。
+- **カポ連動コード参照（`X`）・奏法＆レイヤー楽器**：1 小節に複数コードを配置してカポ連動の `X` フォームで自動発音。弦タップでの高速入力、連続ストローク／アルペジオ矢印、小節をまたぐギター奏法の描画・編集、小節ごとの楽器割り当てによるマルチ楽器レイヤー再生、複数小節の一括編集とアンドゥに対応します。
 - **プロジェクト管理＆書き出し**：自動保存・SHA-256 マニフェスト・任意でユーザー承認済みトリミング音声を同梱できる ZIP スコアプロジェクトに加え、ステレオ `WAV` / `RF64`（最大 `768 kHz`、`16`/`24`/`32-bit` PCM ＆ `32-bit` Float、自動時は `48 kHz / 24-bit`）、`MP3`（`48 kHz / 192 kbps`）、`MIDI`、`MusicXML 4.0`（互換性チェック付き）、構造化 `JSON` スコアの書き出しに対応します。
 
 <details>
@@ -111,12 +111,12 @@
 
 - **音声入力＆ステム分離**：`WAV` / `MP3` / `M4A` / `FLAC` / `OGG`（区間トリミング＆10 分上限ガード付き）およびマイク録音に対応。選択式 HTDemucs はアプリ内ワンタップ公式プリセット、ローカル `.onnx` インポート、またはカスタム HTTPS ダウンロード＋SHA-256 検証に対応します。
 - **デュアルトラック・練習＆即時再計算コントロール**：Media3 ExoPlayer によるピッチ維持速度変更（`0.50x` / `0.75x` / `1.00x`）、A-B ループ、区間ループ加速練習、低信頼度小節レビュー、原曲／TAB ミックス調整に対応。BPM（自動 / `0.5x` / `2x` / Tap Tempo）、1 拍目オフセット（波形ドラッグ＋`±10 ms` 微調整）、グリッド（`1/16`、`1/8`、`1/8T`）、拍子、チューニング／カポ、オンセット感度、小節コード検出、ワンタップ同音異弦切替を `< 100 ms` で即時再計算します。
-- **任意 BYOK AI 文字起こし・修復**：OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、主要プロバイダプリセット、および互換中継エンドポイントに対応します。
+- **任意 BYOK AI 文字起こし・修復＆再開**：再開可能な AI チェックポイント、Markdown リアルタイムストリーム表示、OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、主要プロバイダプリセット＆個人プラン（Poe、NanoGPT、Mistral、MiniMax、Ollama Cloud、Hugging Face、OpenRouter、ChatGPT OAuth）、任意のローカル USB GitHub Copilot ブリッジ（[scripts/copilot/README.md](scripts/copilot/README.md)）、および互換中継エンドポイントに対応します。
 
 </details>
 
 ### 音源・テーマ・ライブラリ管理
-- **オンデバイス合成ギター・Hi-Fi USB DAC ＆ ワイヤレス音声**：アコースティック（スチール弦）、クラシック（ナイロン弦）、エレキ（クリーン）、エレキ（オーバードライブ）、フィンガーピッキングベースを内蔵。音質設定は自動および `22.05 kHz`–`768 kHz`（`16`/`24`/`32-bit` 整数 PCM・`32-bit` Float）に対応し、USB DAC 排他出力（UAC1/UAC2）、ローカルロスレス再生（ステレオ `WAV` / `FLAC` および実験的 `DSF` / 非圧縮 `DFF` の Native DSD / DoP 出力）、ワイヤレス音声プリセット＆出力経路表示、フォアグラウンド Android `MediaSession` 連携を備えています。
+- **オンデバイス合成ギター・Hi-Fi USB DAC ＆ ワイヤレス音声**：アコースティック（スチール弦）、クラシック（ナイロン弦）、エレキ（クリーン）、エレキ（オーバードライブ）、フィンガーピッキングベースを内蔵。音質設定は自動および `22.05 kHz`–`768 kHz`（`16`/`24`/`32-bit` 整数 PCM・`32-bit` Float）に対応し、USB DAC 排他出力（UAC1/UAC2）、ローカルロスレス再生（ステレオ `WAV` / `FLAC` および実験的 `DSF` / 非圧縮 `DFF` の Native DSD / DoP 出力）、ワイヤレス音声プリセット＆出力経路表示、システムメディア通知／Music Island 連携および任意の**バックグラウンド再生**（`mediaPlayback` フォアグラウンドサービス、既定オフ）対応の Android **`MediaSession`** 制御を備えています。
 - **テーマ・外観カスタマイズ**：ホタル（リキッドガラス）、クラシックスタジオ、サイバーネオン、インダストリアル、Material You（ダイナミック）に加え、ライト / ダーク / システム連動、固定 / フローティング / コンパクトナビゲーションバー、レフティ表示に対応します。
 - **カスタムライブラリ＆バックアップ**：保存済みのカスタムチューニング、コード種別、スケール、進行の名前変更や削除ができ、SAF やクリップボード経由で JSON バックアップをエクスポート / インポート / 共有できます。
 
@@ -129,13 +129,13 @@ FretLogic/
 ├── app/            # Android UI（Jetpack Compose + Material 3）、画面遷移、設定、ローカル永続化
 ├── core/
 │   ├── theory/     # 純 Kotlin 楽理エンジン（コード解析、押弦生成、和声分析、ボイスリーディング、TAB・数字譜コーデック、MIDI / MusicXML 4.0 書き出し）
-│   ├── audio/      # リアルタイムギター合成エンジン、Hi-Fi PCM・WAV/RF64・MP3 書き出し、USB DAC 排他出力・ロスレス再生用 NDK/CMake エンジン（libusb + libFLAC）
-│   ├── score/      # 選択式マルチプロトコル AI クライアント（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、互換中継）と暗号化設定ストア
+│   ├── audio/      # リアルタイムギター合成エンジン、小節別レイヤー再生、Hi-Fi PCM・WAV/RF64・MP3 書き出し、USB DAC 排他出力・ロスレス再生用 NDK/CMake エンジン（libusb + libFLAC）
+│   ├── score/      # 選択式マルチプロトコル AI クライアント（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、プロバイダプラン、ChatGPT OAuth、互換中継）、再開可能なチェックポイントと暗号化設定ストア
 │   └── transcribe/ # オフライン音声採譜パイプライン（MediaCodec/マイクデコード、SpeexDSP JNI リサンプラ、Basic Pitch ONNX、選択式 HTDemucs、リズム量子化・Viterbi TAB マッピング・信頼度レビュー）
 ├── docs/
 │   ├── releases/   # 6 言語リリースノート JSON（任意）
 │   └── verification/ # Hi-Fi USB DAC・記譜書き出し・Profile 検証ドキュメント
-├── scripts/        # 自動検証・モデルスクリプト（多言語整合性、音声・Hi-Fi・記譜書き出し検証、Profile 計測、Basic Pitch / HTDemucs ONNX エクスポート＆Golden 照合）
+├── scripts/        # 自動検証・モデルスクリプト（多言語整合性、音声・Hi-Fi・記譜書き出し・APK ELF 検証、Profile 計測、Basic Pitch / HTDemucs ONNX エクスポート、Golden 照合、個人用 Copilot USB ブリッジ）
 └── websize/        # 静的公式サイト（6 言語切替、明暗テーマ連動、Web Audio インタラクティブ指板デモ、実機画像）
 ```
 
@@ -212,7 +212,7 @@ Copyright (C) 2026 HUJIAYUCC
 
 本プロジェクトは [GNU General Public License v3.0 (GPL-3.0)](LICENSE) の下で公開されています。
 
-同梱のオフライン音声採譜・Hi-Fi 音声コンポーネント（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、`libusb 1.0.30` `LGPL-2.1+`（`libfretlogic_usb.so` として動的リンク）、`libFLAC 1.5.0` `BSD-3-Clause`、`jump3r 1.0.5` `LGPL-2.1+`、AndroidX WorkManager・Media3 `Apache-2.0`）はいずれも GPL-3.0 互換であり、完全なライセンス全文は APK 内に同梱され、アプリ内の「利用 SDK・コンポーネント一覧」→「オープンソースライセンスを表示」から確認できます。
+同梱のオフライン音声採譜・Hi-Fi 音声コンポーネント（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、AndroidX WorkManager・Media3 `Apache-2.0`、`libusb 1.0.30` `LGPL-2.1+`（`libfretlogic_usb.so` として動的リンク）、`libFLAC 1.5.0` `BSD-3-Clause`、`jump3r 1.0.5` `LGPL-2.1+`）はいずれも GPL-3.0 互換であり、完全なライセンス全文は APK 内に同梱され（`assets/audio_licenses.json`、`assets/licenses/`、`assets/models/BASIC_PITCH_LICENSE.txt`）、すべてアプリ内の「利用 SDK・コンポーネント一覧」→「オープンソースライセンスを表示」からオフラインで確認できます。
 
 - 公式サイト：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（ソース：[websize/](websize/)）
 - 予備ミラー：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

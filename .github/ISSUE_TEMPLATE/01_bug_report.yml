@@ -23,8 +23,8 @@ body:
         - "和声与五度圈 / Harmony & Circle of Fifths"
         - "移调与变调夹 / Transposition & Capo"
         - "进行与六线谱实验室 / Progression & TAB Lab"
-        - "乐谱编辑器（六线谱 / 简谱 / 和弦谱） / Score Editor (TAB / Numbered Notation / Chord Sheet)"
-        - "吉他音频合成与 WAV 导出 / Guitar Audio Synth & WAV Export"
+        - "乐谱编辑器、曲谱工程包与分段练习 / Score Editor, Score Projects & Loop Practice"
+        - "音频合成、Hi-Fi / USB DAC、后台播放与多格式导出 / Audio Synth, Hi-Fi / USB DAC, Background Playback & Exports"
         - "主题、导航、设置、备份或更新检测 / Theme, Navigation, Settings, Backup & Update Checker"
         - "其他 / Other"
     validations:

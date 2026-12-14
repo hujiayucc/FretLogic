@@ -103,7 +103,7 @@
 - **離線聽曲扒譜（Audio-to-TAB）**：100% 本機將音訊檔案或即時麥克風錄音轉為可編輯六線譜草稿，內建 Basic Pitch（ONNX）+ SpeexDSP 抗混疊重取樣，並可選用 HTDemucs 六軌吉他分離。
 - **雙軌同步覆核、低信心度核對與分段循環提速**：同步播放原曲與合成譜面，支援保調變速（`0.50x`–`1.00x`）、A-B 循環與混音平衡；支援低信心度候選小節逐條聽辨覆核、選定小節分段循環漸進提速練習（合成器與雙軌皆支援）、來源音訊斷鏈保留／重新連結，以及免重跑 AI 的即時 BPM、第一拍偏移、網格、調弦／移調夾與同音換弦重算。
 - **六線譜、簡譜與和弦譜多模式**：無縫切換六線譜、完整**簡譜**（`1=調號` 譜頭、高低音點、增減時線、倚音、連音、力度與反覆記號）、節奏譜與純和弦譜；支援譜圖（本機 ML Kit OCR）、文字／ChordPro、JSON 與選用自備 Key（BYOK）AI 匯入。
-- **移調夾指型參照（`X`）與行內編輯**：單小節支援多和弦標記與 `X` 自動依移調夾指型發聲，點按琴弦快速輸入並聯動掃弦／琶音箭頭，支援多選小節批次編輯與多步復原。
+- **移調夾指型參照（`X`）、技法與分層樂器**：單小節支援多和弦標記與 `X` 自動依移調夾指型發聲，點按琴弦快速輸入並聯動掃弦／琶音箭頭，支援跨小節吉他演奏技法算繪與編輯、分小節指定樂器與多層樂器同時播放、多選小節批次編輯與多步復原。
 - **多格式匯出與曲譜工程包**：支援高規格 **WAV / RF64**（最高 `768 kHz`、`16/24/32 位元` 整數與 `32 位元` 浮點）、**MP3**（`48 kHz / 192 kbps`）、**MIDI**、**MusicXML 4.0**（含匯出相容性檢查）、自動儲存的 **曲譜工程包（ZIP，可選打包裁剪後音訊片段）** 與結構化 **JSON**。
 
 <details>
@@ -111,12 +111,12 @@
 
 - **音訊輸入與分軌方式**：支援 `WAV` / `MP3` / `M4A` / `FLAC` / `OGG`（含選段裁剪與 10 分鐘保護上限）及即時麥克風錄音；選用 HTDemucs 支援應用程式內一鍵官方預選模型、本機 `.onnx` 匯入或自訂 HTTPS 下載 + SHA-256 校驗。
 - **雙軌、分段練習與免重跑即時重算參數**：基於 Media3 ExoPlayer 提供保調變速（`0.50x` / `0.75x` / `1.00x`）、A-B 循環、選定小節分段循環漸進提速、低信心度小節覆核佇列與原聲／譜面混音平衡；`< 100 ms` 即時重算 BPM（自動 / `0.5x` / `2x` / Tap Tempo）、第一拍偏移（波形拖曳 + `±10 ms` 微調）、網格粒度（`1/16`、`1/8`、`1/8T`）、拍號、調弦／移調夾、起音靈敏度、小節和弦偵測與一鍵同音換弦。
-- **選用自備 Key（BYOK）AI 協定**：支援 OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、內建常見廠商預設與各類相容中轉站。
+- **選用自備 Key（BYOK）AI 協定與續傳**：支援可續傳 AI 檢查點、Markdown 即時串流預覽、OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、內建廠商預設與個人方案（Poe、NanoGPT、Mistral、MiniMax、Ollama Cloud、Hugging Face、OpenRouter、ChatGPT OAuth）、選用本機 USB GitHub Copilot 橋接（[scripts/copilot/README.md](scripts/copilot/README.md)）及各類相容中轉站。
 
 </details>
 
 ### 音色、主題與資料庫管理
-- **Hi-Fi 本機吉他合成引擎、USB DAC 與無損播放**：內建鋼弦木吉他、尼龍古典、電吉他清音、電吉他破音與指彈貝斯，支援 `自動` 與 `22.05 kHz`–`768 kHz` 取樣率及 `16/24/32 位元` 整數與 `32 位元` 浮點位元深度，提供無線音訊預設與即時輸出路由顯示、**USB DAC 獨佔輸出（UAC1/UAC2）**、**本機無損播放**（立體聲 WAV/FLAC 及實驗性 DSF/未壓縮 DFF 的 Native DSD 與 DoP）以及前景 Android 系統 **MediaSession** 媒體工作階段控制。
+- **Hi-Fi 本機吉他合成引擎、USB DAC 與無損播放**：內建鋼弦木吉他、尼龍古典、電吉他清音、電吉他破音與指彈貝斯，支援 `自動` 與 `22.05 kHz`–`768 kHz` 取樣率及 `16/24/32 位元` 整數與 `32 位元` 浮點位元深度，提供無線音訊預設與即時輸出路由顯示、**USB DAC 獨佔輸出（UAC1/UAC2）**、**本機無損播放**（立體聲 WAV/FLAC 及實驗性 DSF/未壓縮 DFF 的 Native DSD 與 DoP），以及支援系統媒體通知／音樂島與選用**背景播放**（`mediaPlayback` 前景服務，預設關閉）的 Android **`MediaSession`** 媒體工作階段控制。
 - **主題與外觀客製**：支援流螢（液態玻璃）、經典木吉他、賽博霓虹、極簡工業、動態莫奈（Material You）；支援深淺模式、固定／懸浮／緊湊導覽列與左手鏡像模式。
 - **自訂資料庫與備份**：支援在設定中集中重新命名或刪除自訂調弦、和弦類型、音階與進行；支援透過系統檔案選擇器、剪貼簿或分享匯入匯出 JSON 備份。
 
@@ -129,13 +129,13 @@ FretLogic/
 ├── app/            # Android 介面層（Jetpack Compose + Material 3）、導覽、設定與本機儲存
 ├── core/
 │   ├── theory/     # 純 Kotlin 樂理引擎（和弦解析、指法產生、和聲分析、聲部進行、六線譜／簡譜編解碼、MIDI 與 MusicXML 4.0 匯出）
-│   ├── audio/      # 即時吉他合成、Hi-Fi PCM/WAV/RF64 與 MP3 匯出、NDK/CMake libusb/libFLAC 原生函式庫、USB DAC 獨佔與無損播放、分段提速練習
-│   ├── score/      # 選用多協定 AI 轉譜/修補用戶端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、中轉站）與加密設定儲存
+│   ├── audio/      # 即時吉他合成、分小節多層播放、Hi-Fi PCM/WAV/RF64 與 MP3 匯出、NDK/CMake libusb/libFLAC 原生函式庫、USB DAC 獨佔與無損播放、分段提速練習
+│   ├── score/      # 選用多協定 AI 轉譜/修補用戶端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、廠商方案、ChatGPT OAuth、中轉站）、可續傳檢查點與加密設定儲存
 │   └── transcribe/ # 離線聽曲扒譜管線（MediaCodec/麥克風解碼與選段裁剪、SpeexDSP JNI 重取樣、Basic Pitch ONNX、選用 HTDemucs、節奏量化、Viterbi 指法對應與低信心度覆核分析）
 ├── docs/
 │   ├── releases/   # 選用 6 語言版本更新日誌 JSON（供發佈 CI 讀取）
 │   └── verification/ # 效能取樣、MIDI/MusicXML 匯出、覆核與 Hi-Fi 驗收紀錄
-├── scripts/        # 自動化驗證、效能與模型腳本（多語系一致性、音訊/Hi-Fi/匯出驗證、Profile 取樣、Basic Pitch / HTDemucs ONNX 匯出與 Golden 對齊）
+├── scripts/        # 自動化驗證、效能與模型腳本（多語系一致性、音訊/Hi-Fi/匯出/APK ELF 驗證、Profile 取樣、Basic Pitch / HTDemucs ONNX 匯出、Golden 對齊與個人 Copilot USB 橋接）
 └── websize/        # 靜態官網頁面（六語切換、明暗連動、Web Audio 互動指板展示與實機擷圖）
 ```
 
@@ -212,7 +212,7 @@ Copyright (C) 2026 胡佳宇 (HUJIAYUCC)
 
 本專案依 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 授權釋出。
 
-內建的離線聽曲扒譜與音訊/Hi-Fi 元件（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、AndroidX WorkManager 與 Media3 `Apache-2.0`、`libusb` `LGPL-2.1+` 動態連結為 `libfretlogic_usb.so`、`libFLAC` `BSD-3-Clause`、`jump3r` `LGPL-2.1+`）皆與 GPL-3.0 相容；完整開源授權聲明已打包至 APK 內，可於應用程式內「第三方 SDK 與元件清單」→「檢視開源授權全文」檢視。
+內建的離線聽曲扒譜與音訊/Hi-Fi 元件（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、AndroidX WorkManager 與 Media3 `Apache-2.0`、`libusb 1.0.30` `LGPL-2.1+` 動態連結為 `libfretlogic_usb.so`、`libFLAC 1.5.0` `BSD-3-Clause`、`jump3r 1.0.5` `LGPL-2.1+`）皆與 GPL-3.0 相容；完整開源授權聲明已打包至 APK 內（`assets/audio_licenses.json`、`assets/licenses/` 與 `assets/models/BASIC_PITCH_LICENSE.txt`），皆可於應用程式內「第三方 SDK 與元件清單」→「檢視開源授權全文」離線檢視。
 
 - 官方網站：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（原始碼：[websize/](websize/)）
 - 備用鏡像：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

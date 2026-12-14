@@ -22,7 +22,7 @@ body:
         - "进行实验室与声部连接 / Progression Lab & Voice Leading"
         - "乐谱编辑器（六线谱 / 简谱 / 和弦谱） / Score Editor (TAB / Numbered Notation / Chord Sheet)"
         - "离线音频转谱与曲谱导入 / Offline Audio-to-TAB & Score Import"
-        - "吉他音频合成与导出 / Guitar Audio Synth & Export"
+        - "吉他音频合成、Hi-Fi / USB DAC 与多格式导出 / Guitar Audio Synth, Hi-Fi / USB DAC & Exports"
         - "界面、主题、无障碍与设置 / UI, Themes, Accessibility & Settings"
         - "其他 / Other"
     validations:
