@@ -1,6 +1,5 @@
 package com.hujiayucc.fretlogic.core.audio.engine
 
-import android.media.AudioTrack
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
 import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
@@ -8,7 +7,7 @@ import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 private data class TimedTick(val frame: Long, val position: PlaybackTick)
 
 internal fun streamScore(
-    output: AudioTrack, score: ScorePcmRenderer, pcm: ShortArray, current: () -> Boolean,
+    output: AudioOutput, score: ScorePcmRenderer, pcm: DoubleArray, current: () -> Boolean,
     instrument: () -> SoundBankPreset, onFrames: (Long) -> Unit, emitTick: (PlaybackTick) -> Unit
 ) {
     score.prepareLiveDefaults()
@@ -48,7 +47,7 @@ internal fun streamScore(
     // A streaming track keeps requesting samples until it is stopped. Queue a short
     // silent guard after the musical tail so draining the last frame is not an underrun.
     if (current() && score.finished) {
-        pcm.fill(0)
+        pcm.fill(0.0)
         repeat(2) {
             var offset = 0
             while (current() && offset < pcm.size) {

@@ -5,6 +5,7 @@ import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.transcribe.api.*
 import com.hujiayucc.fretlogic.core.transcribe.inference.BasicPitchOnnxTranscriber
 import com.hujiayucc.fretlogic.core.transcribe.mapping.ViterbiTabMapper
+import com.hujiayucc.fretlogic.core.transcribe.mapping.TranscriptionReviewAnalyzer
 import com.hujiayucc.fretlogic.core.transcribe.postprocess.DefaultGuitarNoteCleaner
 import com.hujiayucc.fretlogic.core.transcribe.rhythm.DefaultRhythmQuantizer
 import java.io.File
@@ -41,7 +42,8 @@ class GuitarSetBenchmarkTest {
         return notes
     }
 
-    private fun evaluate(row: JsonObject, score: TablatureScore, offset: Double): List<Double> {
+    private val reviewReport = mutableListOf("track,bars,flagged,checkedBars,errorsChronological,errorsPriority,cleanPriorityBars,errorsFlaggedInOrder")
+    private fun evaluate(row: JsonObject, score: TablatureScore, offset: Double, priority: List<Int>): List<Double> {
         val length = row.getValue("seconds").jsonPrimitive.double
         val bpm = row.getValue("bpm").jsonPrimitive.int
         val reference = row.getValue("notes").jsonArray.map { element ->
@@ -64,6 +66,16 @@ class GuitarSetBenchmarkTest {
                 ((expected.end - expected.start) * 4 / beat).roundToInt() ==
                 ((found.end - found.start) * 4 / beat).roundToInt()) timed++
         }
+        // Equal listening time: compare the first quarter of the bars under both orderings.
+        val barLength = score.measureTicks * 60.0 / score.bpm / score.ticksPerBeat
+        val misses = rest.groupingBy { 1 + kotlin.math.floor((it.start - offset) / barLength + 1e-7).toInt() }.eachCount()
+        val chronological = (1..score.measureCount).toList()
+        val budget = maxOf(1, score.measureCount / 4)
+        val ranked = (priority + chronological).distinct().take(budget)
+        fun errors(bars: List<Int>) = bars.sumOf { misses[it] ?: 0 }
+        reviewReport += listOf(row.getValue("track").jsonPrimitive.content, score.measureCount, priority.size, budget,
+            errors(chronological.take(budget)), errors(ranked), ranked.count { it !in misses },
+            errors((priority.sorted() + chronological).distinct().take(budget))).joinToString(",")
         val chords = row.getValue("chords").jsonArray.map {
             it.jsonArray[0].jsonPrimitive.double to it.jsonArray[1].jsonPrimitive.content
         }
@@ -115,13 +127,16 @@ class GuitarSetBenchmarkTest {
                 val last = pipeline.transcribe(wav.toURI().toString(), TranscriptionConfig(detectChords = true)).last()
                 if (last is TranscriptionStage.Failed) throw last.error
                 val result = assertIs<TranscriptionStage.Completed>(last).result
-                measurements[track] = evaluate(row, result.score, result.raw.suggestedOffsetSec)
+                val history = TranscriptionEditHistory(config = TranscriptionConfig(), score = result.score, origins = result.origins)
+                val priority = TranscriptionReviewAnalyzer.analyze(result.raw, history, result.score).map { it.measure }
+                measurements[track] = evaluate(row, result.score, result.raw.suggestedOffsetSec, priority)
             }
         }
         val values = measurements.values.toList()
         measurements["MEAN"] = values.first().indices.map { i -> values.map { it[i] }.average() }
         val report = File("build/reports/guitarset/metrics.txt")
         requireNotNull(report.parentFile).mkdirs()
+        File(report.parentFile, "review.csv").writeText(reviewReport.joinToString("\n"))
         report.printWriter().use { writer ->
             writer.println(columns)
             measurements.forEach { (track, metrics) -> writer.println("$track " + metrics.joinToString(" ")) }

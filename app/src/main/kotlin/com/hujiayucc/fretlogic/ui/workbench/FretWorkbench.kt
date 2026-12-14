@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
+import com.hujiayucc.fretlogic.core.audio.model.AudioOutputMode
 import com.hujiayucc.fretlogic.core.audio.model.StrumMode
 import com.hujiayucc.fretlogic.core.theory.engine.CapoCalculator
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
@@ -106,6 +107,23 @@ internal fun FretWorkbench(
     }
     val audio = container.audio
     val playing by audio.isPlaying.collectAsState()
+    // Wait for AudioTrack.play() before publishing; a rejected format never starts music.
+    val output by audio.hiFi.status.collectAsState()
+    if (output.mode == AudioOutputMode.SYSTEM && (session.dualTrackPlaying || (playing && output.systemRoutes != null))) {
+        val title = when {
+            session.dualTrackPlaying -> R.string.tab_scores
+            audio.filePlayback -> R.string.hifi_local
+            session.playbackPage == WorkbenchPage.LAB -> R.string.tab_lab
+            session.playbackPage == WorkbenchPage.EXPLORER -> R.string.tab_chords
+            else -> R.string.tab_scores
+        }
+        val background = prefs.backgroundMusic && !session.dualTrackPlaying && audio.backgroundEligible
+        SystemMusicSession(title, background) {
+            editor.stopPractice?.invoke()
+            if (session.dualTrackPlaying) editor.onStopSync?.invoke()
+            if (audio.isPlaying.value) audio.stop()
+        }
+    }
     val stopCurrentPagePlayback = playing &&
         (session.playbackPage == session.page || session.playbackPage == null)
     val pageState = rememberSaveableStateHolder()
@@ -172,9 +190,14 @@ internal fun FretWorkbench(
             applyLanguage(prefs.language.tag)
         }
     }
-    LaunchedEffect(prefs.audioQuality, prefs.soundBank, prefs.metronome, prefs.countIn) {
+    AudioProblemNotice(audio)
+    LaunchedEffect(container.ready, prefs.audioOutput) {
+        if (container.ready) audio.hiFi.restoreMode(prefs.audioOutput)
+    }
+    LaunchedEffect(prefs.audioQuality, prefs.audioBitDepth, prefs.soundBank, prefs.metronome, prefs.countIn) {
         if (audio.soundBank != prefs.soundBank) audio.soundBank = prefs.soundBank
         audio.qualityMode = prefs.audioQuality
+        audio.bitDepth = prefs.audioBitDepth
         audio.metronomeEnabled = prefs.metronome
         audio.countInEnabled = prefs.countIn
     }
@@ -247,7 +270,7 @@ internal fun FretWorkbench(
         result
     } else null
     val selectedVoicing = voicings?.let(session::selectedVoicing)
-    val playbackPosition by audio.playbackPosition.collectAsState()
+
     val scoreHasPlaybackContent =
         (document.tab?.events?.any { it.notes.isNotEmpty() } == true && (document.tuning ?: tuning).stringCount == 6) ||
         !document.chords?.bars.isNullOrEmpty()
@@ -258,16 +281,17 @@ internal fun FretWorkbench(
         WorkbenchPage.HARMONY, WorkbenchPage.TRANSPOSE -> true
     }
 
-    LaunchedEffect(playing, playbackPosition?.barIndex, playbackPosition?.isCountIn, session.playbackPage, session.page) {
-        val position = playbackPosition
-        if (playing && session.page == WorkbenchPage.SCORES && session.playbackPage == WorkbenchPage.SCORES &&
-            position != null && !position.isCountIn && document.startBar != position.barIndex
-        ) {
-            editor.selectBar(position.barIndex)
+    LaunchedEffect(playing, session.playbackPage, session.page) {
+        if (playing && session.page == WorkbenchPage.SCORES && session.playbackPage == WorkbenchPage.SCORES) {
+            audio.playbackPosition.collect { position ->
+                if (position != null && !position.isCountIn && editor.doc.startBar != position.barIndex)
+                    editor.selectBar(position.barIndex)
+            }
         }
     }
 
     fun playScoreFromCurrentPosition() {
+        val playbackPosition = audio.playbackPosition.value
         val scoreTuning = document.tuning ?: tuning
         val scoreCapo = document.capo ?: prefs.capo
         val scoreBpm = document.bpm(prefs.bpm)
@@ -281,7 +305,7 @@ internal fun FretWorkbench(
             if (scoreTuning.stringCount != 6 || tabScore.events.none { it.notes.isNotEmpty() }) return
             session.playbackPage = WorkbenchPage.SCORES
             audio.startTablature(
-                tabScore,
+                document.playable(tabScore, container.library.customChordQualities),
                 scoreTuning,
                 scoreCapo,
                 scoreBpm,
@@ -530,6 +554,7 @@ internal fun FretWorkbench(
                     IconButton(
                         onClick = {
                             if (session.page == WorkbenchPage.SCORES) {
+                                editor.stopPractice?.let { it(); return@IconButton }
                                 editor.onStopSync?.invoke()
                                 audio.setScoreVolume(1f)
                             }

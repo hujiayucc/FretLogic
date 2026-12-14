@@ -291,8 +291,8 @@ private fun diagnosticLines(diagnostic: ScoreFailureDiagnostic, issue: ScoreIssu
             add(resources.getString(R.string.ai_diagnostic_page, page, count))
         }
         diagnostic.image?.let { image ->
-            add(resources.getString(
-                R.string.ai_diagnostic_image,
+            add(resources.getQuantityString(
+                R.plurals.ai_diagnostic_image, image.encodedBytes,
                 dimensions(image.originalWidth, image.originalHeight),
                 dimensions(image.sentWidth, image.sentHeight),
                 image.encodedBytes, image.mimeType, image.detail

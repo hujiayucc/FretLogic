@@ -116,6 +116,13 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("profile") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".profile"
+            signingConfig = signingConfigs.getByName("debug")
+            isProfileable = true
+        }
     }
 
     compileOptions {

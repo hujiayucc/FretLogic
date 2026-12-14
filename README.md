@@ -77,7 +77,7 @@
 - **On-Device Audio-to-TAB & Stem Isolation**: Local Basic Pitch (ONNX) transcription + optional HTDemucs 6-stem guitar separation with dual-track waveform sync review.
 - **Ergonomic Chord & Harmony Engine**: Real-time playable voicings across any tuning or capo, interactive Circle of Fifths, modulation analysis, and voice-leading optimization.
 - **TAB, Numbered Notation & Chord Sheets**: Switch between six-line TAB, numbered notation (`1=C`), rhythm, and chord sheets; import via ML Kit OCR, ChordPro, JSON, or optional BYOK cloud AI.
-- **Built-in Guitar Synth & WAV Export**: Real-time Karplus-Strong synthesis across 5 guitar/bass timbres and stereo 16-bit WAV audio export.
+- **Hi-Fi Guitar Synth, Exclusive USB DAC & Multi-Format Export**: Real-time Karplus-Strong synthesis up to `768 kHz` (`16/24/32-bit` integer & `32-bit` float), exclusive USB DAC & local lossless playback, plus WAV/RF64, MP3, MIDI, MusicXML 4.0, and score project export.
 
 ### 1. Chord Explorer
 - **Real-time voicing generation**: Ranks ergonomic guitar fingerings across standard, alternate, and custom tunings with full capo support (keep shape or keep sounding pitch).
@@ -101,22 +101,22 @@
 
 ### 5. Interactive Scores, Offline Audio-to-TAB & Multi-Notation Editor
 - **Offline Audio-to-TAB transcription**: Convert local audio files or live microphone recordings into editable TAB drafts 100% locally via Basic Pitch (ONNX) + SpeexDSP resampling, with optional HTDemucs 6-stem guitar isolation.
-- **Dual-track sync review & instant recompute**: Audition original audio alongside synthesized TAB with pitch-preserving speed (`0.50x`–`1.00x`), A-B loop, and mix balance; tweak BPM, beat-1 waveform offset, grid, tuning/capo, and string assignment live without re-running AI inference.
+- **Dual-track sync review, low-confidence checks & loop-ramp practice**: Audition original audio alongside synthesized TAB with pitch-preserving speed (`0.50x`–`1.00x`), A-B loop, and mix balance; review flagged low-confidence bars, practice selected measures with progressive loop-and-ramp tempo stepping (synth or dual-track), keep/relink unavailable source audio, and tweak BPM, beat-1 waveform offset, grid, tuning/capo, and string assignment live without re-running AI inference.
 - **Six-line TAB, numbered notation & chord-sheet modes**: Switch seamlessly between six-line TAB, full **numbered notation** (`1=Key` header, octave dots, underlines/augmentation lines, grace notes, tuplets, dynamics, and repeats), rhythm notation, and chord sheets; import from images (on-device ML Kit OCR), text/ChordPro, JSON, or optional BYOK cloud AI.
 - **Capo-aware chord references (`X`) & inline editing**: Place multiple chord marks per measure with capo-relative `X` playback, tap strings for inline fret input with connected strum/arpeggio sweep arrows, batch-edit multi-selected measures, and undo freely.
-- **Export**: Render stereo 16-bit WAV audio or export structured JSON score documents.
+- **Export & Score Projects**: Export high-resolution **WAV / RF64** (up to `768 kHz`, `16/24/32-bit` integer & `32-bit` float), **MP3** (`48 kHz / 192 kbps`), **MIDI**, **MusicXML 4.0** (with compatibility report), autosaved **Score Project ZIP** packages (with optional user-approved trimmed audio clip), or structured **JSON**.
 
 <details>
   <summary>Supported audio formats, live-recompute controls &amp; optional AI protocols</summary>
 
 - **Audio input & stem separation**: Supports `WAV` / `MP3` / `M4A` / `FLAC` / `OGG` (with clip range trimming and 10-minute safety guard) plus live microphone recording; optional HTDemucs supports in-app official prebuilt presets, local `.onnx` import, or custom HTTPS URLs with SHA-256 verification.
-- **Dual-track & live-recompute controls**: Media3 ExoPlayer pitch-preserving playback (`0.50x` / `0.75x` / `1.00x`), A-B loop, and audio/TAB mix balance; instant `< 100 ms` recompute for BPM (auto / `0.5x` / `2x` / Tap Tempo), beat-1 offset (interactive waveform drag + `±10 ms`), grid (`1/16`, `1/8`, `1/8T`), time signature, tuning/capo, onset sensitivity, measure chord detection, and one-tap same-pitch string switching.
+- **Dual-track, practice & live-recompute controls**: Media3 ExoPlayer pitch-preserving playback (`0.50x` / `0.75x` / `1.00x`), A-B loop, progressive loop-and-ramp practice across selected measures, low-confidence bar review queue, and audio/TAB mix balance; instant `< 100 ms` recompute for BPM (auto / `0.5x` / `2x` / Tap Tempo), beat-1 offset (interactive waveform drag + `±10 ms`), grid (`1/16`, `1/8`, `1/8T`), time signature, tuning/capo, onset sensitivity, measure chord detection, and one-tap same-pitch string switching.
 - **Optional BYOK AI transcription/repair**: Supports OpenAI Chat, OpenAI Responses, Anthropic Claude, Google Gemini, built-in provider presets, and custom compatible relay hubs.
 
 </details>
 
 ### Audio, Themes & Library
-- **On-device synthesized guitar engine**: Acoustic Steel, Nylon Classical, Electric Clean, Electric Overdrive, and Fingerstyle Bass with configurable audio quality (`22.05 kHz` / `44.1 kHz` / `96 kHz` / Auto).
+- **Hi-Fi on-device guitar engine, USB DAC & lossless playback**: Acoustic Steel, Nylon Classical, Electric Clean, Electric Overdrive, and Fingerstyle Bass with configurable sample rates (`Auto` and `22.05 kHz`–`768 kHz`) and bit depths (`16/24/32-bit` integer & `32-bit` float), wireless audio presets with live output route display, **exclusive USB DAC output (UAC1/UAC2)**, **local lossless playback** (stereo WAV/FLAC plus experimental DSF/uncompressed DFF via Native DSD or DoP), and foreground Android **MediaSession** controls.
 - **Themes & navigation**: Fireflies (Liquid Glass), Classic Studio, Cyber Neon, Industrial Mono, and Material You (Dynamic Monet); Light/Dark/System modes; Fixed/Floating/Compact navigation styles; Left-handed fretboard & diagram mirroring.
 - **Custom library & backup**: Rename or delete saved custom tunings, chord types, scales, and progressions; export/import/share JSON backups via SAF or clipboard.
 
@@ -128,11 +128,14 @@
 FretLogic/
 ├── app/            # Android UI (Jetpack Compose + Material 3), navigation, settings, persistence
 ├── core/
-│   ├── theory/     # Pure Kotlin music theory engine (chord parser, voicings, harmony, voice leading, TAB & numbered-notation codec)
-│   ├── audio/      # Real-time physical/synthesized guitar audio engine, PCM renderer, WAV exporter
+│   ├── theory/     # Pure Kotlin music theory engine (chord parser, voicings, harmony, voice leading, TAB/numbered-notation codec, MIDI & MusicXML 4.0 export)
+│   ├── audio/      # Real-time guitar synth, Hi-Fi PCM/WAV/RF64 & MP3 export, NDK/CMake libusb/libFLAC native libs, exclusive USB DAC & lossless playback, practice loop-ramp
 │   ├── score/      # Optional multi-protocol AI client (OpenAI Chat/Responses, Anthropic Claude, Google Gemini, relays) & encrypted config store
-│   └── transcribe/ # Offline Audio-to-TAB pipeline (MediaCodec/Mic decode, SpeexDSP JNI resampler, Basic Pitch ONNX, optional HTDemucs, rhythm & Viterbi TAB mapper)
-├── scripts/        # Verification & model scripts (i18n parity, audio checks, Basic Pitch / HTDemucs ONNX export & Golden alignment)
+│   └── transcribe/ # Offline Audio-to-TAB pipeline (MediaCodec/Mic decode & clip trim, SpeexDSP JNI resampler, Basic Pitch ONNX, optional HTDemucs, rhythm & Viterbi TAB mapper, review analyzer)
+├── docs/
+│   ├── releases/   # Optional 6-language release notes JSON consumed by release CI
+│   └── verification/ # Profiling, MIDI/MusicXML export, review & Hi-Fi verification records
+├── scripts/        # Verification, profiling & model scripts (i18n parity, audio/Hi-Fi/export checks, Profile sampling, Basic Pitch / HTDemucs ONNX export & Golden alignment)
 └── websize/        # Static showcase website (en / zh-CN / zh-TW / ja / es / ko, light/dark sync, Web Audio demo, screenshots)
 ```
 
@@ -146,7 +149,8 @@ FretLogic/
 - **Persistence**: AndroidX Preferences DataStore `1.3.0`, `kotlinx-serialization-json` `1.13.0`
 - **On-device OCR**: Google ML Kit Latin Text Recognition `16.0.1`
 - **On-device Audio-to-TAB**: ONNX Runtime Mobile `1.32.0` (16 KB page-aligned), Spotify Basic Pitch (`Apache-2.0`), SpeexDSP (`BSD-3-Clause`), AndroidX WorkManager `2.12.0`, Media3 ExoPlayer `1.11.1` (optional on-demand HTDemucs `MIT` stem separation)
-- **Native Build**: Android NDK `27.0.12077973`, CMake `3.22.1` (for `:core:transcribe` JNI resampler)
+- **Hi-Fi Audio & Export**: `libusb 1.0.30` (`LGPL-2.1+`, dynamically linked `libfretlogic_usb.so`), `libFLAC 1.5.0` (`BSD-3-Clause`), `jump3r 1.0.5` (`LGPL-2.1+` MP3 encoder), optional USB Host (`android.hardware.usb.host`)
+- **Native Build**: Android NDK `27.0.12077973`, CMake `3.22.1` (for `:core:transcribe` SpeexDSP JNI resampler and `:core:audio` `libusb` / `libFLAC` Hi-Fi native libraries, all 16 KB page-aligned)
 - **Build System**: Gradle `9.9.3` / Android Gradle Plugin `9.5.3`
 
 ---
@@ -192,7 +196,7 @@ To isolate guitar tracks before Audio-to-TAB transcription, select the official 
 
 ## Privacy & Offline Design
 
-FretLogic is designed to work completely offline with **no accounts, no ads, no analytics, and no cloud sync**. All preferences, favorites, audio transcriptions, microphone recordings, and custom music data stay on your device. Network requests are only sent when you explicitly trigger optional cloud AI score transcription/repair, manual app update checks (`Website` or `GitHub`), or optional stem-separation model downloads (official preset or user-supplied HTTPS URL).
+FretLogic is designed to work completely offline with **no accounts, no ads, no analytics, and no cloud sync**. All preferences, favorites, latest score drafts, audio transcriptions, microphone recordings, imported project audio, and custom music data stay in private on-device storage until replaced or discarded; project exports include only the selected audio clip with your approval. Network requests are only sent when you explicitly trigger optional cloud AI score transcription/repair, manual app update checks (`Website` or `GitHub`), or optional stem-separation model downloads (official preset or user-supplied HTTPS URL).
 
 ---
 
@@ -208,7 +212,7 @@ Copyright (C) 2026 HUJIAYUCC
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
 
-Bundled offline transcription components (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager & Media3 `Apache-2.0`) are GPL-3.0 compatible; full license notices are packaged inside the APK and viewable in-app under **Third-Party SDK and Component List** → **View open-source licenses**.
+Bundled offline transcription and audio/Hi-Fi components (Spotify Basic Pitch `Apache-2.0`, ONNX Runtime `MIT`, SpeexDSP `BSD-3-Clause`, AndroidX WorkManager & Media3 `Apache-2.0`, `libusb` `LGPL-2.1+` dynamically linked as `libfretlogic_usb.so`, `libFLAC` `BSD-3-Clause`, and `jump3r` `LGPL-2.1+`) are GPL-3.0 compatible; full license notices are packaged inside the APK and viewable in-app under **Third-Party SDK and Component List** → **View open-source licenses**.
 
 - Website: [https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/) ([websize/](websize/))
 - Website Mirror: [https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

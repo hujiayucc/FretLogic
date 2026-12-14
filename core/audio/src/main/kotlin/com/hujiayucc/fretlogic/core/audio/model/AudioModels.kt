@@ -51,18 +51,58 @@ enum class SoundBankPreset(
 }
 
 /** Only written guitar pitches are transposed. Explicit MIDI and custom tunings are already sounding pitches. */
-internal fun SoundBankPreset.writtenOffset(tuning: Tuning?): Int {
+fun SoundBankPreset.writtenOffset(tuning: Tuning?): Int {
     if (this != SoundBankPreset.FINGERSTYLE_BASS) return 0
     val preset = tuning?.presetId ?: return 0
     return if (TuningCatalog.get(preset).openMidiNotes == tuning.openMidiNotes) -12 else 0
 }
 
+const val MAX_PCM_RATE = 768000
+
 enum class AudioQualityMode(val config: ResolvedAudioConfig?) {
     AUTO(null),
-    ULTRA_96K_12V(ResolvedAudioConfig.ULTRA_96K_12V),
+    LOW_POWER_22K_6V(ResolvedAudioConfig.LOW_POWER_22K_6V),
     HIGH_44K_12V(ResolvedAudioConfig.HIGH_44K_12V),
-    LOW_POWER_22K_6V(ResolvedAudioConfig.LOW_POWER_22K_6V)
+    HIGH_48K(ResolvedAudioConfig(48000, 12, false)),
+    HIFI_88K(ResolvedAudioConfig(88200, 12, false)),
+    ULTRA_96K_12V(ResolvedAudioConfig.ULTRA_96K_12V),
+    HD_176K(ResolvedAudioConfig(176400, 12, false)),
+    HD_192K(ResolvedAudioConfig(192000, 12, false)),
+    ULTRA_352K(ResolvedAudioConfig(352800, 12, false)),
+    ULTRA_384K(ResolvedAudioConfig(384000, 12, false)),
+    ULTRA_768K(ResolvedAudioConfig(MAX_PCM_RATE, 12, false))
 }
+
+enum class AudioBitDepth(val bytes: Int) {
+    AUTO(0), PCM16(2), PCM24(3), PCM32(4), FLOAT32(4);
+
+    val wav get() = if (this == AUTO) PCM24 else this
+}
+
+enum class SystemRouteKind(val wireless: Boolean) {
+    A2DP(true), LE_AUDIO(true), SCO(true), SPEAKER(false), OTHER(false)
+}
+
+data class SystemAudioRoute(val kind: SystemRouteKind, val productName: String)
+
+enum class AudioOutputMode { SYSTEM, USB }
+enum class DsdMode { NATIVE, DOP }
+enum class AudioProblem { NO_DEVICE, PERMISSION, USB_CONNECTION, UNSUPPORTED, DISCONNECTED, STREAM, FILE, DSD_PROFILE }
+
+data class AudioOutputStatus(
+    val mode: AudioOutputMode = AudioOutputMode.SYSTEM,
+    val device: String? = null,
+    val options: List<String> = emptyList(),
+    val requested: String? = null,
+    val negotiated: String? = null,
+    val channels: Int = 0,
+    val bufferFrames: Int = 0,
+    val underruns: Int = 0,
+    val volumeDb: Int? = null,
+    val problem: AudioProblem? = null,
+    // null when idle, empty while Android has not reported the playing track's route.
+    val systemRoutes: List<SystemAudioRoute>? = null
+)
 
 data class ResolvedAudioConfig(
     val sampleRateHz: Int,

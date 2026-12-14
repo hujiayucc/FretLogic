@@ -65,7 +65,9 @@ data class TablatureScore(
     val chordMarks: List<TablatureChordMark> = emptyList(),
     val numberedNotationMarks: List<NumberedNotationScoreMark> = emptyList(),
     val techniqueSpans: List<TablatureTechniqueSpan> = emptyList(),
-    val measureInstruments: List<MeasureInstruments> = emptyList()
+    val measureInstruments: List<MeasureInstruments> = emptyList(),
+    /** Document-specific lookup, supplied only at the playback boundary. */
+    @kotlinx.serialization.Transient val playbackQualities: List<ChordQualitySpec>? = null
 ) {
     fun beatStartTicks(): List<Int> {
         val ticksPerMeterBeat = ticksPerMeterBeat()

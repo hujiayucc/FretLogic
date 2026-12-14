@@ -1,6 +1,6 @@
 # AGENTS.md — FretLogic Engineering Guide
 
-This file provides repository-specific guidance for AI coding agents working in **FretLogic**, an offline-first Android guitar workbench (chord voicings, harmony/circle of fifths, transposition, progression lab, interactive tablature editor, Karplus-Strong synthesis, optional AI score codecs, offline Audio-to-TAB transcription, and a 6-language static showcase website).
+This file provides repository-specific guidance for AI coding agents working in **FretLogic**, an offline-first Android guitar workbench (chord voicings, harmony/circle of fifths, transposition, progression lab, interactive tablature & numbered-notation editor, loop-ramp practice, score projects, MIDI/MusicXML 4.0 export, Karplus-Strong synthesis, Hi-Fi audio output up to 768 kHz with exclusive USB DAC & local lossless playback, MP3/WAV/RF64 export, optional AI score codecs, offline Audio-to-TAB transcription, and a 6-language static showcase website).
 
 ---
 
@@ -9,23 +9,35 @@ This file provides repository-specific guidance for AI coding agents working in 
 ```text
 FretLogic/
 ├── app/                     # Jetpack Compose + Material 3 UI, navigation, DataStore prefs, WorkManager, update checker
-│   └── src/main/kotlin/com/hujiayucc/fretlogic/
-│       ├── application/     # AppContainer & DI wiring
-│       ├── data/            # AppUpdateChecker (Website/GitHub dual-source + 6-locale releaseNotes)
-│       ├── transcribe/      # AudioTranscribeWorker, DualTrackSyncController, TranscribePipelineFactory
-│       ├── workbench/       # Core workbench state & actions
-│       └── ui/              # pages/, components/, transcribe/, score/, settings/, theme/, navigation/, onboarding/
+│   ├── src/main/kotlin/com/hujiayucc/fretlogic/
+│   │   ├── application/     # AppContainer & DI wiring
+│   │   ├── data/            # AppUpdateChecker (Website/GitHub dual-source + 6-locale releaseNotes)
+│   │   ├── transcribe/      # AudioTranscribeWorker, DualTrackSyncController, MediaClock, TranscribePipelineFactory
+│   │   ├── workbench/       # Core workbench state & actions, ScoreProject (ZIP), ScoreAutosaveStore
+│   │   └── ui/              # pages/ (PracticeControls, ProjectControls, NotationExports), components/, transcribe/,
+│   │                        # score/, settings/ (HiFiSettings, WirelessAudioSettings), workbench/ (SystemMusicSession),
+│   │                        # theme/, navigation/, onboarding/
+│   └── src/profile/         # Isolated `profile` buildType & ProfileActivity for FrameTimeline/Perfetto profiling
 ├── core/
-│   ├── theory/              # Pure Kotlin/JVM music theory engine, ChordParser, VoicingGenerator, ScoreDocumentCodec
+│   ├── theory/              # Pure Kotlin/JVM music theory engine, ChordParser, VoicingGenerator, ScoreDocumentCodec,
+│   │                        # ScoreExport (MIDI), MusicXmlExporter (MusicXML 4.0), HarmonicPitch
 │   ├── audio/               # Real-time Karplus-Strong synth, AndroidGuitarAudioEngine, ScorePcmRenderer, WavExporter
+│   │                        # (WAV/RF64), Mp3Exporter (jump3r), PcmEncoder, PracticeConfig, SystemAudioRoutes,
+│   │                        # hifi/ (HiFiOutput, UsbSession, LosslessReader), C++ NDK/CMake (libusb 1.0.30 +
+│   │                        # libFLAC 1.5.0 → libfretlogic_usb.so, libfretlogic_hifi.so)
 │   ├── score/               # Score import/export codecs, optional user-configured AI client, 6-locale strings.xml
 │   └── transcribe/          # Offline Audio-to-TAB: C++ SpeexDSP resampler (NDK/CMake), AudioSignalConditioner,
-│                            # BasicPitchOnnxTranscriber (assets/models/basic_pitch_nmp.onnx), HtdemucsGuitarSeparator,
-│                            # DefaultGuitarNoteCleaner, AcousticOnsetAnalyzer, DefaultRhythmQuantizer,
-│                            # ChromaChordDetector, ViterbiTabMapper, SamePitchStringSwitcher
-├── docs/releases/           # Optional 6-language release notes JSON (<tag>.json or v<version>.json)
+│                            # MediaCodecAudioDecoder (incl. writeClip), BasicPitchOnnxTranscriber
+│                            # (assets/models/basic_pitch_nmp.onnx), HtdemucsGuitarSeparator, DefaultGuitarNoteCleaner,
+│                            # AcousticOnsetAnalyzer, DefaultRhythmQuantizer, ChromaChordDetector, ViterbiTabMapper,
+│                            # SamePitchStringSwitcher, TranscriptionReviewAnalyzer
+├── docs/
+│   ├── releases/            # Optional 6-language release notes JSON (<tag>.json or v<version>.json)
+│   └── verification/        # Profiling, MIDI/MusicXML export, review & Hi-Fi verification records (README.md, HiFi.md)
 ├── gradle/libs.versions.toml# Single version catalog for all plugins and dependencies
-├── scripts/                 # Verification & release automation scripts
+├── scripts/                 # Verification, profiling & release automation (verify_i18n.py, verify_audio.py,
+│                            # verify_hifi.sh, verify_score_exports.py, profile_release.sh, profile_practice.sh,
+│                            # profile_frames.py, generate_release_notes.py)
 ├── websize/                 # 6-language static website (index.html, js/app.js, subsetted WOFF2 fonts, latest.json)
 └── .github/workflows/       # build-release.yml (tag-triggered APK release) & pages.yml (GitHub Pages deploy)
 ```
@@ -39,7 +51,8 @@ FretLogic/
 
 ## 2. Toolchain & Host Environment
 
-- **Toolchain**: Gradle `9.9.3`, AGP `9.5.3`, Kotlin `2.5.0`, JDK `17` (Temurin 17 in CI), `compileSdk 37.2`, `minSdk 26`, `targetSdk 37`, `buildTools 37.0.0`, `ndk 27.0.12077973`, `cmake 3.22.1`, Compose BOM `2026.12.00` (Material 3 `1.5.0`), ONNX Runtime `1.32.0`.
+- **Toolchain**: Gradle `9.9.3`, AGP `9.5.3`, Kotlin `2.5.0`, JDK `17` (Temurin 17 in CI), `compileSdk 37.2`, `minSdk 26`, `targetSdk 37`, `buildTools 37.0.0`, `ndk 27.0.12077973`, `cmake 3.22.1`, Compose BOM `2026.12.00` (Material 3 `1.5.0`), ONNX Runtime `1.32.0`, `jump3r 1.0.5`, `libusb 1.0.30`, `libFLAC 1.5.0`.
+- **`:core:audio` native third-party archives**: `core/audio/src/main/cpp/CMakeLists.txt` verifies the SHA-256 checksums of upstream archives in `core/audio/src/main/cpp/third_party/` (`libusb.tar.bz2`, `flac.tar.xz`) before extracting them into the per-ABI build directory (never into source trees).
 - **`gradle.properties` ARM64 override**: `gradle.properties` sets `android.aapt2FromMavenOverride=/opt/arm64-build-tools/build-tools/aapt2` for Ubuntu ARM64 build hosts and `org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m`. On x86_64 Linux, macOS, or Windows, override on the CLI instead of editing `gradle.properties`:
   ```bash
   ./gradlew assembleDebug -Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/37.0.0/aapt2"
@@ -71,7 +84,10 @@ FretLogic/
    - Keep `RawNoteEvent`, `RawTranscription`, and `TranscriptionConfig` serialization backward-compatible (always provide default values for new `@Serializable` fields so cached drafts in `transcribe_raw/` continue to load).
    - Keep `BasicPitchOnnxTranscriber(guitarMode = false)` bit-compatible with `GoldenAlignmentTest` (`F1 >= 0.98` against Python reference). Production uses `guitarMode = true`.
    - Never special-case golden fixture IDs (`01_single_note_scale`..`05_half_step_down`) in production algorithms; tune only general acoustic/musical parameters and verify with `GroundTruthAccuracyBenchmarkTest`.
-   - Maintain `< 100 ms` live recompute latency on 3-minute drafts (`FingeringAndBenchmarkTest`) and preserve 16 KB ELF page alignment (`0x4000`) across all 5 ABI APK splits (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, `universal`) when updating native libraries.
+   - Maintain `< 100 ms` live recompute latency on 3-minute drafts (`FingeringAndBenchmarkTest`).
+5. **Native Library Alignment & Audio Licenses (`:core:transcribe` + `:core:audio`)**:
+   - Preserve 16 KB ELF page alignment (`0x4000`) across all 5 ABI APK splits (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, `universal`) for every native library (`libfretlogic_resampler.so`, `libfretlogic_usb.so`, `libfretlogic_hifi.so`).
+   - Keep license notices in `core/audio/src/main/assets/licenses/` (`LIBUSB_LICENSE.txt`, `FLAC_LICENSE.txt`, `JUMP3R_LICENSE.txt`) synchronized whenever updating native or audio dependencies.
 
 ---
 
@@ -97,7 +113,18 @@ python3 -B scripts/verify_audio.py
 # 5. Static website syntax check (when touching websize/)
 node --check websize/js/app.js
 
-# 6. Optional on-device Android acceptance suite (requires connected adb device)
+# 6. Optional Hi-Fi offline checks (USB simulation, audio checks & 16 KB ELF alignment; Linux: clang++, libusb, ffmpeg)
+bash scripts/verify_hifi.sh
+
+# 7. Optional MIDI & MusicXML 4.0 export checks (requires MusicXML 4.0 XSD directory + mido/lxml/verovio)
+./gradlew :core:theory:test --tests '*EcosystemExportTest' --console=plain
+python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
+
+# 8. Optional isolated profile APK build & smoke profiling (see docs/verification/README.md)
+./gradlew :app:assembleProfile --console=plain
+bash scripts/profile_release.sh smoke
+
+# 9. Optional on-device Android acceptance suite (requires connected adb device)
 ./gradlew :app:assembleDebugAndroidTest
 FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
 ```

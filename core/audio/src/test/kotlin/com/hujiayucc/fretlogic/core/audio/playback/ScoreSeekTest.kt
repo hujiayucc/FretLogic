@@ -18,6 +18,49 @@ class ScoreSeekTest {
     private fun tab(start: Int, countIn: Boolean = false, loop: Boolean = false) = ScorePcmRenderer.tablature(
         score, tuning, 0, 120, bank, bank.brightness, loop, countIn, false, start)
 
+    @Test fun projectChordReferenceSoundsLikeItsExplicitFretWithoutRegisteringGlobally() {
+        val major = requireNotNull(ChordParser.parse("C")).quality
+        val custom = major.copy(id = "local", suffix = "myadd", builtIn = null, aliases = emptyList(), isCustom = true)
+        val symbol = "Cmyadd"
+        val chord = requireNotNull(ChordParser.parse(symbol, listOf(custom)))
+        val voicing = VoicingGenerator.generateShapeOnCapo(chord, tuning, 0, 1).first()
+        val string = voicing.strings.first { it.absoluteFret != null }
+        val note = TablatureNoteEvent(tuning.stringCount - string.stringIndex, requireNotNull(string.absoluteFret))
+        fun samples(n: TablatureNoteEvent, qualities: List<ChordQualitySpec>): ShortArray {
+            val input = score.copy(events = listOf(TablatureScoreEvent(1, 0, 2, "PICK", listOf(n))),
+                chordMarks = listOf(TablatureChordMark(1, 0, symbol)), playbackQualities = qualities)
+            val renderer = ScorePcmRenderer.tablature(input, tuning, 0, 120, bank, bank.brightness, false, false, false)
+            return ShortArray(8192).also { renderer.render(it) {} }
+        }
+        val explicit = samples(note, emptyList())
+        val x = note.copy(fret = 0, chordReference = true)
+        assertTrue(explicit.any { it.toInt() != 0 })
+        assertContentEquals(explicit, samples(x, listOf(custom)))
+        assertFalse(explicit.contentEquals(samples(x, emptyList())))
+        assertNull(ChordParser.parse(symbol))
+    }
+
+    @Test fun practiceWrapsOnTheExactFrameAndStepsOnlyAfterCompletePasses() {
+        val plan = PracticeConfig(1, 1, 120, 150, 2, 20, countIn = true)
+        val renderer = tab(1, countIn = true, loop = true).practice(plan)
+        val starts = mutableListOf<Pair<Long, Int>>()
+        val pcm = ShortArray(1024)
+        while (starts.size < 5) renderer.renderTimed(pcm) { frame, tick ->
+            if (!tick.isCountIn) {
+                assertEquals(1, tick.barIndex)
+                if (tick.stepIndex == 0) starts += frame to tick.practiceBpm
+            }
+        }
+        assertEquals(listOf(120, 120, 140, 140, 150), starts.map { it.second })
+        assertEquals(renderer.sampleRate * 3L / 2, starts[2].first)
+        val session = PracticeSession(plan)
+        session.interrupted()
+        session.wrap()
+        assertEquals(0, session.completed)
+        session.wrap()
+        assertEquals(1, session.completed)
+    }
+
     @Test fun selectedRateDrivesBothScoreClocksIncludingTailAndSeek() {
         val shapes = listOf("C", "D", "E", "F").map { VoicingGenerator.generate(ChordParser.parse(it)!!, tuning).first() }
         val pattern = RhythmPattern("rate-test", beatsPerBar = 1, stepsPerBar = 2,

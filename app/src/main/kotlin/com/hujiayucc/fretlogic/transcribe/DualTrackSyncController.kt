@@ -1,6 +1,8 @@
 package com.hujiayucc.fretlogic.transcribe
 
 import android.content.Context
+import com.hujiayucc.fretlogic.core.audio.playback.PracticeSession
+import com.hujiayucc.fretlogic.core.audio.playback.PracticeConfig
 import android.os.SystemClock
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 data class SyncReviewUiState(
     val isPlaying: Boolean = false,
     val speed: Float = 1.0f,
+    val practiceRound: Int = 0,
     val mixBalance: Float = 0.5f,
     val loopStartMs: Long? = null,
     val loopEndMs: Long? = null,
@@ -61,7 +64,7 @@ class DualTrackSyncController(
     private val onSynthVolumeChanged: (Float) -> Unit,
     private val onSynthSeekAndSync: (tabTimeSec: Double, isPlaying: Boolean, speed: Float) -> Unit,
     private val getSynthTimeSec: (() -> Double?)? = null,
-    private val onError: () -> Unit = {}
+    private val onError: (RawTranscription) -> Unit = {}
 ) {
     private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
         .setAudioAttributes(
@@ -76,23 +79,61 @@ class DualTrackSyncController(
     private val _state = MutableStateFlow(SyncReviewUiState())
     val state: StateFlow<SyncReviewUiState> = _state.asStateFlow()
 
+    private var practice: PracticeSession? = null
+    private var oldSpeed = 1f
+    private var tempo = 1
+    fun beginPractice(config: PracticeConfig, start: Long, end: Long, original: Int) {
+        stopPlayback()
+        endPractice()
+        oldSpeed = state.value.speed
+        setAbLoop(start, end)
+        tempo = original
+        practice = PracticeSession(config)
+        _state.value = state.value.copy(practiceRound = 1)
+        setSpeed(config.initialBpm.toFloat() / original)
+        player.seekTo(start)
+        resetSynchronizedAudioClock(start)
+        togglePlayPause()
+    }
+
+    fun endPractice() {
+        if (practice == null) return
+        practice = null
+        _state.value = state.value.copy(practiceRound = 0)
+        setAbLoop(null, null)
+        setSpeed(oldSpeed)
+    }
+
+    private fun wrapAt(start: Long) {
+        val session = practice
+        player.seekTo(start)
+        resetSynchronizedAudioClock(start)
+        _state.value = state.value.copy(currentAudioMs = start,
+            currentTabTimeSec = (start / 1000.0 - currentConfig.gridOffsetSec).coerceAtLeast(0.0))
+        if (session != null) {
+            session.wrap()
+            val next = session.bpm.toFloat() / tempo
+            player.playbackParameters = PlaybackParameters(next, 1f)
+            _state.value = state.value.copy(speed = next, practiceRound = session.completed + 1)
+        }
+        forceSynthSync()
+    }
+
     private var cachedRaw: RawTranscription? = null
     private var currentConfig: TranscriptionConfig = TranscriptionConfig()
     private var released = false
     private var syncJob: Job? = null
     private var lastSynthSyncElapsedMs: Long = 0L
-    private var synchronizedAudioPositionMs = 0.0
-    private var synchronizedAudioPositionAtMs = 0L
-    private var synchronizedAudioClockValid = false
+    private val mediaClock = MediaClock()
     private var synthExpectedActive: Boolean = false
     private var estimatedStartupLeadSec: Double = 0.085
 
     private val playerListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
-            if (cachedRaw != null) {
-                stopPlayback()
-                onError()
-            }
+            val failed = cachedRaw ?: return
+            if (released || player.playerError !== error) return
+            stopPlayback()
+            onError(failed)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -114,9 +155,8 @@ class DualTrackSyncController(
                 val loopA = _state.value.loopStartMs
                 val loopB = _state.value.loopEndMs
                 if (player.playWhenReady && loopA != null && loopB != null) {
-                    player.seekTo(loopA)
+                    wrapAt(loopA)
                     player.play()
-                    forceSynthSync()
                 } else {
                     stopPlayback()
                     player.seekTo(0L)
@@ -138,6 +178,8 @@ class DualTrackSyncController(
     init {
         player.addListener(playerListener)
     }
+
+    internal val sourceUri get() = cachedRaw?.sourceUri
 
     fun attachDraft(raw: RawTranscription, config: TranscriptionConfig, initialScore: TablatureScore) {
         detachDraft()
@@ -184,7 +226,7 @@ class DualTrackSyncController(
     }
 
     fun updateScore(score: TablatureScore, config: TranscriptionConfig) {
-        if (cachedRaw == null) return
+        if (cachedRaw == null || (currentConfig == config && state.value.score == score)) return
         currentConfig = config
         val tabTime = (currentAudioPositionMs() / 1000.0 - config.gridOffsetSec).coerceAtLeast(0.0)
         _state.value = _state.value.copy(score = score, config = config, requestedConfig = config, currentTabTimeSec = tabTime)
@@ -192,6 +234,7 @@ class DualTrackSyncController(
     }
 
     fun detachDraft() {
+        endPractice()
         stopPlayback()
         cachedRaw = null
         player.clearMediaItems()
@@ -217,7 +260,7 @@ class DualTrackSyncController(
     }
 
     fun setAbLoop(startMs: Long?, endMs: Long?) {
-        val valid = if (startMs != null && endMs != null && endMs > startMs + 200L) startMs to endMs else null
+        val valid = if (startMs != null && endMs != null && endMs > startMs) startMs to endMs else null
         _state.value = _state.value.copy(loopStartMs = valid?.first, loopEndMs = valid?.second)
     }
 
@@ -225,43 +268,19 @@ class DualTrackSyncController(
 
     @Synchronized
     private fun synchronizedAudioPositionMs(): Long {
-        val rawPositionMs = player.currentPosition.coerceAtLeast(0L)
-        val nowElapsedMs = SystemClock.elapsedRealtime()
-        if (!player.isPlaying || player.playbackState != Player.STATE_READY) {
-            resetSynchronizedAudioClock(rawPositionMs, nowElapsedMs)
-            return rawPositionMs
-        }
-
-        if (!synchronizedAudioClockValid) {
-            resetSynchronizedAudioClock(rawPositionMs, nowElapsedMs, valid = true)
-            return rawPositionMs
-        }
-
-        val elapsedMs = (nowElapsedMs - synchronizedAudioPositionAtMs).coerceAtLeast(0L)
-        val expectedPositionMs = synchronizedAudioPositionMs + elapsedMs * player.playbackParameters.speed
-        // ExoPlayer exposes its current position from the application looper. It can return a
-        // stale snapshot for multiple polls even while playback remains READY and isPlaying.
-        // Keep the active media clock monotonic from elapsed realtime and let Player seek/state
-        // callbacks establish a new anchor instead of absorbing a stale positive jump.
-        val estimatedPositionMs = maxOf(synchronizedAudioPositionMs, expectedPositionMs)
-        resetSynchronizedAudioClock(estimatedPositionMs.toLong(), nowElapsedMs, true)
-        return estimatedPositionMs.toLong()
+        return mediaClock.read(player.currentPosition.coerceAtLeast(0L), SystemClock.elapsedRealtime(),
+            player.isPlaying && player.playbackState == Player.STATE_READY, player.playbackParameters.speed)
     }
 
     @Synchronized
-    private fun resetSynchronizedAudioClock(
-        positionMs: Long,
-        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
-        valid: Boolean = false
-    ) {
-        synchronizedAudioPositionMs = positionMs.toDouble()
-        synchronizedAudioPositionAtMs = nowElapsedMs
-        synchronizedAudioClockValid = valid
+    private fun resetSynchronizedAudioClock(positionMs: Long, valid: Boolean = false) {
+        mediaClock.reset(positionMs, SystemClock.elapsedRealtime(), valid)
     }
 
     fun togglePlayPause() {
         if (cachedRaw == null) return
         if (player.playWhenReady) {
+            practice?.interrupted()
             stopPlayback()
         } else {
             val loopA = _state.value.loopStartMs
@@ -281,6 +300,7 @@ class DualTrackSyncController(
     }
 
     fun seekToAudioMs(audioMs: Long) {
+        practice?.interrupted()
         val clamped = audioMs.coerceAtLeast(0L)
         player.seekTo(clamped)
         resetSynchronizedAudioClock(clamped, valid = player.isPlaying)
@@ -294,6 +314,7 @@ class DualTrackSyncController(
     }
 
     fun stopPlayback() {
+        if (state.value.isPlaying) practice?.interrupted()
         syncJob?.cancel()
         val audioMs = currentAudioPositionMs()
         val tabTime = (audioMs / 1000.0 - currentConfig.gridOffsetSec).coerceAtLeast(0.0)
@@ -333,8 +354,7 @@ class DualTrackSyncController(
                 val loopA = _state.value.loopStartMs
                 val loopB = _state.value.loopEndMs
                 if (loopA != null && loopB != null && posMs >= loopB) {
-                    player.seekTo(loopA)
-                    forceSynthSync()
+                    wrapAt(loopA)
                     delay(20L)
                     continue
                 }

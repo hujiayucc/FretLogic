@@ -67,6 +67,9 @@ class AppContainer(val application: Application) {
         private set
     internal val canWriteLibrary get() = ready && libraryHealth == StorageHealth.OK
     internal val session = WorkbenchSession()
+    internal val autosave = com.hujiayucc.fretlogic.workbench.ScoreAutosaveStore(
+        application, session.scores, scope
+    ) { preferences }
 
     private fun loadStartupPreferences(): WorkbenchPreferences {
         val default = WorkbenchPreferences()

@@ -77,7 +77,7 @@
 - **端侧离线听曲扒谱与吉他分轨**：内置 Basic Pitch（ONNX）本地扒谱与可选 HTDemucs 六轨吉他分离，支持原曲/谱面双轨波形同步核对。
 - **实时指法与五度圈和声引擎**：任意调弦/变调夹下生成顺手把位，联动交互式五度圈、转调路径分析与声部进行优化。
 - **六线谱、简谱与和弦谱一体编辑**：支持六线谱、完整简谱（`1=C`）、节奏谱与纯和弦谱切换，支持本机 ML Kit OCR 识谱与可选自备 Key（BYOK）AI 识谱。
-- **内置吉他音频合成与 WAV 导出**：实时 Karplus-Strong 合成 5 种吉他/贝斯音色，支持导出立体声 16-bit WAV 音频。
+- **Hi-Fi 吉他音频合成、USB DAC 独占与多格式导出**：实时 Karplus-Strong 合成最高支持 `768 kHz`（`16/24/32 位` 整数与 `32 位` 浮点），支持 USB DAC 独占与本地无损播放，以及 WAV/RF64、MP3、MIDI、MusicXML 4.0 与曲谱工程包导出。
 
 ### 1. 和弦探索
 - **实时指法生成**：支持标准调弦、降 D、开放 G、DADGAD、降半音及自定义调弦，完整支持变调夹（保持指型 / 保持实音双模式），按人体工学自动排序把位。
@@ -101,22 +101,22 @@
 
 ### 5. 交互式曲谱、离线听曲扒谱与多记谱编辑
 - **离线听曲扒谱（Audio-to-TAB）**：100% 本地将音频文件或实时麦克风录音转为可编辑六线谱草稿，内置 Basic Pitch（ONNX）+ SpeexDSP 抗混叠重采样，并可选开启 HTDemucs 六轨吉他分离。
-- **双轨同步复核与免重跑实时重算**：同步播放原曲与合成谱面，支持保调变速（`0.50x`–`1.00x`）、A-B 循环与混音平衡；调整 BPM、波形第一拍偏移、网格、调弦/变调夹与同音换弦无需重跑 AI 推理。
+- **双轨同步复核、低置信度核对与分段循环提速**：同步播放原曲与合成谱面，支持保调变速（`0.50x`–`1.00x`）、A-B 循环与混音平衡；支持低置信度候选小节逐条听辨复核、选定小节分段循环渐进提速练习（合成器与双轨均支持）、源音频断链保留/重新链接，以及免重跑 AI 的实时 BPM、第一拍偏移、网格、调弦/变调夹与同音换弦重算。
 - **六线谱、简谱与和弦谱多模式**：无缝切换六线谱、完整**简谱**（`1=调号` 谱头、高低音点、增减时线、倚音、连音、力度与反复记号）、节奏谱与纯和弦谱；支持谱图（本机 ML Kit OCR）、文本/ChordPro、JSON 与可选自备 Key（BYOK）AI 导入。
 - **变调夹指型引用（`X`）与行内编辑**：单小节支持多和弦标记与 `X` 自动按变调夹指型发声，点按琴弦快速输入并联动扫弦/琶音箭头，支持多选小节批量编辑与多步撤销。
-- **多格式导出**：支持导出立体声 16-bit WAV 音频与结构化 JSON 曲谱文件。
+- **多格式导出与曲谱工程包**：支持高规格 **WAV / RF64**（最高 `768 kHz`、`16/24/32 位` 整数与 `32 位` 浮点）、**MP3**（`48 kHz / 192 kbps`）、**MIDI**、**MusicXML 4.0**（含导出兼容性检查）、自动保存的 **曲谱工程包（ZIP，可选打包裁剪后音频片段）** 与结构化 **JSON**。
 
 <details>
   <summary>查看支持的音频格式、实时重算参数与可选 AI 协议详情</summary>
 
 - **音频输入与分轨方式**：支持 `WAV` / `MP3` / `M4A` / `FLAC` / `OGG`（含选段裁剪与 10 分钟保护上限）及实时麦克风录音；可选 HTDemucs 支持应用内一键官方预选模型、本地 `.onnx` 导入或自定义 HTTPS 下载 + SHA-256 校验。
-- **双轨与免重跑实时重算参数**：基于 Media3 ExoPlayer 提供保调变速（`0.50x` / `0.75x` / `1.00x`）、A-B 循环与原声/谱面混音平衡；`< 100 ms` 实时重算 BPM（自动 / `0.5x` / `2x` / Tap Tempo）、第一拍偏移（波形拖动 + `±10 ms` 微调）、网格粒度（`1/16`、`1/8`、`1/8T`）、拍号、调弦/变调夹、起音灵敏度、小节和弦检测与一键同音换弦。
+- **双轨、分段练习与免重跑实时重算参数**：基于 Media3 ExoPlayer 提供保调变速（`0.50x` / `0.75x` / `1.00x`）、A-B 循环、选定小节分段循环渐进提速、低置信度小节复核队列与原声/谱面混音平衡；`< 100 ms` 实时重算 BPM（自动 / `0.5x` / `2x` / Tap Tempo）、第一拍偏移（波形拖动 + `±10 ms` 微调）、网格粒度（`1/16`、`1/8`、`1/8T`）、拍号、调弦/变调夹、起音灵敏度、小节和弦检测与一键同音换弦。
 - **可选自备 Key（BYOK）AI 协议**：支持 OpenAI Chat、OpenAI Responses、Anthropic Claude、Google Gemini、内置常见厂商预设与各类兼容中转站。
 
 </details>
 
 ### 音色、主题与资料库管理
-- **本地吉他合成音频引擎**：内置钢弦木吉他、尼龙古典、电吉他清音、电吉他失真与指弹贝斯，支持多档采样率与音质切换（`22.05 kHz` / `44.1 kHz` / `96 kHz` / 自动）。
+- **Hi-Fi 本地吉他合成引擎、USB DAC 与无损播放**：内置钢弦木吉他、尼龙古典、电吉他清音、电吉他失真与指弹贝斯，支持 `自动` 与 `22.05 kHz`–`768 kHz` 采样率及 `16/24/32 位` 整数与 `32 位` 浮点位深，提供无线音频预设与实时输出路由展示、**USB DAC 独占输出（UAC1/UAC2）**、**本地无损播放**（立体声 WAV/FLAC 及实验性 DSF/未压缩 DFF 的 Native DSD 与 DoP）以及前台 Android 系统 **MediaSession** 媒体会话控制。
 - **主题与外观定制**：支持流萤（液态玻璃）、经典木吉他、赛博霓虹、极简工业、动态莫奈（Material You）；支持深浅模式、固定/悬浮/紧凑导航栏与左手镜像模式。
 - **自定义资料库与备份**：支持在设置中集中重命名或删除自定义调弦、和弦类型、音阶与进行；支持通过系统文件选择器、剪贴板或分享导入导出 JSON 备份。
 
@@ -128,11 +128,14 @@
 FretLogic/
 ├── app/            # Android 界面层（Jetpack Compose + Material 3）、导航、设置与本地持久化
 ├── core/
-│   ├── theory/     # 纯 Kotlin 乐理引擎（和弦解析、指法生成、和声分析、声部进行、六线谱与简谱编解码）
-│   ├── audio/      # 实时吉他音频合成引擎、PCM 离线渲染与 WAV 导出
+│   ├── theory/     # 纯 Kotlin 乐理引擎（和弦解析、指法生成、和声分析、声部进行、六线谱/简谱编解码、MIDI 与 MusicXML 4.0 导出）
+│   ├── audio/      # 实时吉他合成、Hi-Fi PCM/WAV/RF64 与 MP3 导出、NDK/CMake libusb/libFLAC 原生库、USB DAC 独占与无损播放、分段提速练习
 │   ├── score/      # 可选多协议 AI 转谱/修补客户端（OpenAI Chat/Responses、Anthropic Claude、Google Gemini、中转站）与加密配置存储
-│   └── transcribe/ # 离线听曲扒谱管线（MediaCodec/麦克风解码、SpeexDSP JNI 重采样、Basic Pitch ONNX、可选 HTDemucs、节奏量化与 Viterbi 吉他指法映射）
-├── scripts/        # 自动化校验与模型脚本（多语言一致性、音频校验、Basic Pitch / HTDemucs ONNX 导出与 Golden 对齐）
+│   └── transcribe/ # 离线听曲扒谱管线（MediaCodec/麦克风解码与选段裁剪、SpeexDSP JNI 重采样、Basic Pitch ONNX、可选 HTDemucs、节奏量化、Viterbi 指法映射与低置信度复核分析）
+├── docs/
+│   ├── releases/   # 可选 6 语言版本更新日志 JSON（供发版 CI 读取）
+│   └── verification/ # 性能采样、MIDI/MusicXML 导出、复核与 Hi-Fi 验收记录
+├── scripts/        # 自动化校验、性能与模型脚本（多语言一致性、音频/Hi-Fi/导出校验、Profile 采样、Basic Pitch / HTDemucs ONNX 导出与 Golden 对齐）
 └── websize/        # 静态官网页面（六语切换、明暗联动、Web Audio 交互指板演示与实机截图）
 ```
 
@@ -146,7 +149,8 @@ FretLogic/
 - **数据存储**：AndroidX Preferences DataStore `1.3.0`、`kotlinx-serialization-json` `1.13.0`
 - **本机识谱**：Google ML Kit Latin Text Recognition `16.0.1`
 - **端侧听曲扒谱**：ONNX Runtime Mobile `1.32.0`（16 KB 页对齐）、Spotify Basic Pitch（`Apache-2.0`）、SpeexDSP（`BSD-3-Clause`）、AndroidX WorkManager `2.12.0`、Media3 ExoPlayer `1.11.1`（可选按需 HTDemucs `MIT` 分轨模型）
-- **原生构建**：Android NDK `27.0.12077973`、CMake `3.22.1`（用于 `:core:transcribe` JNI 重采样器）
+- **Hi-Fi 音频与导出**：`libusb 1.0.30`（`LGPL-2.1+`，动态链接为 `libfretlogic_usb.so`）、`libFLAC 1.5.0`（`BSD-3-Clause`）、`jump3r 1.0.5`（`LGPL-2.1+` MP3 编码）、可选 USB Host（`android.hardware.usb.host`）
+- **原生构建**：Android NDK `27.0.12077973`、CMake `3.22.1`（用于 `:core:transcribe` SpeexDSP JNI 重采样器与 `:core:audio` `libusb` / `libFLAC` Hi-Fi 原生库，全部 16 KB 页对齐）
 - **构建工具**：Gradle `9.9.3` / Android Gradle Plugin `9.5.3`
 
 ---
@@ -192,7 +196,7 @@ FretLogic/
 
 ## 隐私与离线说明
 
-弦理默认完全离线运行，**无账号、无广告、无数据统计、无云同步**，所有偏好设置、收藏、音频扒谱、麦克风录音与自定义资料库均保存在本地设备。仅当你主动触发可选云端 AI 转写/修补、手动通过「官网 / GitHub」检测应用更新，或主动点击下载可选分轨模型（官方预设或自备 HTTPS 地址）时，才会发起网络请求。
+弦理默认完全离线运行，**无账号、无广告、无数据统计、无云同步**，所有偏好设置、收藏、最新曲谱草稿、音频扒谱、麦克风录音、导入工程音频与自定义资料库均保存在本地私有存储中直至替换或清除；导出工程包时仅在你确认后包含所选音频片段。仅当你主动触发可选云端 AI 转写/修补、手动通过「官网 / GitHub」检测应用更新，或主动点击下载可选分轨模型（官方预设或自备 HTTPS 地址）时，才会发起网络请求。
 
 ---
 
@@ -208,7 +212,7 @@ Copyright (C) 2026 胡佳宇 (HUJIAYUCC)
 
 本项目基于 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 开源。
 
-内置的离线听曲扒谱组件（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、AndroidX WorkManager 与 Media3 `Apache-2.0`）均与 GPL-3.0 兼容；完整开源许可声明已打包至 APK 内，可在应用内「第三方 SDK 与组件清单」→「查看开源协议全文」查看。
+内置的离线听曲扒谱与音频/Hi-Fi 组件（Spotify Basic Pitch `Apache-2.0`、ONNX Runtime `MIT`、SpeexDSP `BSD-3-Clause`、AndroidX WorkManager 与 Media3 `Apache-2.0`、`libusb` `LGPL-2.1+` 动态链接为 `libfretlogic_usb.so`、`libFLAC` `BSD-3-Clause`、`jump3r` `LGPL-2.1+`）均与 GPL-3.0 兼容；完整开源许可声明已打包至 APK 内，可在应用内「第三方 SDK 与组件清单」→「查看开源协议全文」查看。
 
 - 官方网站：[https://fretlogic.hujiayucc.cn/](https://fretlogic.hujiayucc.cn/)（源码：[websize/](websize/)）
 - 备用镜像：[https://hujiayucc.github.io/FretLogic/](https://hujiayucc.github.io/FretLogic/)

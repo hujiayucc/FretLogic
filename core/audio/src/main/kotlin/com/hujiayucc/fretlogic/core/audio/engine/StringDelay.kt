@@ -11,7 +11,8 @@ import kotlin.math.sqrt
 /** Loop filter, gain and read head form one tuning. Never change one without the others. */
 internal class StringDelay {
     companion object {
-        const val CAPACITY = 8192 // Includes MIDI 12 (C0) at 96 kHz with room for interpolation.
+        const val CAPACITY = 65536 // Includes MIDI 12 (C0) at 768 kHz with room for interpolation.
+        fun capacityAt(rate: Int) = if (rate > 384000) CAPACITY else CAPACITY / 2
     }
 
     var whole = 0
@@ -24,7 +25,8 @@ internal class StringDelay {
     var fifthSeconds = 0.0
 
     fun tune(rate: Int, hz: Double, t60: Double, fifthT60: Double) {
-        frequency = hz.coerceIn(rate / (CAPACITY - 3.0), rate / 3.0)
+        val capacity = capacityAt(rate)
+        frequency = hz.coerceIn(rate / (capacity - 3.0), rate / 3.0)
         fundamentalSeconds = t60
         fifthSeconds = fifthT60
         val omega = 2 * PI * frequency / rate
@@ -42,7 +44,7 @@ internal class StringDelay {
         pole = a.toFloat()
         feedback = (gain * sqrt(1 + b * s1)).coerceAtMost(0.999999).toFloat()
         val phaseDelay = atan2(a * sin(omega), 1 - a * cos(omega)) / omega
-        delay = (rate / frequency - phaseDelay).coerceIn(3.0, CAPACITY - 3.0)
+        delay = (rate / frequency - phaseDelay).coerceIn(3.0, capacity - 3.0)
         whole = floor(delay - 0.5).toInt()
         val frac = delay - whole
         allPass = (sin((1 - frac) * omega / 2) / sin((1 + frac) * omega / 2)).toFloat()

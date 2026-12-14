@@ -34,6 +34,10 @@ final class ScoreMixer {
     int nonFiniteSamples() { return left.nonFinite() + right.nonFinite(); }
 
     void render(short[] pcm, int offset, int frames, int tailFrame, boolean metronome, int clickAge, boolean accent) {
+        render(pcm, null, offset, frames, tailFrame, metronome, clickAge, accent);
+    }
+
+    void render(short[] pcm, double[] mix, int offset, int frames, int tailFrame, boolean metronome, int clickAge, boolean accent) {
         for (int i = 0; i < frames; i++) {
             stereo[0] = stereo[1] = 0;
             for (ScoreInstrumentBus bus : buses) if (bus != null) bus.addFrame(stereo);
@@ -51,8 +55,14 @@ final class ScoreMixer {
                 l *= fade;
                 r *= fade;
             }
-            pcm[2 * (offset + i)] = (short) Math.round(l * 32767.0);
-            pcm[2 * (offset + i) + 1] = (short) Math.round(r * 32767.0);
+            int pos = 2 * (offset + i);
+            if (mix != null) {
+                mix[pos] = l;
+                mix[pos + 1] = r;
+            } else {
+                pcm[pos] = (short) Math.round(l * 32767.0);
+                pcm[pos + 1] = (short) Math.round(r * 32767.0);
+            }
         }
     }
 }

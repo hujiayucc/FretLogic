@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.BuildConfig
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
-import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.theory.codec.FretLogicBackupCodec
 import com.hujiayucc.fretlogic.core.theory.model.*
@@ -90,18 +89,7 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
                     }
                 }
             }
-            val qualityModes = AudioQualityMode.entries
-            val qualityNames = qualityModes.map { mode ->
-                when (mode) {
-                    AudioQualityMode.AUTO -> stringResource(R.string.label_auto)
-                    AudioQualityMode.ULTRA_96K_12V -> "96 kHz"
-                    AudioQualityMode.HIGH_44K_12V -> "44.1 kHz"
-                    AudioQualityMode.LOW_POWER_22K_6V -> "22.05 kHz"
-                }
-            }
-            SettingMenu(R.string.label_audio_quality, qualityNames, qualityModes.indexOf(prefs.audioQuality)) { index ->
-                container.updatePreferences { it.copy(audioQuality = qualityModes[index]) }
-            }
+            HiFiSetting(container)
             val instruments = SoundBankPreset.entries
             val names = instruments.map { stringResource(it.instrumentName) }
             SettingMenu(R.string.label_instrument, names, instruments.indexOf(prefs.soundBank)) { index ->
@@ -245,7 +233,7 @@ internal fun languageOptions(): List<String> =
     AppLanguage.entries.map { stringResource(languageLabelRes(it)) }
 
 @Composable
-private fun SettingMenu(label: Int, values: List<String>, index: Int, change: (Int) -> Unit) {
+internal fun SettingMenu(label: Int, values: List<String>, index: Int, change: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f))
         OptionMenu(values[index], values, onSelect = change)
@@ -253,7 +241,7 @@ private fun SettingMenu(label: Int, values: List<String>, index: Int, change: (I
 }
 
 @Composable
-private fun SettingSwitch(label: Int, checked: Boolean, change: (Boolean) -> Unit) {
+internal fun SettingSwitch(label: Int, checked: Boolean, change: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f))
         Switch(checked, change)

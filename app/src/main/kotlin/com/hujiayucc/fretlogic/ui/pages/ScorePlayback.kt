@@ -11,9 +11,26 @@ import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.transcribe.DualTrackSyncController
+import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
+import com.hujiayucc.fretlogic.transcribe.SyncReviewUiState
+import com.hujiayucc.fretlogic.workbench.AudioDraft
+import com.hujiayucc.fretlogic.workbench.AudioAvailability
+import com.hujiayucc.fretlogic.workbench.canReadSource
 import com.hujiayucc.fretlogic.workbench.ScoreDocument
 import com.hujiayucc.fretlogic.workbench.ScoreEditorViewModel
 import com.hujiayucc.fretlogic.workbench.WorkbenchPage
+
+/** Draft controls remain usable when no media player is attached. */
+internal fun SyncReviewUiState.reviewState(
+    draft: AudioDraft?,
+    requested: TranscriptionConfig?
+) = copy(
+    currentAudioMs = 0,
+    currentTabTimeSec = 0.0,
+    config = draft?.config ?: config,
+    estimatedBpm = draft?.raw?.estimatedBpm ?: estimatedBpm,
+    requestedConfig = requested ?: draft?.config ?: config
+)
 
 @Composable
 internal fun rememberScorePlayback(
@@ -21,7 +38,8 @@ internal fun rememberScorePlayback(
     editor: ScoreEditorViewModel,
     doc: ScoreDocument,
     tuning: Tuning,
-    scoreCapo: Int
+    scoreCapo: Int,
+    availability: AudioAvailability
 ): DualTrackSyncController {
     val session = container.session
     val audio = container.audio
@@ -47,7 +65,7 @@ internal fun rememberScorePlayback(
                     if (activeScore != null && activeTuning.stringCount == 6 && activeScore.events.any { it.notes.isNotEmpty() }) {
                         session.playbackPage = WorkbenchPage.SCORES
                         audio.startTablatureAtTime(
-                            score = activeScore,
+                            score = editor.doc.playable(activeScore, container.library.customChordQualities),
                             tuning = activeTuning,
                             capo = currentCapo,
                             startAtSec = tabTimeSec,
@@ -58,13 +76,22 @@ internal fun rememberScorePlayback(
                 }
             },
             getSynthTimeSec = { audio.currentScoreTimeSec() },
-            onError = { Toast.makeText(context, currentResources.getString(R.string.transcribe_error_generic), Toast.LENGTH_LONG).show() }
+            onError = { failed ->
+                if (editor.doc.draft?.raw === failed) {
+                    editor.stopPractice?.invoke()
+                    editor.sourceChecked(failed, false)
+                    Toast.makeText(context, currentResources.getString(R.string.transcribe_error_generic), Toast.LENGTH_LONG).show()
+                }
+            }
         )
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, syncController) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) syncController.stopPlayback()
+            if (event == Lifecycle.Event.ON_STOP) {
+                editor.stopPractice?.invoke()
+                syncController.stopPlayback()
+            }
         }
         lifecycle.addObserver(observer)
         onDispose {
@@ -74,15 +101,24 @@ internal fun rememberScorePlayback(
         }
     }
 
-    LaunchedEffect(doc.draft, doc.tab) {
-        val draft = doc.draft
-        val score = doc.tab
-        if (draft == null || score == null) {
+    val raw = doc.draft?.raw
+    LaunchedEffect(raw, availability) {
+        if (availability != AudioAvailability.AVAILABLE) {
             if (syncController.state.value.attachedCacheId != null) syncController.detachDraft()
-        } else if (syncController.state.value.attachedCacheId != draft.raw.cacheId) {
-            syncController.attachDraft(draft.raw, draft.config, score)
+            if (raw != null && availability == AudioAvailability.CHECKING) {
+                editor.sourceChecked(raw, canReadSource(container.application, raw))
+            }
         } else {
-            syncController.updateScore(score, draft.config)
+            val draft = editor.doc.draft ?: return@LaunchedEffect
+            val score = editor.doc.tab ?: return@LaunchedEffect
+            if (draft.raw === raw) syncController.attachDraft(draft.raw, draft.config, score)
+        }
+    }
+    // Changes to reviewed IDs must never seek or restart the synth.
+    LaunchedEffect(doc.tab, doc.draft?.config) {
+        val score = doc.tab ?: return@LaunchedEffect
+        if (doc.draft != null && availability == AudioAvailability.AVAILABLE) {
+            syncController.updateScore(score, doc.draft.config)
         }
     }
     DisposableEffect(editor, syncController) {

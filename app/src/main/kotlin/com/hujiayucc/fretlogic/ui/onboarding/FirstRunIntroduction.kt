@@ -305,7 +305,7 @@ internal fun IntroductionDocument(reference: IntroductionReference, container: A
                                 ReferenceSection(R.string.components_kotlin, R.string.components_kotlin_body)
                                 ReferenceSection(R.string.score_import_component, R.string.score_import_component_body)
                                 ReferenceSection(R.string.components_transcribe, R.string.components_transcribe_body)
-                                TranscribeLicensesButton()
+                                AudioLicensesButton()
                                 ReferenceSection(R.string.components_android, R.string.components_android_body)
                             }
                         }
@@ -320,7 +320,7 @@ internal fun IntroductionDocument(reference: IntroductionReference, container: A
 }
 
 @Composable
-private fun TranscribeLicensesButton() {
+private fun AudioLicensesButton() {
     val context = LocalContext.current
     var showLicenses by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { showLicenses = true }, modifier = Modifier.fillMaxWidth()) {
@@ -331,7 +331,8 @@ private fun TranscribeLicensesButton() {
             val entries = listOf(
                 "Spotify Basic Pitch (Apache-2.0)" to "models/BASIC_PITCH_LICENSE.txt",
                 "ONNX Runtime (MIT)" to "licenses/ONNXRUNTIME_LICENSE.txt",
-                "SpeexDSP (BSD-3-Clause)" to "licenses/SPEEXDSP_LICENSE.txt"
+                "SpeexDSP (BSD-3-Clause)" to "licenses/SPEEXDSP_LICENSE.txt",
+                "Jump3r / LAME (LGPL-2.1+)" to "licenses/JUMP3R_LICENSE.txt"
             )
             entries.joinToString("\n\n==============================\n\n") { (title, assetPath) ->
                 val body = runCatching {

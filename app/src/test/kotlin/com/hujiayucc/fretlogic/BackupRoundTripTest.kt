@@ -2,6 +2,9 @@ package com.hujiayucc.fretlogic
 
 import com.hujiayucc.fretlogic.data.currentPrivacyNoticeVersion
 import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
+import com.hujiayucc.fretlogic.core.audio.model.AudioBitDepth
+import com.hujiayucc.fretlogic.core.audio.model.AudioOutputMode
+import com.hujiayucc.fretlogic.core.audio.model.DsdMode
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.theory.codec.FretLogicBackupCodec
 import com.hujiayucc.fretlogic.core.theory.codec.JsonProgressionCodec
@@ -16,6 +19,7 @@ import com.hujiayucc.fretlogic.data.decodeWorkbenchPreferences
 import com.hujiayucc.fretlogic.data.ScoreImportMode
 import com.hujiayucc.fretlogic.data.WorkbenchPreferences
 import com.hujiayucc.fretlogic.data.mergeLibraries
+import com.hujiayucc.fretlogic.ui.settings.WirelessPreset
 import com.hujiayucc.fretlogic.ui.settings.appLanguageForTag
 import com.hujiayucc.fretlogic.ui.settings.languageLabelRes
 import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
@@ -25,6 +29,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class BackupRoundTripTest {
+    @Test fun wirelessPresetsUseExistingPreferencesAndRespectPcm24ApiLevel() {
+        val presets = WirelessPreset.entries
+        assertEquals(listOf(44100, 48000, 96000), presets.map { it.rate.config!!.sampleRateHz })
+        assertEquals(listOf(AudioBitDepth.PCM16, AudioBitDepth.PCM24, AudioBitDepth.PCM24), presets.map { it.depth })
+        assertEquals(listOf(WirelessPreset.STANDARD), presets.filter { it.available(30) })
+        for (preset in presets) {
+            assertTrue(preset.available(31))
+            val prefs = WorkbenchPreferences(audioQuality = preset.rate, audioBitDepth = preset.depth)
+            assertEquals(prefs, decodeWorkbenchPreferences(JsonProgressionCodec.json.encodeToString(prefs)))
+        }
+    }
+
     private val quality = ChordQualitySpec(
         "custom", suffix = "test", requiredIntervals = listOf(Interval(0, 0, "1"), Interval(4, 2, "3")),
         isCustom = true
@@ -84,6 +100,12 @@ class BackupRoundTripTest {
 
     @Test fun qualityChoicesSurviveRestartAndOlderSettings() {
         assertEquals(AudioQualityMode.AUTO, decodeWorkbenchPreferences("{}").audioQuality)
+        assertEquals(AudioBitDepth.AUTO, decodeWorkbenchPreferences("{}").audioBitDepth)
+        assertEquals(AudioOutputMode.SYSTEM, decodeWorkbenchPreferences("{}").audioOutput)
+        for (depth in AudioBitDepth.entries) {
+            val prefs = WorkbenchPreferences(audioBitDepth = depth, audioOutput = AudioOutputMode.USB, dsdMode = DsdMode.DOP)
+            assertEquals(prefs, decodeWorkbenchPreferences(JsonProgressionCodec.json.encodeToString(prefs)))
+        }
         for (quality in AudioQualityMode.entries) {
             val prefs = WorkbenchPreferences(audioQuality = quality)
             assertEquals(quality, decodeWorkbenchPreferences(JsonProgressionCodec.json.encodeToString(prefs)).audioQuality)

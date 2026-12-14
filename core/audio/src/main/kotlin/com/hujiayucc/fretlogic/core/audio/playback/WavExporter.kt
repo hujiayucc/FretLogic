@@ -8,60 +8,85 @@ import com.hujiayucc.fretlogic.core.theory.model.PlaybackTick
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPattern
 import java.io.File
 import java.io.FileOutputStream
-import java.io.IOException
+import com.hujiayucc.fretlogic.core.audio.model.AudioBitDepth
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
-/**
- * Pure JVM offline audio renderer & 16-bit PCM WAV exporter for automated DSP verification.
- */
+/** Streaming stereo export. The score clock includes count-in and the exact release tail. */
 object WavExporter {
-
-    /** Renders a non-looping score to a 48 kHz-compatible stereo PCM WAV file. */
-    fun writeScoreStereo16BitWav(file: File, renderer: ScorePcmRenderer) {
+    @JvmOverloads
+    fun writeScoreStereo16BitWav(file: File, renderer: ScorePcmRenderer, checkActive: () -> Unit = {}) {
+        // The reference API intentionally matches the undithered ShortArray renderer byte for byte.
         file.parentFile?.mkdirs()
-        val rawPcm = File.createTempFile("fretlogic-score-", ".pcm", file.parentFile)
-        try {
-            var dataBytes = 0L
-            FileOutputStream(rawPcm).buffered().use { output ->
-                val samples = ShortArray(2048)
-                while (!renderer.finished) {
-                    val frames = renderer.render(samples) { }
-                    if (frames <= 0) break
-                    val chunkBytes = frames.toLong() * 4
-                    if (dataBytes + chunkBytes > Int.MAX_VALUE - 36L) {
-                        throw IOException("Rendered WAV exceeds the supported file size")
-                    }
-                    val pcm = ByteBuffer.allocate(frames * 4).order(ByteOrder.LITTLE_ENDIAN)
-                    repeat(frames * 2) { pcm.putShort(samples[it]) }
-                    output.write(pcm.array())
-                    dataBytes += chunkBytes
-                }
+        val samples = ShortArray(8192)
+        val bytes = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        file.outputStream().buffered().use { out ->
+            out.write(header(renderer.sampleRate, renderer.remainingFrames, AudioBitDepth.PCM16))
+            while (!renderer.finished) {
+                checkActive()
+                val frames = renderer.render(samples) {}
+                check(frames > 0)
+                bytes.asShortBuffer().put(samples, 0, frames * 2)
+                out.write(bytes.array(), 0, frames * 4)
             }
-            val byteCount = dataBytes.toInt()
-            val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
-                put("RIFF".toByteArray(Charsets.US_ASCII))
-                putInt(36 + byteCount)
-                put("WAVE".toByteArray(Charsets.US_ASCII))
-                put("fmt ".toByteArray(Charsets.US_ASCII))
-                putInt(16)
-                putShort(1)
-                putShort(2)
-                putInt(renderer.sampleRate)
-                putInt(renderer.sampleRate * 4)
-                putShort(4)
-                putShort(16)
-                put("data".toByteArray(Charsets.US_ASCII))
-                putInt(byteCount)
-            }
-            FileOutputStream(file).use { output ->
-                output.write(header.array())
-                rawPcm.inputStream().buffered().use { it.copyTo(output) }
-            }
-        } finally {
-            rawPcm.delete()
         }
+    }
+
+    fun writeScore(file: File, renderer: ScorePcmRenderer, depth: AudioBitDepth, checkActive: () -> Unit = {}) {
+        file.parentFile?.mkdirs()
+        val frames = renderer.remainingFrames
+        val mix = DoubleArray(8192)
+        val encoder = PcmEncoder(depth.wav, mix.size)
+        file.outputStream().buffered().use { out ->
+            out.write(header(renderer.sampleRate, frames, depth.wav))
+            var written = 0L
+            while (!renderer.finished) {
+                checkActive()
+                val count = renderer.renderTimed(mix) { _, _ -> }
+                check(count > 0)
+                out.write(encoder.encode(mix, 0, count * 2), 0, count * 2 * depth.wav.bytes)
+                written += count
+            }
+            check(written == frames)
+        }
+    }
+
+    internal fun header(rate: Int, frames: Long, depth: AudioBitDepth): ByteArray {
+        val align = 2 * depth.bytes
+        val dataSize = Math.multiplyExact(frames, align.toLong())
+        val floating = depth == AudioBitDepth.FLOAT32
+        val extra = if (floating) 12 else 0
+        val rf64 = dataSize > 0xffffffffL - 36 - extra
+        val size = 44 + extra + if (rf64) 36 else 0
+        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put((if (rf64) "RF64" else "RIFF").toByteArray())
+            putInt(if (rf64) -1 else (dataSize + size - 8).toInt())
+            put("WAVE".toByteArray())
+            if (rf64) {
+                put("ds64".toByteArray())
+                putInt(28)
+                putLong(dataSize + size - 8)
+                putLong(dataSize)
+                putLong(frames)
+                putInt(0)
+            }
+            put("fmt ".toByteArray())
+            putInt(16)
+            putShort(if (floating) 3 else 1)
+            putShort(2)
+            putInt(rate)
+            putInt(rate * align)
+            putShort(align.toShort())
+            putShort((depth.bytes * 8).toShort())
+            if (floating) {
+                put("fact".toByteArray())
+                putInt(4)
+                putInt(frames.coerceAtMost(0xffffffffL).toInt())
+            }
+            put("data".toByteArray())
+            putInt(if (rf64) -1 else dataSize.toInt())
+        }.array()
     }
 
     fun writeMono16BitWav(file: File, samples: FloatArray, sampleRate: Int) {

@@ -3,6 +3,7 @@ package com.hujiayucc.fretlogic.workbench
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureMeasureClipboard
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.engine.VoicingGenerator
+import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
@@ -19,7 +20,9 @@ internal sealed interface ScoreContent {
 
 internal data class AudioDraft(
     val raw: RawTranscription, val config: TranscriptionConfig,
-    val history: TranscriptionEditHistory?
+    val history: TranscriptionEditHistory?,
+    val reviewed: Set<Int> = emptySet(),
+    val originalStart: Double = raw.clipStartSec
 )
 
 internal data class ScoreDocument(
@@ -30,8 +33,15 @@ internal data class ScoreDocument(
     val draft: AudioDraft? = null,
     val startBar: Int? = null,
     val selectedMeasure: Int = 0,
-    val selection: Set<Int>? = null
+    val selection: Set<Int>? = null,
+    val customChordQualities: List<ChordQualitySpec> = emptyList()
 ) {
+    fun qualities(library: List<ChordQualitySpec>) =
+        if (customChordQualities.isEmpty()) library else (customChordQualities + library).distinctBy { it.id }
+
+    fun playable(score: TablatureScore, library: List<ChordQualitySpec>) =
+        score.copy(playbackQualities = qualities(library))
+
     val tab get() = (content as? ScoreContent.Tab)?.score
     val chords get() = (content as? ScoreContent.Chords)?.progression
     fun bpm(default: Int) = tab?.bpm ?: tempo ?: default
@@ -56,6 +66,10 @@ internal data class PendingScoreRecompute(
     val result: ScoreRebaseResult.Conflicts, val proposed: ScoreDocument
 )
 
+internal enum class AudioAvailability { UNLINKED, CHECKING, AVAILABLE, UNAVAILABLE }
+
+internal data class SourceCheck(val raw: RawTranscription, val available: Boolean)
+
 internal data class ScoreEditorState(
     val document: ScoreDocument = ScoreDocument(),
     val clipboard: TablatureMeasureClipboard? = null,
@@ -64,8 +78,20 @@ internal data class ScoreEditorState(
     val requested: TranscriptionConfig? = null,
     val pending: PendingScoreRecompute? = null,
     val error: Boolean = false,
-    val revision: Long = 0
-)
+    val missingRaw: Boolean = false,
+    val revision: Long = 0,
+    val sourceCheck: SourceCheck? = null
+) {
+    val audioAvailability: AudioAvailability get() {
+        val raw = document.draft?.raw
+        return when {
+            raw == null || raw.sourceUri.isBlank() -> AudioAvailability.UNLINKED
+            sourceCheck?.raw !== raw -> AudioAvailability.CHECKING
+            sourceCheck.available -> AudioAvailability.AVAILABLE
+            else -> AudioAvailability.UNAVAILABLE
+        }
+    }
+}
 
 /** Process lifetime for the working document. Activity jobs and playback never live in this store. */
 internal class ScoreEditorStore {

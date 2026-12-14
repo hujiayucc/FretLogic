@@ -63,27 +63,65 @@ class TablatureGeometryTest {
         }
     }
 
-    @Test fun separateLanesAndBendDetourProtectLettersAndHitTargetsAtLargeFontScale() {
+    @Test fun localTechniquesNeverMoveOneStringOrChangeHitTargets() {
+        for (dp in listOf(1f, 2.625f, 4f)) for (scale in listOf(1f, 1.5f, 2f)) {
+            val m = metrics(dp, scale)
+            val plain = placeTabSymbols(emptyList(), m)
+            for (string in 1..6) for (symbol in listOf(TabSymbol.ARC, TabSymbol.POINT, TabSymbol.LEGATO,
+                TabSymbol.SLIDE, TabSymbol.IN, TabSymbol.OUT)) {
+                val mark = arc.copy(symbol = symbol, string = string)
+                val g = placeTabSymbols(listOf(TabSegment(mark, 50f, 250f, false, false)), m)
+                assertEquals(plain.strings, g.strings)
+                g.strings.forEachIndexed { i, y ->
+                    assertEquals(i, g.stringIndex(y))
+                    if (i > 0) assertEquals(g.stringGap, y - g.strings[i - 1], 0.001f)
+                }
+                val center = g.symbols.single().y
+                if (symbol == TabSymbol.ARC || symbol == TabSymbol.POINT) {
+                    val upper = if (string == 1) g.headerHeight else g.strings[string - 2] + m.noteHeight / 2
+                    assertTrue(center - m.markHeight / 2 > upper)
+                    assertTrue(center + m.markHeight / 2 < g.strings[string - 1])
+                }
+            }
+        }
+    }
+
+    @Test fun overlappingStaffMarksOnlyAddSpaceAboveTheSixStrings() {
         val m = metrics(3f, 1.5f)
-        fun segment(mark: TabAnnotation, left: Float = 50f, right: Float = 250f) =
-            TabSegment(mark, left, right, false, false)
-        val pull = segment(arc.copy(technique = PULL, label = "P"))
-        val tap = segment(arc.copy(symbol = TabSymbol.POINT, label = "T"), 160f, 200f)
+        fun segment(mark: TabAnnotation) = TabSegment(mark, 50f, 250f, false, false)
+        val pull = segment(arc.copy(technique = PULL, label = "P", string = 2))
         val bend = segment(arc.copy(symbol = TabSymbol.BEND, technique = BEND_UP, string = 4, label = "Full"))
         val wave = segment(arc.copy(symbol = TabSymbol.WAVE, technique = VIBRATO))
         val range = segment(arc.copy(symbol = TabSymbol.RANGE, technique = PALM_MUTE, string = 0))
-        val g = placeTabSymbols(listOf(pull, tap, bend, wave, range), m)
+        val g = placeTabSymbols(listOf(pull, bend, wave, range), m)
         fun center(mark: TabSegment) = g.symbols.single { it.segment.mark == mark.mark }.y
         assertTrue(center(range) < center(wave))
-        assertTrue(center(wave) < center(tap))
-        assertTrue(center(pull) - center(tap) >= m.markHeight)
-        assertTrue(center(bend) - m.markHeight / 2 > g.strings[2] + m.noteHeight / 2)
-        assertTrue(center(bend) < g.strings[3])
-        g.strings.forEachIndexed { i, y -> assertEquals(i, g.stringIndex(y)) }
+        assertTrue(center(wave) < center(bend))
+        assertTrue(center(bend) < g.top)
+        assertTrue(center(pull) in g.top..g.strings[1])
         val plain = placeTabSymbols(emptyList(), m)
-        assertTrue(plain.bottom < g.bottom)
-        assertTrue(placeTabSymbols(listOf(bend), m).symbols.single().y < g.top)
-        assertEquals(listOf(0, 1, 0), assignTabLanes(listOf(pull, tap, tap.copy(left = 270f, right = 280f)), 3f).map { it.lane })
+        assertEquals(plain.bottom - plain.top, g.bottom - g.top, 0.001f)
+        assertEquals(listOf(0, 1, 0), assignTabLanes(listOf(pull, bend, bend.copy(left = 270f, right = 280f)), 3f).map { it.lane })
+    }
+
+    @Test fun pointLabelsFitAfterTheFretAndBeforeAnOutgoingArc() {
+        val m = metrics(2f, 1.5f)
+        val tap = arc.copy(symbol = TabSymbol.POINT, technique = TAP, label = "T", last = arc.first)
+        val marks = listOf(tap, arc)
+        val halfInk = 24f
+        fun segment(mark: TabAnnotation) = assertNotNull(tabSegment(mark, 0, 32, 500f, m,
+            { tick -> if (tick == 12) 100f else 400f }, { _, _ -> halfInk }, afterNote = m.pointWidth(marks)))
+        val point = segment(tap)
+        assertTrue(point.left > 100f + halfInk)
+        assertEquals(m.width(tap), point.right - point.left)
+        assertTrue(segment(arc).left > point.right + m.dp)
+        val (_, right) = m.reserve(12, halfInk, TabAnnotations(marks, 16))
+        assertTrue(100f + right > segment(arc).left)
+        val slide = arc.copy(symbol = TabSymbol.OUT, string = 6, label = "")
+        assertEquals(0f, m.pointWidth(marks, slide.string))
+        val (_, shared) = m.reserve(12, halfInk, TabAnnotations(listOf(tap, slide), 16))
+        val (_, separate) = m.reserve(12, halfInk, TabAnnotations(listOf(slide), 16))
+        assertEquals(maxOf(separate, halfInk + m.pointWidth(marks) + 3f * m.dp), shared)
     }
 
     @Test fun durationWavesKeepTheirPitchAndDoNotBleedAcrossTheNextBar() {

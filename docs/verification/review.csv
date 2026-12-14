@@ -1,0 +1,13 @@
+track,bars,flagged,checkedBars,errorsChronological,errorsPriority,cleanPriorityBars,errorsFlaggedInOrder
+00_Funk1-114-Ab_solo,5,1,1,3,3,0,3
+00_Funk1-114-Ab_comp,7,6,1,3,3,0,3
+01_SS2-88-F_solo,4,1,1,5,5,0,5
+01_SS2-88-F_comp,4,1,1,13,7,0,7
+02_BN3-119-G_solo,5,2,1,0,0,1,0
+02_BN3-119-G_comp,3,3,1,11,11,0,11
+03_Rock2-142-D_solo,6,2,1,3,2,0,3
+03_Rock2-142-D_comp,4,3,1,8,1,0,7
+04_Jazz2-110-Bb_solo,3,0,1,1,1,0,1
+04_Jazz2-110-Bb_comp,3,2,1,9,4,0,9
+05_Rock3-117-Bb_solo,4,0,1,4,4,0,4
+05_Rock3-117-Bb_comp,5,4,1,2,0,1,2

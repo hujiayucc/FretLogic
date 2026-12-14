@@ -186,6 +186,7 @@ internal fun MultiMeasureSelectionBar(
     onSelectAll: () -> Unit,
     onFillRange: () -> Unit,
     onEditInstruments: () -> Unit,
+    onPractice: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onClear: () -> Unit,
@@ -232,6 +233,9 @@ internal fun MultiMeasureSelectionBar(
         ) {
             OutlinedButton(onClick = onEditInstruments, enabled = hasSelection) {
                 Text(stringResource(R.string.score_instruments))
+            }
+            OutlinedButton(onClick = onPractice, enabled = hasSelection) {
+                Text(stringResource(R.string.practice_title))
             }
             OutlinedButton(onClick = onCopy, enabled = hasSelection) {
                 Text(stringResource(R.string.score_multi_copy), maxLines = 1)

@@ -350,7 +350,9 @@ data class PlaybackTick(
     val barIndex: Int,
     val stepIndex: Int,
     val activeStrings: Set<Int>,
-    val isCountIn: Boolean = false
+    val isCountIn: Boolean = false,
+    val practiceRound: Int = 0,
+    val practiceBpm: Int = 0
 )
 
 // --- 5. 性能模式与跨设备备份导入导出契约 ---

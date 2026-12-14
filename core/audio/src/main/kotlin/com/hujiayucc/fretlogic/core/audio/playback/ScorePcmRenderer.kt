@@ -46,7 +46,30 @@ class ScorePcmRenderer private constructor(
         val duration: Double, val delay: Double = 0.0, val pickPosition: Double? = null, val auxFret: Int = -1,
         val gate: StringGate? = null, val ringUntil: Int = 0)
     private val clampedSpeed = playbackSpeed.coerceIn(0.25f, 2.0f)
-    private val framesPerTick = sampleRate * 60.0 / (baseBpm * clampedSpeed.toDouble()) / ticksPerBeat
+    private var framesPerTick = sampleRate * 60.0 / (baseBpm * clampedSpeed.toDouble()) / ticksPerBeat
+    private val initialFrames = framesPerTick
+    private var practice: PracticeSession? = null
+    private var roundStart = 0.0
+    private var roundTicks = 0L
+
+    fun practice(config: PracticeConfig): ScorePcmRenderer = apply {
+        require(loop && config.last < bars && firstScoreTick == config.first.toLong() * ticksPerBar)
+        require(baseBpm == config.initialBpm)
+        practice = PracticeSession(config)
+        roundTicks = (config.last - config.first + 1L) * ticksPerBar
+    }
+
+    private fun nextRound(session: PracticeSession) {
+        roundStart += tick * framesPerTick
+        tick = 0
+        introTicks = 0
+        session.wrap()
+        framesPerTick = initialFrames * baseBpm / session.bpm
+        resetConnections()
+        for (layer in SoundBankPreset.entries) mixer.instrument(layer)?.dampUnused(0)
+        resumeAtStart()
+    }
+
     private val totalTicks = bars.toLong() * ticksPerBar
     private var bank = initialBank
     private var mixer = newMixer()
@@ -149,15 +172,16 @@ class ScorePcmRenderer private constructor(
     private fun pluck(p: Pluck, index: Int, layers: List<SoundBankPreset>, elapsed: Double = 0.0,
         layerCount: Int = layers.size) {
         val gate = p.gate
-        val delay = (p.delay - elapsed).coerceAtLeast(0.0)
-        val age = (elapsed - p.delay).coerceAtLeast(0.0)
+        val scale = framesPerTick / initialFrames
+        val delay = (p.delay * scale - elapsed).coerceAtLeast(0.0)
+        val age = (elapsed - p.delay * scale).coerceAtLeast(0.0)
         val secondsPerTick = framesPerTick / sampleRate
         val stop = gate?.stop?.let { (it - index) * secondsPerTick - elapsed - delay }
         val hold = if (gate == null) 0.0 else (gate.through - index) * secondsPerTick - elapsed - delay
         val art = if (p.art == ScoreSynth.Art.TIE) ScoreSynth.Art.PICK else p.art
         for (layer in layers) {
             val synth = mixer.attack(layer, layerCount)
-            synth.pick(p.string, p.fret, p.duration, art, delay, p.velocity, p.pickPosition ?: 0.0,
+            synth.pick(p.string, p.fret, p.duration * scale, art, delay, p.velocity, p.pickPosition ?: 0.0,
                 p.auxFret, stop ?: Double.POSITIVE_INFINITY, hold, layer in owners[p.string])
             if (age > 0.0) synth.resumeGesture(p.string, age)
         }
@@ -197,7 +221,7 @@ class ScorePcmRenderer private constructor(
                     val final = notes[last]?.firstOrNull { it.string == p.string } ?: p
                     // Inferred onset lengths cannot carry beyond the last bar of the tie.
                     val barEnd = (last / ticksPerBar + 1) * ticksPerBar
-                    minOf(last + final.duration * sampleRate / framesPerTick, barEnd.toDouble())
+                    minOf(last + final.duration * sampleRate / initialFrames, barEnd.toDouble())
                 }
                 if (start + 1e-6 >= maxOf(end, p.ringUntil.toDouble())) continue
                 val active = layers.filter { latest[it.ordinal][p.string] == origin }
@@ -231,13 +255,26 @@ class ScorePcmRenderer private constructor(
     fun render(pcm: ShortArray, onTick: (PlaybackTick) -> Unit): Int =
         renderTimed(pcm) { _, position -> onTick(position) }
 
-    internal fun renderTimed(pcm: ShortArray, onTick: (Long, PlaybackTick) -> Unit): Int {
+    internal val remainingFrames: Long
+        get() {
+            require(!loop)
+            return tailStart + sampleRate - cursor
+        }
+
+    internal fun renderTimed(pcm: ShortArray, onTick: (Long, PlaybackTick) -> Unit) =
+        renderBlock(pcm, null, pcm.size / 2, onTick)
+
+    internal fun renderTimed(mix: DoubleArray, onTick: (Long, PlaybackTick) -> Unit) =
+        renderBlock(null, mix, mix.size / 2, onTick)
+
+    private fun renderBlock(pcm: ShortArray?, mix: DoubleArray?, capacity: Int, onTick: (Long, PlaybackTick) -> Unit): Int {
         var written = 0
-        val capacity = pcm.size / 2
         while (written < capacity && !finished) {
             if (pendingResume && cursor >= (introTicks * framesPerTick).roundToLong()) resumeAtStart()
             val tail = !loop && cursor >= tailStart
             if (!tail && cursor == nextBoundary) {
+                val session = practice
+                if (session != null && tick - introTicks == roundTicks) nextRound(session)
                 val countIn = tick < introTicks
                 val index = if (countIn) tick.toInt() else ((firstScoreTick + tick - introTicks) % totalTicks).toInt()
                 if (index == 0 && !countIn) resetConnections()
@@ -250,18 +287,19 @@ class ScorePcmRenderer private constructor(
                 val plucks = if (countIn) emptyList() else notes[index].orEmpty()
                 if (!countIn) dispatch(index, plucks)
                 onTick(cursor, PlaybackTick(if (countIn) -1 else index / ticksPerBar, step,
-                    plucks.mapTo(mutableSetOf()) { stringCount - it.string }, countIn))
+                    plucks.mapTo(mutableSetOf()) { stringCount - it.string }, countIn,
+                    session?.let { it.completed + 1 } ?: 0, session?.bpm ?: 0))
                 tick++
                 // Two independently rounded sub-tick lengths can otherwise wrap a frame early.
                 nextBoundary = if (!loop && firstScoreTick + tick - introTicks == totalTicks) tailStart
-                    else startLeadFrames + (tick * framesPerTick).roundToLong()
+                    else startLeadFrames + (roundStart + tick * framesPerTick).roundToLong()
             }
             val end = if (tail) tailStart + sampleRate else nextBoundary
             val n = minOf((capacity - written).toLong(), end - cursor).toInt()
             val clickAge = (cursor - lastClick).coerceAtMost(sampleRate.toLong()).toInt()
             val tailFrame = if (tail) (cursor - tailStart).toInt() else -1
             val clicking = clickAge < sampleRate / 25
-            mixer.render(pcm, written, n, tailFrame, clicking, clickAge, accent)
+            mixer.render(pcm, mix, written, n, tailFrame, clicking, clickAge, accent)
             cursor += n
             written += n
         }
@@ -295,7 +333,7 @@ class ScorePcmRenderer private constructor(
             val clampedSpeed = playbackSpeed.coerceIn(0.25f, 2.0f)
             val voicingCache = HashMap<String, ChordVoicing?>()
             fun resolveVoicing(symbol: String): ChordVoicing? = voicingCache.getOrPut(symbol) {
-                val chord = ChordParser.parse(symbol) ?: return@getOrPut null
+                val chord = ChordParser.parse(symbol, score.playbackQualities) ?: return@getOrPut null
                 VoicingGenerator.generateShapeOnCapo(chord, tuning, capo, limit = 1).firstOrNull()
             }
             val noteEvents = score.performanceEvents().mapNotNull { event ->

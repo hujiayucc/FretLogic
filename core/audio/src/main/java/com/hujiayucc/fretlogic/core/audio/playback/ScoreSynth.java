@@ -2,6 +2,7 @@ package com.hujiayucc.fretlogic.core.audio.playback;
 
 import com.hujiayucc.fretlogic.core.audio.engine.AcousticStringSample;
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset;
+import static com.hujiayucc.fretlogic.core.audio.model.AudioModelsKt.MAX_PCM_RATE;
 
 /**
  * Recorded acoustic strings with modelled articulations, body coupling and stereo rendering
@@ -745,7 +746,7 @@ final class ScoreSynth {
     }
 
     ScoreSynth(int[] tuning, int capo, Instrument instrument, double brightnessOffset, int sampleRate) {
-        if (sampleRate < 8000 || sampleRate > 96000) throw new IllegalArgumentException("Unsupported score sample rate");
+        if (sampleRate < 8000 || sampleRate > MAX_PCM_RATE) throw new IllegalArgumentException("Unsupported score sample rate");
         this.sampleRate = sampleRate;
         stringCount = tuning.length - 1;
         panStep = 0.36 / Math.max(5, stringCount - 1);

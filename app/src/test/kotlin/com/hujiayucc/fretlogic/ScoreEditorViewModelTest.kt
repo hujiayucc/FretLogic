@@ -5,6 +5,8 @@ import com.hujiayucc.fretlogic.core.theory.model.InstrumentId.*
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
 import com.hujiayucc.fretlogic.core.transcribe.api.*
 import com.hujiayucc.fretlogic.workbench.*
+import com.hujiayucc.fretlogic.ui.pages.reviewState
+import com.hujiayucc.fretlogic.transcribe.SyncReviewUiState
 import com.hujiayucc.fretlogic.ui.pages.ScoreMeasureActions
 import com.hujiayucc.fretlogic.ui.pages.ScoreCellActions
 import com.hujiayucc.fretlogic.ui.pages.auditionMeasure
@@ -40,6 +42,42 @@ class ScoreEditorViewModelTest {
         editor.replace(doc)
     }
     @AfterTest fun cleanup() = Dispatchers.resetMain()
+
+    @Test fun detachedDraftControlsUseItsOwnGridAndEstimatedTempo() = runTest(dispatcher) {
+        val settings = config.copy(manualBpm = null, gridOffsetSec = 0.35,
+            cleanerMinConfidence = .25f, timeSignatureNum = 3)
+        val draft = AudioDraft(raw.copy(sourceUri = "", estimatedBpm = 140f), settings, history)
+        editor.replace(doc.copy(draft = draft))
+        val panel = SyncReviewUiState().reviewState(draft, null)
+        assertEquals(140f, panel.estimatedBpm)
+        assertEquals(settings, panel.requestedConfig)
+        editor.recompute { it.copy(manualBpm = (it.manualBpm ?: panel.estimatedBpm) + 1) }
+        val requested = panel.reviewState(draft, store.value.requested).requestedConfig
+        assertEquals(settings.copy(manualBpm = 141f), requested)
+        advanceUntilIdle()
+        assertEquals(1, calls)
+    }
+
+    @Test fun sourceFailuresPreserveLinksAndRejectStaleResults() {
+        assertEquals(AudioAvailability.CHECKING, store.value.audioAvailability)
+        editor.sourceChecked(raw, false)
+        assertEquals(AudioAvailability.UNAVAILABLE, store.value.audioAvailability)
+        assertEquals(raw.sourceUri, store.value.document.draft?.raw?.sourceUri)
+        editor.retrySource()
+        assertEquals(AudioAvailability.CHECKING, store.value.audioAvailability)
+        editor.sourceChecked(raw, true)
+        assertEquals(AudioAvailability.AVAILABLE, store.value.audioAvailability)
+        editor.relink("content://replaced")
+        editor.sourceChecked(raw, false)
+        assertEquals(AudioAvailability.CHECKING, store.value.audioAvailability)
+        val linked = requireNotNull(editor.doc.draft).raw
+        assertEquals("content://replaced", linked.sourceUri)
+        editor.sourceChecked(linked, true)
+        assertEquals(AudioAvailability.AVAILABLE, store.value.audioAvailability)
+        editor.replace(doc.copy(draft = doc.draft!!.copy(raw = raw.copy(sourceUri = ""))))
+        editor.sourceChecked(linked, false)
+        assertEquals(AudioAvailability.UNLINKED, store.value.audioAvailability)
+    }
 
     @Test fun explicitSelectionsControlFretLimitsAndPreviewWithoutChangingTheScore() {
         val score = base.withMeasureInstruments(setOf(2), listOf(ELECTRIC_CLEAN, NYLON_CLASSICAL))

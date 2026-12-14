@@ -26,6 +26,7 @@ internal class WorkbenchSession {
     var debugFret by mutableStateOf<Int?>(null)
     var debugGeneration by mutableIntStateOf(0)
     var launchPreloadDone by mutableStateOf(false)
+    var dualTrackPlaying by mutableStateOf(false)
     var playingVoicings by mutableStateOf<List<ChordVoicing>>(emptyList())
     var playbackPage by mutableStateOf<WorkbenchPage?>(null)
     var harmonyFocusedChord by mutableStateOf<ChordSpec?>(null)

@@ -1,6 +1,7 @@
 package com.hujiayucc.fretlogic.ui.pages
 
 import android.widget.Toast
+import com.hujiayucc.fretlogic.core.audio.model.AudioOutputMode
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,6 +28,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
+import com.hujiayucc.fretlogic.core.audio.playback.PracticeConfig
+import com.hujiayucc.fretlogic.core.theory.codec.ScoreFormat
+import com.hujiayucc.fretlogic.core.transcribe.mapping.TranscriptionReviewAnalyzer
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
@@ -64,11 +68,13 @@ import kotlinx.coroutines.launch
 internal fun ScoresPage(
     container: AppContainer, workbenchTuning: Tuning, navigationScroll: FloatingNavigationScroll?,
     staffPadding: PaddingValues = PaddingValues(0.dp),
-    onReady: () -> Unit = {}
+    onReady: () -> Unit = {},
+    expandReviews: Boolean = false,
+    onSyncFrame: ((com.hujiayucc.fretlogic.transcribe.DualTrackSyncController) -> Unit)? = null,
+    editor: ScoreEditorViewModel = scoreEditor(container)
 ) {
     val session = container.session
     val prefs = container.preferences
-    val editor = scoreEditor(container)
     val state by editor.state.collectAsState()
     val doc = state.document
     val selectedMeasureForActions = doc.selectedMeasure
@@ -137,7 +143,8 @@ internal fun ScoresPage(
             listOf("C", "G", "Am", "Em", "F", "Dm", "D", "A", "E", "G7", "Cmaj7", "Fmaj7"))
             .distinct()
     }
-    val qualities = container.library.customChordQualities
+    val libraryQualities = container.library.customChordQualities
+    val qualities = remember(doc.customChordQualities, libraryQualities) { doc.qualities(libraryQualities) }
     val referenceChordVoicings by key(tab?.chordMarks, tuning, scoreCapo, qualities) {
         produceState<Map<String, ChordVoicing>>(emptyMap()) {
             value = calculate {
@@ -162,9 +169,31 @@ internal fun ScoresPage(
             }
         }
     }
-    val syncController = rememberScorePlayback(container, editor, doc, tuning, scoreCapo)
-    val playback by syncController.state.collectAsState()
-    val syncState = playback.copy(requestedConfig = state.requested ?: playback.config)
+    val syncController = rememberScorePlayback(container, editor, doc, tuning, scoreCapo, state.audioAvailability)
+    val audioAvailable = state.audioAvailability == AudioAvailability.AVAILABLE
+    if (onSyncFrame != null) SideEffect { onSyncFrame(syncController) }
+    val playback = syncController.state.collectAsState()
+    val syncState by remember(playback, state.requested, doc.draft?.config, doc.draft?.raw) {
+        derivedStateOf {
+            playback.value.reviewState(doc.draft, state.requested)
+        }
+    }
+    // The original recording can play with no active synth during a lead-in.
+    if (syncState.isPlaying) DisposableEffect(session) {
+        session.dualTrackPlaying = true
+        onDispose { session.dualTrackPlaying = false }
+    }
+    val draftHistory = doc.draft?.history
+    val reviewBars = remember(doc.draft?.raw, draftHistory, tab) {
+        if (doc.draft == null || draftHistory == null || tab == null) emptyList()
+        else TranscriptionReviewAnalyzer.analyze(
+            doc.draft.raw, draftHistory, tab)
+    }
+    val pendingBars = remember(reviewBars, doc.draft?.reviewed) {
+        reviewBars.filterNot { doc.draft?.reviewed?.containsAll(it.sources) == true }.mapTo(mutableSetOf()) { it.measure }
+    }
+    var reviewOpen by remember(doc.draft?.raw?.cacheId, expandReviews) { mutableStateOf(expandReviews) }
+    var reviewing by remember { mutableStateOf(false) }
     LaunchedEffect(state.error) {
         if (state.error) {
             Toast.makeText(context, R.string.transcribe_error_generic, Toast.LENGTH_LONG).show()
@@ -182,10 +211,14 @@ internal fun ScoresPage(
     }
     val playing by audio.isPlaying.collectAsState()
     val scorePlaying = playing && session.playbackPage == WorkbenchPage.SCORES
-    val playbackPosition by audio.playbackPosition.collectAsState()
-    val tick = playbackPosition.takeIf { scorePlaying }
+    val playbackPosition = audio.playbackPosition.collectAsState()
+    // Only bar, count-in and practice changes affect page layout. Draw individual steps in the active row.
+    val pageTick by remember(playbackPosition) {
+        derivedStateOf { playbackPosition.value?.copy(stepIndex = 0, activeStrings = emptySet()) }
+    }
+    val tick = pageTick.takeIf { scorePlaying }
     val selectedBar = tick?.takeUnless { it.isCountIn }?.barIndex ?: doc.startBar
-    val tabHasNotes = tab?.events?.any { it.notes.isNotEmpty() } == true
+    val tabHasNotes = remember(tab) { tab?.events?.any { it.notes.isNotEmpty() } == true }
     val voicings by key(chords, tuning, scoreCapo) {
         produceState<List<ChordVoicing>>(emptyList()) {
             value = calculate { doc.voicings(tuning, scoreCapo) }
@@ -195,21 +228,98 @@ internal fun ScoresPage(
         if (tab != null || chords == null || voicings.isNotEmpty()) onReady()
     }
 
-    val exports = rememberScoreExports(container, doc, tab, tuning, scoreCapo, bpm, voicings)
+    val exports = scoreExports()
+    // A remembered menu action can outlive the document it was composed with.
+    // Read document and revision together on click, then freeze them through the picker.
+    val currentTuning by rememberUpdatedState(workbenchTuning)
+    val currentVoicings by rememberUpdatedState(voicings)
+    fun exportInput(): ExportInput {
+        val snapshot = editor.state.value
+        val score = snapshot.document
+        val preferences = container.preferences
+        return ExportInput(score, score.tuning ?: currentTuning, score.capo ?: preferences.capo,
+            score.bpm(preferences.bpm), preferences, currentVoicings,
+            container.library.customChordQualities, snapshot.revision)
+    }
+    if (pageActive) ExportDialogs(exports)
     val exporting = exports.busy
-    val exportPicker = exports.wav
-    val jsonExportPicker = exports.json
     val canExport = !exporting && (doc.tab != null || chords != null)
+    var practice by remember { mutableStateOf<PracticeConfig?>(null) }
+    var practiceDialog by remember(state.revision) { mutableStateOf(false) }
+    fun endPractice() {
+        if (reviewing) {
+            syncController.stopPlayback()
+            syncController.setAbLoop(null, null)
+            reviewing = false
+            editor.stopPractice = null
+        }
+        if (practice == null) return
+        syncController.stopPlayback()
+        syncController.endPractice()
+        if (session.playbackPage == WorkbenchPage.SCORES) audio.stop()
+        audio.setScoreVolume(1f)
+        practice = null
+        editor.stopPractice = null
+    }
+    DisposableEffect(state.revision, pageActive) {
+        onDispose { endPractice() }
+    }
+    var exitExclusive by remember { mutableStateOf(false) }
+    val outputStatus by audio.hiFi.status.collectAsState()
+    LaunchedEffect(outputStatus.mode) {
+        if (audio.hiFi.exclusive) {
+            syncController.stopPlayback()
+            if (syncController.state.value.practiceRound > 0) endPractice()
+        }
+    }
+    fun dualAllowed(): Boolean {
+        if (!audio.hiFi.exclusive) return true
+        exitExclusive = true
+        return false
+    }
+    if (exitExclusive) AlertDialog(
+        onDismissRequest = { exitExclusive = false },
+        text = { Text(stringResource(R.string.hifi_dual)) },
+        confirmButton = { TextButton({
+            container.updatePreferences { it.copy(audioOutput = AudioOutputMode.SYSTEM) }
+            audio.hiFi.disconnect()
+            exitExclusive = false
+        }) { Text(stringResource(R.string.hifi_system)) } },
+        dismissButton = { TextButton({ exitExclusive = false }) { Text(stringResource(R.string.label_cancel)) } }
+    )
+    if (practiceDialog) PracticeDialog(tab?.measureCount ?: chords?.bars?.size ?: 1, selectedMeasures, bpm,
+        tab, doc.draft?.takeIf { audioAvailable }, prefs.countIn, { practiceDialog = false }) { plan, dual ->
+        if (dual && !dualAllowed()) return@PracticeDialog
+        practiceDialog = false
+        reviewOpen = false
+        endPractice()
+        syncController.stopPlayback()
+        audio.stop()
+        practice = plan
+        editor.stopPractice = ::endPractice
+        editor.select(null)
+        session.playbackPage = WorkbenchPage.SCORES
+        if (dual) {
+            val range = requireNotNull(tab).audioRange(requireNotNull(doc.draft), plan.first, plan.last)
+            syncController.beginPractice(plan, range.first, range.last, bpm)
+        } else {
+            audio.setScoreVolume(1f)
+            audio.startPractice(plan, tab?.let { doc.playable(it, libraryQualities) }, tuning, scoreCapo, voicings, PresetCatalog.getRhythmPattern(prefs.rhythm),
+                chords?.bars.orEmpty().map { it.instruments })
+        }
+    }
     fun playFrom(index: Int, countIn: Boolean) {
+        endPractice()
         syncController.stopPlayback()
         audio.setScoreVolume(1f)
         session.playbackPage = WorkbenchPage.SCORES
-        if (tab != null) audio.startTablature(tab, tuning, scoreCapo, bpm, prefs.loop, index, countIn)
+        if (tab != null) audio.startTablature(doc.playable(tab, libraryQualities), tuning, scoreCapo, bpm, prefs.loop, index, countIn)
         else audio.startScoreProgression(voicings, PresetCatalog.getRhythmPattern(prefs.rhythm), bpm, prefs.loop, index, countIn,
             instruments = chords?.bars.orEmpty().map { it.instruments })
     }
 
     fun selectBar(index: Int) {
+        endPractice()
         editor.selectBar(index)
         if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES && !audio.seekToScoreBar(index)) {
             playFrom(index, countIn = false)
@@ -217,6 +327,7 @@ internal fun ScoresPage(
     }
 
     fun stopScore() {
+        endPractice()
         syncController.stopPlayback()
         if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
     }
@@ -274,11 +385,6 @@ internal fun ScoresPage(
         editingNumberedNotationMark = null
         pendingDeleteMeasure = 0
         pendingDeleteMultiMeasures = emptySet()
-    }
-
-    fun clearScore() {
-        resetDocumentUi()
-        editor.replace()
     }
 
     fun enterMultiSelect(initialMeasure: Int? = null) {
@@ -355,7 +461,7 @@ internal fun ScoresPage(
     }
 
     val cells = ScoreCellActions(
-        editor, tab, { fretLimits[it] ?: maximumFret }, container.library.customChordQualities, editingNumberedNotationMark,
+        editor, tab, { fretLimits[it] ?: maximumFret }, qualities, editingNumberedNotationMark,
         showCell = { editingCell = it },
         closeChord = { editingChordPosition = null },
         closeMark = {
@@ -386,7 +492,7 @@ internal fun ScoresPage(
                 .withMeasureInstruments(setOf(1), if (note.art == "TIE" && source != null) {
                     score.instrumentsAt(source.measure)
                 } else instruments)
-            audio.auditionTablature(phrase, tuning, scoreCapo)
+            audio.auditionTablature(doc.playable(phrase, libraryQualities), tuning, scoreCapo)
         }
         if (!note.chordReference) return play(note.fret)
         val mark = score.effectiveChordMarkFor(measure, tick) ?: return
@@ -395,7 +501,7 @@ internal fun ScoresPage(
             cached.strings.getOrNull(stringIndex)?.displayFret(scoreCapo)?.let(::play)
             return
         }
-        val chord = ChordParser.parse(mark.chordSymbol, container.library.customChordQualities) ?: return
+        val chord = ChordParser.parse(mark.chordSymbol, qualities) ?: return
         scope.launch {
             val voicing = calculate {
                 VoicingGenerator.generateShapeOnCapo(chord, tuning, scoreCapo, limit = 1).firstOrNull()
@@ -404,7 +510,20 @@ internal fun ScoresPage(
         }
     }
 
+    val project = rememberProjectControls(container, editor, exports, ::exportInput, pageActive, ::resetDocumentUi)
+    fun configurePractice() {
+        if (practice != null) endPractice()
+        else if (selectedMeasures.isNotEmpty() && selectedMeasures.max() - selectedMeasures.min() + 1 != selectedMeasures.size)
+            Toast.makeText(context, R.string.practice_contiguous, Toast.LENGTH_SHORT).show()
+        else if ((tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) practiceDialog = true
+        else Toast.makeText(context, R.string.practice_unavailable, Toast.LENGTH_SHORT).show()
+    }
     val controls: @Composable () -> Unit = {
+        project.status()
+        if (chords != null) practice?.let { plan ->
+            val round = maxOf(1, syncState.practiceRound, tick?.practiceRound ?: 0)
+            Text(stringResource(R.string.practice_status, plan.first + 1, plan.last + 1, round, plan.tempo(round - 1)))
+        }
         if (container.storageError) Text(stringResource(R.string.label_storage_failed), color = MaterialTheme.colorScheme.error)
         val hasLoadedContent = doc.tab != null || chords != null
         if (tab != null || chords != null) {
@@ -413,15 +532,21 @@ internal fun ScoresPage(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                OutlinedButton(project.open) { Text(stringResource(R.string.project_open)) }
                 OutlinedButton({ importing = true }) { Text(stringResource(R.string.score_import_title), maxLines = 1) }
                 OutlinedButton({ creatingAi = true }) { Text(stringResource(R.string.ai_create_title), maxLines = 1) }
                 OutlinedButton({ transcribingAudio = true }) { Text(stringResource(R.string.transcribe_entry_button), maxLines = 1) }
+                if (practice == null) OutlinedButton(::configurePractice,
+                    enabled = (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) {
+                    Text(stringResource(R.string.practice_title))
+                }
                 Button({
+                    if (practice != null || reviewing) { endPractice(); return@Button }
                     syncController.stopPlayback()
                     audio.setScoreVolume(1f)
                     if (scorePlaying) audio.stop() else playFrom(doc.startBar ?: 0, prefs.countIn)
                 }, enabled = scorePlaying || (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) {
-                    Text(stringResource(if (scorePlaying) R.string.label_stop else R.string.label_play), maxLines = 1)
+                    Text(stringResource(if (scorePlaying || practice != null || reviewing) R.string.label_stop else R.string.label_play), maxLines = 1)
                 }
                 val availableTunings = TuningCatalog.builtInTunings + container.library.customTunings
                 OptionMenu(tuningName(tuning), availableTunings.map { tuningName(it) }) { index ->
@@ -479,25 +604,42 @@ internal fun ScoresPage(
                         expanded = exportMenuOpen && canExport,
                         onDismissRequest = { exportMenuOpen = false }
                     ) {
+                        for (format in ScoreFormat.entries) {
+                            DropdownMenuItem(
+                                text = { Text(if (format == ScoreFormat.MIDI)
+                                    "MIDI" else "MusicXML") },
+                                enabled = tabHasNotes || voicings.isNotEmpty(),
+                                onClick = { exportMenuOpen = false; exports.start(exportInput(), if (format == ScoreFormat.MIDI) ExportKind.MIDI else ExportKind.XML) }
+                            )
+                        }
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.score_export_wav)) },
-                            enabled = (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty(),
-                            onClick = {
-                                exportMenuOpen = false
-                                exportPicker.launch("FretLogic-score.wav")
-                            }
+                            text = { Text(stringResource(R.string.project_save)) },
+                            onClick = { exportMenuOpen = false; project.save() }
                         )
+                        for ((kind, title) in listOf(
+                            ExportKind.WAV to R.string.score_export_wav,
+                            ExportKind.MP3 to R.string.score_export_mp3
+                        )) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(title)) },
+                                enabled = (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty(),
+                                onClick = {
+                                    exportMenuOpen = false
+                                    exports.start(exportInput(), kind)
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.score_export_json)) },
                             onClick = {
                                 exportMenuOpen = false
-                                jsonExportPicker.launch("FretLogic-score.json")
+                                exports.start(exportInput(), ExportKind.JSON)
                             }
                         )
                     }
                 }
                 if (hasLoadedContent) {
-                    TextButton(::clearScore) { Text(stringResource(R.string.score_import_clear_tab), maxLines = 1) }
+                    TextButton({ project.replace(Replacement()) }) { Text(stringResource(R.string.score_import_clear_tab), maxLines = 1) }
                 }
             }
             if (exporting) {
@@ -535,6 +677,7 @@ internal fun ScoresPage(
                     modifier = Modifier.semantics { contentDescription = increaseBpmDesc }
                 ) { Text("+") }
                 FilterChip(prefs.loop, {
+                    endPractice()
                     if (scorePlaying) audio.stop()
                     container.updatePreferences { it.copy(loop = !it.loop) }
                 }, label = { Text(stringResource(R.string.label_loop), maxLines = 1) })
@@ -567,11 +710,12 @@ internal fun ScoresPage(
         }
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         var selectionBarHeight by remember { mutableIntStateOf(0) }
-        val extraMultiSelectBottom = if (multiSelect) with(LocalDensity.current) { selectionBarHeight.toDp() } else 0.dp
+        val showReview = reviewOpen && reviewBars.isNotEmpty() && !multiSelect
+        val extraMultiSelectBottom = if (multiSelect || showReview) with(LocalDensity.current) { selectionBarHeight.toDp() } else 0.dp
         val effectiveStaffPadding = PaddingValues(
             top = staffPadding.calculateTopPadding(),
             bottom = staffPadding.calculateBottomPadding() +
-                extraMultiSelectBottom +
+                extraMultiSelectBottom + (if (practice != null && !showReview) 52.dp else 0.dp) +
                 (imeBottom - staffPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
         )
         Box(Modifier.fillMaxSize()) {
@@ -581,9 +725,11 @@ internal fun ScoresPage(
             modifier = (if (connection != null) Modifier.nestedScroll(connection) else Modifier).fillMaxSize(),
             listState = list,
             contentPadding = effectiveStaffPadding,
+            liveTick = playbackPosition,
             selectedBarIndex = selectedBar,
             multiSelectEnabled = multiSelect,
             selectedMeasureNumbers = selectedMeasures,
+            reviewMeasures = pendingBars,
             notationMode = notationMode,
             numberedNotationMidiNote = numberedNotationMidiNote,
             numberedNotationTonicPitchClass = scoreKeyRoot.pitchClass.value,
@@ -617,9 +763,18 @@ internal fun ScoresPage(
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     controls()
                     if (doc.draft != null) {
+                        if (reviewBars.isNotEmpty()) {
+                            TextButton({ if (reviewOpen) endPractice(); reviewOpen = !reviewOpen }) {
+                                Text(stringResource(R.string.review_bars, pendingBars.size))
+                            }
+                        }
                         TranscribeSyncReviewPanel(
+                            position = { playback.value.currentAudioMs },
+                            audioAvailable = audioAvailable,
                             syncState = syncState,
-                            onTogglePlayPause = {
+                            onTogglePlayPause = toggle@{
+                                if (!dualAllowed()) return@toggle
+                                if (syncState.practiceRound == 0 && !reviewing) endPractice()
                                 if (!syncState.isPlaying && scorePlaying) audio.stop()
                                 syncController.togglePlayPause()
                             },
@@ -636,18 +791,20 @@ internal fun ScoresPage(
                                     editor.selectBar(barIdx)
                                 }
                             },
-                            onSpeedChanged = syncController::setSpeed,
+                            onSpeedChanged = { endPractice(); syncController.setSpeed(it) },
                             onMixBalanceChanged = syncController::setMixBalance,
                             onSetLoopA = {
+                                endPractice()
                                 val pos = syncController.currentAudioPositionMs()
                                 syncController.setAbLoop(pos, syncState.loopEndMs ?: (pos + 4000L))
                             },
                             onSetLoopB = {
+                                endPractice()
                                 val pos = syncController.currentAudioPositionMs()
                                 val start = syncState.loopStartMs ?: (pos - 4000L).coerceAtLeast(0L)
                                 syncController.setAbLoop(start, pos)
                             },
-                            onClearLoop = { syncController.setAbLoop(null, null) },
+                            onClearLoop = { endPractice(); syncController.setAbLoop(null, null) },
                             onConfigRecompute = { change ->
                                 if (!syncState.isPlaying && scorePlaying) audio.stop()
                                 editor.recompute(change)
@@ -770,6 +927,48 @@ internal fun ScoresPage(
                     ) { Text("+ ${stringResource(R.string.score_add_measure)}") }
                 }
             })
+            if (!showReview && !multiSelect) practice?.let { plan ->
+                val round = maxOf(1, syncState.practiceRound, tick?.practiceRound ?: 0)
+                GlassSurface(Modifier.align(Alignment.BottomCenter).padding(bottom = staffPadding.calculateBottomPadding())) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(stringResource(R.string.practice_status, plan.first + 1, plan.last + 1, round,
+                            plan.tempo(round - 1)), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                        TextButton(::endPractice) { Text(stringResource(R.string.label_stop)) }
+                    }
+                }
+            }
+            if (showReview && doc.draft != null) {
+                GlassSurface(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(bottom = staffPadding.calculateBottomPadding())
+                    .onSizeChanged { selectionBarHeight = it.height }) {
+                    Column(Modifier.padding(horizontal = 8.dp)) {
+                        ReviewControls(reviewBars, pendingBars, editor::reviewed) { measure ->
+                            stopScore()
+                            val index = measure - 1
+                            editor.focus(measure)
+                            val draft = doc.draft
+                            val range = tab.audioRange(draft, index, index, lead = true)
+                            if (audioAvailable && range.last > range.first) {
+                                if (!dualAllowed()) return@ReviewControls
+                                reviewing = true
+                                editor.stopPractice = ::endPractice
+                                syncController.setAbLoop(range.first, range.last)
+                                syncController.seekToAudioMs(range.first)
+                                syncController.togglePlayPause()
+                            } else {
+                                val plan = PracticeConfig(index, index, bpm, bpm)
+                                practice = plan
+                                editor.stopPractice = ::endPractice
+                                session.playbackPage = WorkbenchPage.SCORES
+                                audio.setScoreVolume(1f)
+                                audio.startPractice(plan, doc.playable(tab, libraryQualities), tuning, scoreCapo, emptyList(),
+                                    PresetCatalog.getRhythmPattern(prefs.rhythm), emptyList())
+                            }
+                        }
+                        TextButton({ endPractice(); reviewOpen = false }) { Text(stringResource(R.string.label_close)) }
+                    }
+                }
+            }
             if (multiSelect) {
                 GlassSurface(
                     modifier = Modifier
@@ -783,6 +982,7 @@ internal fun ScoresPage(
                     MultiMeasureSelectionBar(
                         measureCount = tab.measureCount,
                         selectedMeasures = selectedMeasures.filter { it in 1..tab.measureCount }.toSet(),
+                        onPractice = ::configurePractice,
                         onSelectAll = {
                             editor.select(if (selectedMeasures.size == tab.measureCount) emptySet() else (1..tab.measureCount).toSet())
                         },
@@ -895,7 +1095,7 @@ internal fun ScoresPage(
                     auditionVoicing(voicing, instruments)
                 } else if (tab != null && tuning.stringCount == 6) {
                     startAudition()
-                    audio.auditionTablature(tab.auditionMeasure(first, instruments), tuning, scoreCapo)
+                    audio.auditionTablature(doc.playable(tab.auditionMeasure(first, instruments), libraryQualities), tuning, scoreCapo)
                 }
                 previewing = true
             },
@@ -907,16 +1107,14 @@ internal fun ScoresPage(
     }
 
     fun openDocument(next: ScoreDocument) {
-        resetDocumentUi()
-        editor.replace(next)
+        project.replace(Replacement(next))
     }
     if (importing) ScoreImportDialog(container, { importing = false }, { progression ->
         openDocument(ScoreDocument(ScoreContent.Chords(progression), tempo = prefs.bpm))
     }, { score ->
         openDocument(ScoreDocument(ScoreContent.Tab(score)))
     }, onImportDocument = { document ->
-        resetDocumentUi()
-        editor.importDocument(document, container)
+        project.replace(Replacement(imported = document))
     })
     if (creatingAi) {
         ScoreCreationDialog(container = container, defaultBpm = prefs.bpm,
@@ -930,9 +1128,10 @@ internal fun ScoresPage(
         AudioTranscribeDialog(tuning.id, tuning.openMidiNotes, scoreCapo, prefs.soundBank.maxPlayableFret,
             onDismiss = { transcribingAudio = false },
             onDraftReady = { score, cacheId, historyId, usedConfig ->
-                openDocument(ScoreDocument(ScoreContent.Tab(score), tuning, scoreCapo).select(1))
-                editor.linkDraft(container, TablatureDraftMetadata(true, transcribeCacheId = cacheId,
-                    transcribeEditHistoryId = historyId), usedConfig)
+                project.replace(Replacement(
+                    ScoreDocument(ScoreContent.Tab(score), tuning, scoreCapo).select(1),
+                    metadata = TablatureDraftMetadata(true, transcribeCacheId = cacheId,
+                        transcribeEditHistoryId = historyId), config = usedConfig))
                 transcribingAudio = false
             })
     }
@@ -966,7 +1165,7 @@ internal fun ScoresPage(
             editingIndex = editingIndex,
             adding = addingProgressionChord,
             quickChords = quickChords,
-            customChordQualities = container.library.customChordQualities,
+            customChordQualities = qualities,
             tuning = tuning,
             capo = scoreCapo,
             leftHanded = prefs.leftHanded,
@@ -1005,7 +1204,7 @@ internal fun ScoresPage(
             chordPosition = chordPosition,
             chordScore = chordScore,
             quickChords = quickChords,
-            customChordQualities = container.library.customChordQualities,
+            customChordQualities = qualities,
             tuning = tuning,
             capo = scoreCapo,
             leftHanded = prefs.leftHanded,

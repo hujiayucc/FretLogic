@@ -1,0 +1,2 @@
+-keep class com.hujiayucc.fretlogic.core.audio.hifi.NativeAudio { *; }
+-keep class com.hujiayucc.fretlogic.core.audio.hifi.FlacReader { *; }

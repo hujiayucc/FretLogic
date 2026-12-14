@@ -24,12 +24,14 @@
 FretLogic/
 ├── app/            # Android UI (Jetpack Compose + Material 3), 내비게이션, 설정, DataStore 저장소
 ├── core/
-│   ├── theory/     # 순수 Kotlin/JVM 화성학 엔진 (Android 프레임워크 의존성 추가 금지)
-│   ├── audio/      # 실시간 기타 합성 및 오프라인 PCM/WAV 렌더링
+│   ├── theory/     # 순수 Kotlin/JVM 화성학 엔진 및 MIDI / MusicXML 4.0 내보내기 (Android 프레임워크 의존성 추가 금지)
+│   ├── audio/      # 실시간 기타 합성, Hi-Fi PCM/WAV/RF64 및 MP3 내보내기, USB DAC 단독 출력·무손실 디코딩용 C++ NDK/CMake 엔진 (libusb + libFLAC)
 │   ├── score/      # 악보 코덱 (TAB/ChordPro/JSON) 및 선택형 사용자 설정 AI 클라이언트
 │   └── transcribe/ # 오프라인 오디오→타브 악보 파이프라인 (Basic Pitch ONNX, NDK/CMake C++ DSP, 선택형 HTDemucs 분리)
-├── docs/releases/  # Android Release CI에서 읽어 들이는 선택형 6개 언어 릴리스 노트 JSON
-├── scripts/        # 자동화 및 검증 스크립트 (verify_i18n.py, verify_audio.py, verify_device.sh, generate_release_notes.py)
+├── docs/
+│   ├── releases/   # Android Release CI에서 읽어 들이는 선택형 6개 언어 릴리스 노트 JSON
+│   └── verification/ # Hi-Fi USB DAC, 악보 내보내기, Profile 빌드 검증 가이드
+├── scripts/        # 자동화 및 검증 스크립트 (verify_i18n.py, verify_audio.py, verify_hifi.sh, verify_score_exports.py, verify_device.sh, profile_release.sh, generate_release_notes.py)
 └── websize/        # 정적 공식 사이트 (en / zh-CN / zh-TW / ja / es / ko, 서브셋 WOFF2 글꼴, latest.json)
 ```
 
@@ -54,6 +56,7 @@ FretLogic/
 - **Android SDK**: `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973`, `cmake;3.22.1` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`, 버전은 `gradle/libs.versions.toml`에서 통합 관리)
 - **Python 3**: `scripts/` 내 검증 및 릴리스 노트 생성 스크립트 실행에 사용
 - **Node.js** *(선택)*: 웹사이트 수정 시 `websize/js/app.js` 문법 검사에 사용
+- **호스트 네이티브 및 내보내기 검증 도구** *(선택, Linux)*: `scripts/verify_hifi.sh` 실행 시 `clang++`, `libusb`, `ffmpeg` 필요; `scripts/verify_score_exports.py` 실행 시 Python 패키지 `mido`, `lxml`, `verovio` 필요
 
 ### `gradle.properties` 빌드 참고 사항
 루트 [gradle.properties](gradle.properties)에는 Ubuntu ARM64 환경용 `android.aapt2FromMavenOverride=/opt/arm64-build-tools/build-tools/aapt2`가 설정되어 있습니다. x86_64 Linux, macOS, Windows 환경에서 빌드할 때는 `gradle.properties`를 직접 고쳐 커밋하지 말고 명령행 옵션으로 로컬 `aapt2` 경로를 지정하세요:
@@ -87,6 +90,20 @@ python3 -B scripts/verify_audio.py
 ```bash
 ./gradlew assembleDebugAndroidTest
 FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
+```
+
+선택형 Hi-Fi, 악보 내보내기 및 Profile 검증(`docs/verification/README.md` 및 `docs/verification/HiFi.md` 참고):
+
+```bash
+# 호스트 Hi-Fi 네이티브 및 FLAC/DSD/USB 검증 (Linux)
+bash scripts/verify_hifi.sh
+
+# MIDI 및 MusicXML 4.0 내보내기 검증
+./gradlew :core:theory:test --tests '*EcosystemExportTest'
+python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
+
+# 성능 프로파일링용 Profile 빌드
+./gradlew :app:assembleProfile
 ```
 
 `websize/`를 수정한 경우:

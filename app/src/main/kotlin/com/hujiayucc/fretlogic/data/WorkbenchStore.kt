@@ -6,7 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.hujiayucc.fretlogic.core.audio.model.AudioOutputMode
 import com.hujiayucc.fretlogic.core.audio.model.AudioQualityMode
+import com.hujiayucc.fretlogic.core.audio.model.AudioBitDepth
+import com.hujiayucc.fretlogic.core.audio.model.DsdMode
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.theory.codec.BackupValidationError
 import com.hujiayucc.fretlogic.core.theory.codec.BackupValidationException
@@ -54,6 +57,10 @@ data class WorkbenchPreferences(
     val darkMode: DarkModePreference = DarkModePreference.FOLLOW_SYSTEM,
     val performance: PerformanceMode = PerformanceMode.AUTO,
     val audioQuality: AudioQualityMode = AudioQualityMode.AUTO,
+    val audioBitDepth: AudioBitDepth = AudioBitDepth.AUTO,
+    val audioOutput: AudioOutputMode = AudioOutputMode.SYSTEM,
+    val backgroundMusic: Boolean = false,
+    val dsdMode: DsdMode = DsdMode.NATIVE,
     val glassMotion: Boolean = true,
     val leftHanded: Boolean = false,
     val tuningId: String = "standard",

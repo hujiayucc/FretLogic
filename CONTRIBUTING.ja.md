@@ -24,12 +24,14 @@
 FretLogic/
 ├── app/            # Android UI（Jetpack Compose + Material 3）、画面遷移、設定、DataStore 永続化
 ├── core/
-│   ├── theory/     # 純 Kotlin/JVM 楽理エンジン（Android フレームワーク依存の追加禁止）
-│   ├── audio/      # リアルタイムギター合成およびオフライン PCM/WAV レンダリング
+│   ├── theory/     # 純 Kotlin/JVM 楽理エンジンおよび MIDI / MusicXML 4.0 書き出し（Android フレームワーク依存の追加禁止）
+│   ├── audio/      # リアルタイムギター合成、Hi-Fi PCM/WAV/RF64・MP3 書き出し、USB DAC 排他出力・ロスレス再生用 NDK/CMake エンジン（libusb + libFLAC）
 │   ├── score/      # 楽譜コーデック（TAB/ChordPro/JSON）と任意設定の AI クライアント
 │   └── transcribe/ # オフライン音声→TAB譜変換パイプライン（Basic Pitch ONNX、NDK/CMake C++ DSP、任意 HTDemucs 分離）
-├── docs/releases/  # 任意の 6 言語リリースノート JSON（Android Release CI が自動読み込み）
-├── scripts/        # 自動化・検証スクリプト（verify_i18n.py、verify_audio.py、verify_device.sh、generate_release_notes.py）
+├── docs/
+│   ├── releases/   # 任意の 6 言語リリースノート JSON（Android Release CI が自動読み込み）
+│   └── verification/ # Hi-Fi USB DAC・記譜書き出し・Profile 検証ガイド
+├── scripts/        # 自動化・検証スクリプト（verify_i18n.py、verify_audio.py、verify_hifi.sh、verify_score_exports.py、verify_device.sh、profile_release.sh、generate_release_notes.py）
 └── websize/        # 静的サイト（zh-CN / zh-TW / en / ja / es / ko 6 言語、サブセット化 WOFF2 フォント、latest.json）
 ```
 
@@ -54,6 +56,7 @@ FretLogic/
 - **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973`、`cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`、バージョン定義は `gradle/libs.versions.toml` に一元化）
 - **Python 3**：`scripts/` 配下の検証およびリリースノート生成スクリプト実行に使用
 - **Node.js** *（任意）*：`websize/js/app.js` 編集時の構文チェックに使用
+- **ホスト向けネイティブ・書き出し検証ツール** *（任意、Linux）*：`scripts/verify_hifi.sh` の実行には `clang++`、`libusb`、`ffmpeg`、`scripts/verify_score_exports.py` の実行には Python パッケージ `mido`、`lxml`、`verovio` を使用
 
 ### `gradle.properties` に関するビルド補足
 ルートディレクトリの [gradle.properties](gradle.properties) には、Ubuntu ARM64 ビルド環境向けに `android.aapt2FromMavenOverride=/opt/arm64-build-tools/build-tools/aapt2` が設定されています。x86_64 Linux、macOS、Windows 環境でビルドする場合は、`gradle.properties` 自体を変更してコミットするのではなく、コマンドライン引数でローカル SDK の `aapt2` パスを上書きしてください：
@@ -87,6 +90,20 @@ python3 -B scripts/verify_audio.py
 ```bash
 ./gradlew assembleDebugAndroidTest
 FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
+```
+
+任意の Hi-Fi・記譜書き出し・Profile 検証（詳細は `docs/verification/README.md` および `docs/verification/HiFi.md` を参照）：
+
+```bash
+# ホスト環境での Hi-Fi ネイティブ＆FLAC/DSD/USB 検証（Linux）
+bash scripts/verify_hifi.sh
+
+# MIDI ＆ MusicXML 4.0 書き出し検証
+./gradlew :core:theory:test --tests '*EcosystemExportTest'
+python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
+
+# 性能計測向け Profile ビルド
+./gradlew :app:assembleProfile
 ```
 
 `websize/` を変更する場合：

@@ -52,6 +52,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun TranscribeSyncReviewPanel(
     syncState: SyncReviewUiState,
+    audioAvailable: Boolean = true,
+    position: () -> Long = { syncState.currentAudioMs },
     onTogglePlayPause: () -> Unit,
     onSeekAudioMs: (Long) -> Unit,
     onSpeedChanged: (Float) -> Unit,
@@ -85,99 +87,73 @@ internal fun TranscribeSyncReviewPanel(
                     color = MaterialTheme.colorScheme.error)
             }
 
-            // Dual-Track Sync Controls
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = onTogglePlayPause,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            if (audioAvailable) {
+                AudioPosition(syncState, position, onTogglePlayPause, onSeekAudioMs)
+
+                // Speed & A-B Loop
+                Text(
+                    text = stringResource(R.string.transcribe_sync_speed, syncState.speed),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(0.50f, 0.75f, 1.00f).forEach { spd ->
+                        FilterChip(
+                            selected = kotlin.math.abs(syncState.speed - spd) < 0.02f,
+                            onClick = { onSpeedChanged(spd) },
+                            label = { Text(String.format(Locale.ROOT, "%.2fx", spd)) }
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onSetLoopA,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) { Text(stringResource(R.string.transcribe_sync_loop_a), maxLines = 1) }
+                    OutlinedButton(
+                        onClick = onSetLoopB,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) { Text(stringResource(R.string.transcribe_sync_loop_b), maxLines = 1) }
+                    if (syncState.loopStartMs != null || syncState.loopEndMs != null) {
+                        TextButton(
+                            onClick = onClearLoop,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                        ) { Text(stringResource(R.string.transcribe_sync_loop_clear), maxLines = 1) }
+                    }
+                }
+                if (syncState.loopStartMs != null && syncState.loopEndMs != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.transcribe_sync_loop_range,
+                            syncState.loopStartMs / 1000.0,
+                            syncState.loopEndMs / 1000.0
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                // Mix Balance Slider (Original Audio <-> Synthesized TAB)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        stringResource(
-                            if (syncState.isPlaying) R.string.transcribe_sync_pause else R.string.transcribe_sync_play
-                        ),
-                        maxLines = 1
+                        text = stringResource(R.string.transcribe_sync_mix),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    FretSlider(
+                        value = syncState.mixBalance,
+                        onValueChange = onMixBalanceChanged,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                val durMs = syncState.durationMs.coerceAtLeast(1L)
-                FretSlider(
-                    value = (syncState.currentAudioMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f),
-                    onValueChange = { frac -> onSeekAudioMs((frac * durMs).toLong()) },
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "${formatTimeSec(syncState.currentAudioMs / 1000.0)} / ${formatTimeSec(durMs / 1000.0)}",
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
 
-            // Speed & A-B Loop
-            Text(
-                text = stringResource(R.string.transcribe_sync_speed, syncState.speed),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                listOf(0.50f, 0.75f, 1.00f).forEach { spd ->
-                    FilterChip(
-                        selected = kotlin.math.abs(syncState.speed - spd) < 0.02f,
-                        onClick = { onSpeedChanged(spd) },
-                        label = { Text(String.format(Locale.ROOT, "%.2fx", spd)) }
-                    )
-                }
-                OutlinedButton(
-                    onClick = onSetLoopA,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text(stringResource(R.string.transcribe_sync_loop_a), maxLines = 1) }
-                OutlinedButton(
-                    onClick = onSetLoopB,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text(stringResource(R.string.transcribe_sync_loop_b), maxLines = 1) }
-                if (syncState.loopStartMs != null || syncState.loopEndMs != null) {
-                    TextButton(
-                        onClick = onClearLoop,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                    ) { Text(stringResource(R.string.transcribe_sync_loop_clear), maxLines = 1) }
-                }
+                HorizontalDivider()
             }
-            if (syncState.loopStartMs != null && syncState.loopEndMs != null) {
-                Text(
-                    text = stringResource(
-                        R.string.transcribe_sync_loop_range,
-                        syncState.loopStartMs / 1000.0,
-                        syncState.loopEndMs / 1000.0
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            // Mix Balance Slider (Original Audio <-> Synthesized TAB)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.transcribe_sync_mix),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                FretSlider(
-                    value = syncState.mixBalance,
-                    onValueChange = onMixBalanceChanged,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            HorizontalDivider()
-
             // Live Recompute Panel (< 50ms)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -448,3 +424,38 @@ internal fun RecomputeProposalCard(
 
 private fun noteCount(score: com.hujiayucc.fretlogic.core.theory.codec.TablatureScore?): Int =
     score?.events?.sumOf { it.notes.size } ?: 0
+
+
+@Composable
+private fun AudioPosition(
+    syncState: SyncReviewUiState, position: () -> Long,
+    onTogglePlayPause: () -> Unit, onSeekAudioMs: (Long) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Button(
+            onClick = onTogglePlayPause,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Text(
+                stringResource(
+                    if (syncState.isPlaying) R.string.transcribe_sync_pause else R.string.transcribe_sync_play
+                ),
+                maxLines = 1
+            )
+        }
+        val durMs = syncState.durationMs.coerceAtLeast(1L)
+        FretSlider(
+            value = (position().toFloat() / durMs.toFloat()).coerceIn(0f, 1f),
+            onValueChange = { frac -> onSeekAudioMs((frac * durMs).toLong()) },
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "${formatTimeSec(position() / 1000.0)} / ${formatTimeSec(durMs / 1000.0)}",
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}

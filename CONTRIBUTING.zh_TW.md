@@ -24,12 +24,14 @@
 FretLogic/
 ├── app/            # Android 介面層（Jetpack Compose + Material 3）、導覽、設定與 DataStore 儲存
 ├── core/
-│   ├── theory/     # 純 Kotlin/JVM 樂理引擎（嚴禁引入 Android Framework 相依性）
-│   ├── audio/      # 即時吉他音訊合成引擎與離線 PCM/WAV 渲染匯出
+│   ├── theory/     # 純 Kotlin/JVM 樂理引擎與 MIDI / MusicXML 4.0 匯出（嚴禁引入 Android Framework 相依性）
+│   ├── audio/      # 即時吉他合成、Hi-Fi PCM/WAV/RF64 與 MP3 匯出、獨佔 USB DAC 與無損解碼 NDK/CMake 引擎（libusb + libFLAC）
 │   ├── score/      # 曲譜編解碼（TAB/ChordPro/JSON）與選用使用者自訂 AI 用戶端
 │   └── transcribe/ # 離線音訊轉六線譜管線（Basic Pitch ONNX、NDK/CMake C++ DSP、選用 HTDemucs 分軌）
-├── docs/releases/  # 選用 6 語言版本更新日誌 JSON（供 Android Release CI 自動讀取）
-├── scripts/        # 自動化與驗證腳本（verify_i18n.py、verify_audio.py、verify_device.sh、generate_release_notes.py）
+├── docs/
+│   ├── releases/   # 選用 6 語言版本更新日誌 JSON（供 Android Release CI 自動讀取）
+│   └── verification/ # Hi-Fi USB DAC、曲譜匯出與 Profile 效能驗證指南
+├── scripts/        # 自動化與驗證腳本（verify_i18n.py、verify_audio.py、verify_hifi.sh、verify_score_exports.py、verify_device.sh、profile_release.sh、generate_release_notes.py）
 └── websize/        # 靜態官網頁面（zh-CN / zh-TW / en / ja / es / ko 六語、子集化 WOFF2 字型、latest.json）
 ```
 
@@ -54,6 +56,7 @@ FretLogic/
 - **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973` 與 `cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`，相依版本統一管理於 `gradle/libs.versions.toml`）
 - **Python 3**：用於執行 `scripts/` 下的本機驗證與發佈日誌產生腳本
 - **Node.js** *（選用）*：修改 `websize/js/app.js` 時用於本機語法檢查
+- **宿主機原生與匯出驗證工具** *（選用，Linux）*：執行 `scripts/verify_hifi.sh` 需要 `clang++`、`libusb`、`ffmpeg`；執行 `scripts/verify_score_exports.py` 需要 Python 套件 `mido`、`lxml`、`verovio`
 
 ### 關於 `gradle.properties` 的建置說明
 專案根目錄 [gradle.properties](gradle.properties) 中為適配 Ubuntu ARM64 環境設定了 `android.aapt2FromMavenOverride=/opt/arm64-build-tools/build-tools/aapt2`。在 x86_64 Linux、macOS 或 Windows 開發機上建置時，建議透過命令列參數覆蓋為本機 SDK 的 `aapt2` 路徑，避免將本機路徑修改提交到倉庫：
@@ -87,6 +90,20 @@ python3 -B scripts/verify_audio.py
 ```bash
 ./gradlew assembleDebugAndroidTest
 FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
+```
+
+選用的 Hi-Fi、曲譜匯出與 Profile 效能驗證（詳見 `docs/verification/README.md` 與 `docs/verification/HiFi.md`）：
+
+```bash
+# 宿主機 Hi-Fi 原生引擎與 FLAC/DSD/USB 驗證（Linux）
+bash scripts/verify_hifi.sh
+
+# MIDI 與 MusicXML 4.0 生態匯出驗證
+./gradlew :core:theory:test --tests '*EcosystemExportTest'
+python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
+
+# 建置用於效能取樣的 Profile 套件
+./gradlew :app:assembleProfile
 ```
 
 若修改涉及靜態官網 `websize/`：

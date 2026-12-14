@@ -24,12 +24,14 @@ Antes de escribir código, respeta los límites de cada módulo y las reglas bá
 FretLogic/
 ├── app/            # Interfaz Android (Jetpack Compose + Material 3), navegación, ajustes, persistencia DataStore
 ├── core/
-│   ├── theory/     # Motor de teoría musical en Kotlin/JVM puro (sin dependencias del framework Android)
-│   ├── audio/      # Síntesis de guitarra en tiempo real y exportación PCM/WAV sin conexión
+│   ├── theory/     # Motor de teoría musical en Kotlin/JVM puro y exportación MIDI / MusicXML 4.0 (sin dependencias del framework Android)
+│   ├── audio/      # Síntesis de guitarra en tiempo real, exportación Hi-Fi PCM/WAV/RF64 y MP3, motor C++ NDK/CMake (libusb + libFLAC) para USB DAC exclusivo
 │   ├── score/      # Códecs de partitura (TAB/ChordPro/JSON) y cliente IA opcional configurable
 │   └── transcribe/ # Canalización sin conexión de audio a tablatura (Basic Pitch ONNX, DSP C++ con NDK/CMake, HTDemucs opcional)
-├── docs/releases/  # Archivos JSON opcionales de notas de versión en 6 idiomas para Android Release CI
-├── scripts/        # Automatización y verificaciones (verify_i18n.py, verify_audio.py, verify_device.sh, generate_release_notes.py)
+├── docs/
+│   ├── releases/   # Archivos JSON opcionales de notas de versión en 6 idiomas para Android Release CI
+│   └── verification/ # Guías de verificación para Hi-Fi USB DAC, exportación de partituras y compilación Profile
+├── scripts/        # Automatización y verificaciones (verify_i18n.py, verify_audio.py, verify_hifi.sh, verify_score_exports.py, verify_device.sh, profile_release.sh, generate_release_notes.py)
 └── websize/        # Sitio web estático (en / zh-CN / zh-TW / ja / es / ko, fuentes WOFF2, latest.json)
 ```
 
@@ -54,6 +56,7 @@ FretLogic/
 - **Android SDK**: `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973` y `cmake;3.22.1` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`; versiones centralizadas en `gradle/libs.versions.toml`)
 - **Python 3**: Requerido para los scripts de verificación y generación de notas de versión en `scripts/`
 - **Node.js** *(opcional)*: Útil para validar sintaxis de `websize/js/app.js` al editar la web
+- **Herramientas nativas y de validación de exportación en host** *(opcional, Linux)*: `clang++`, `libusb` y `ffmpeg` para `scripts/verify_hifi.sh`; paquetes Python `mido`, `lxml` y `verovio` para `scripts/verify_score_exports.py`
 
 ### Nota sobre compilación (`gradle.properties`)
 [gradle.properties](gradle.properties) define `android.aapt2FromMavenOverride=/opt/arm64-build-tools/build-tools/aapt2` para hosts Linux ARM64. En x86_64 Linux, macOS o Windows, pasa la ruta local de `aapt2` por línea de comandos sin modificar el archivo en el repositorio:
@@ -87,6 +90,20 @@ Verificación opcional en dispositivo o emulador (requiere `adb`; por defecto `F
 ```bash
 ./gradlew assembleDebugAndroidTest
 FRETLOGIC_DEVICE=<host:port> scripts/verify_device.sh
+```
+
+Verificaciones opcionales de Hi-Fi, exportación de partituras y perfilado (consulta `docs/verification/README.md` y `docs/verification/HiFi.md`):
+
+```bash
+# Verificación nativa Hi-Fi y FLAC/DSD/USB en host (Linux)
+bash scripts/verify_hifi.sh
+
+# Verificación de exportación MIDI y MusicXML 4.0
+./gradlew :core:theory:test --tests '*EcosystemExportTest'
+python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
+
+# Compilación Profile para medición de rendimiento
+./gradlew :app:assembleProfile
 ```
 
 Si modificas `websize/`:

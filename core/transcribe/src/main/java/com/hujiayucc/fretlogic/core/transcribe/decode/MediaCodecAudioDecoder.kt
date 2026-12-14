@@ -167,6 +167,35 @@ class MediaCodecAudioDecoder(
         return StereoPcm(leftMerged, rightMerged, targetRate)
     }
 
+    /** Stream only the selected PCM frames. No original metadata or out-of-range audio travels. */
+    suspend fun writeClip(uri: String, start: Double, duration: Double, file: java.io.File) {
+        require(duration > 0 && duration <= 601)
+        java.io.RandomAccessFile(file, "rw").use { output ->
+            output.setLength(0)
+            output.seek(44)
+            var rate = 0
+            decodePcmStream(uri, 601.0, start, start + duration, {}) { buffer, hz, channels, encoding ->
+                require(rate == 0 || rate == hz)
+                rate = hz
+                val (left, right) = decodePcmToStereoFloat(buffer, channels, encoding)
+                val bytes = ByteBuffer.allocate(left.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+                for (i in left.indices) {
+                    bytes.putShort((left[i].coerceIn(-1f, 1f) * 32767).roundToInt().toShort())
+                    bytes.putShort((right[i].coerceIn(-1f, 1f) * 32767).roundToInt().toShort())
+                }
+                output.write(bytes.array())
+            }
+            val size = (output.length() - 44).toInt()
+            require(size > 0 && kotlin.math.abs(size / 4.0 / rate - duration) < 0.15)
+            val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+            header.put("RIFF".toByteArray()).putInt(size + 36).put("WAVEfmt ".toByteArray())
+                .putInt(16).putShort(1).putShort(2).putInt(rate).putInt(rate * 4)
+                .putShort(4).putShort(16).put("data".toByteArray()).putInt(size)
+            output.seek(0)
+            output.write(header.array())
+        }
+    }
+
     private suspend fun decodePcmStream(
         uri: String,
         maxDurationSec: Double,

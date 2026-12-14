@@ -1,5 +1,6 @@
 package com.hujiayucc.fretlogic.core.audio.engine
 
+import com.hujiayucc.fretlogic.core.audio.model.MAX_PCM_RATE
 import com.hujiayucc.fretlogic.core.audio.model.SoundBankPreset
 import com.hujiayucc.fretlogic.core.audio.model.writtenOffset
 import com.hujiayucc.fretlogic.core.audio.playback.InstrumentTone
@@ -31,7 +32,6 @@ class KarplusStrongSynth(
     maxActiveVoices: Int = 12
 ) {
     companion object {
-        private const val MAX_DELAY_LEN = StringDelay.CAPACITY
         private const val TOTAL_POOL_SLOTS = 24
         private const val FADE_OUT_SEC = 0.015f
         private const val MODE_SMOOTH = 0
@@ -43,8 +43,8 @@ class KarplusStrongSynth(
         private const val MODE_SLIDE_OUT = 6
     }
 
-    private class VoiceSlot {
-        val delayLine = FloatArray(MAX_DELAY_LEN)
+    private class VoiceSlot(capacity: Int) {
+        var delayLine = FloatArray(capacity)
         val recording = AcousticStringSample()
         var recorded = false
         var active = false
@@ -131,9 +131,10 @@ class KarplusStrongSynth(
     private var toneMix = 0f
 
     private val lock = Any()
-    private val voices = Array(TOTAL_POOL_SLOTS) { VoiceSlot() }
-    private val noiseScratch = FloatArray(MAX_DELAY_LEN)
-    private val noiseSource = FloatArray(MAX_DELAY_LEN + 2)
+    private var delayLength = StringDelay.capacityAt(sampleRate)
+    private val voices = Array(TOTAL_POOL_SLOTS) { VoiceSlot(delayLength) }
+    private var noiseScratch = FloatArray(delayLength)
+    private var noiseSource = FloatArray(delayLength + 2)
     private var rngState: Int = 0x5A17C0DE
 
     // Metronome synthesis state (zero-alloc sine oscillator)
@@ -147,7 +148,7 @@ class KarplusStrongSynth(
     private var globalAgeCounter = 0L
 
     fun reconfigure(newSampleRate: Int, newMaxVoices: Int) {
-        require(newSampleRate in 8000..96000)
+        require(newSampleRate in 8000..MAX_PCM_RATE)
         synchronized(lock) {
             if (newSampleRate != sampleRate) {
                 val oldRate = sampleRate
@@ -155,25 +156,37 @@ class KarplusStrongSynth(
                 sampleRate = newSampleRate
                 dcPole = dcFilterPole(newSampleRate)
                 resetTone()
+                val capacity = StringDelay.capacityAt(sampleRate)
+                if (capacity != delayLength) {
+                    delayLength = capacity
+                    noiseScratch = FloatArray(capacity)
+                    noiseSource = FloatArray(capacity + 2)
+                }
                 for (v in voices) {
+                    val oldLine = v.delayLine
+                    val oldWrite = v.writePos
+                    if (oldLine.size != capacity) {
+                        v.delayLine = FloatArray(capacity)
+                        v.writePos = oldWrite and (capacity - 1)
+                    }
                     if (!v.active) continue
                     v.fadeCoeff = computeFadeCoeff(sampleRate)
                     if (v.recorded) {
                         v.recording.changeRate(sampleRate)
                         continue
                     }
-                    // Resample the live ring backwards from its write head without a second voice pool.
-                    v.delayLine.copyInto(noiseScratch)
+                    // The old ring and its write position must stay paired across a resize.
+                    val history = if (oldLine === v.delayLine) oldLine.copyInto(noiseScratch) else oldLine
                     val tuning = v.tuning
                     val phaseDelay = oldRate / tuning.frequency - tuning.delay
                     val period = (v.movingDelay.takeIf { it > 0 } ?: tuning.delay) + phaseDelay
-                    for (n in 1..MAX_DELAY_LEN) {
+                    for (n in 1..delayLength) {
                         val at = n / ratio
                         // An upsampler needs samples newer than the write head. Use the last
                         // complete period there, never stale samples from a previous ring wrap.
-                        v.delayLine[(v.writePos - n) and (MAX_DELAY_LEN - 1)] =
-                            if (at > MAX_DELAY_LEN - 2) 0f
-                            else noiseScratch.interpolateDelay(v.writePos, if (at < 2) at + period else at)
+                        v.delayLine[(v.writePos - n) and (delayLength - 1)] =
+                            if (at > history.size - 2) 0f
+                            else history.interpolateDelay(oldWrite, if (at < 2) at + period else at)
                     }
                     tuning.tune(sampleRate, tuning.frequency, tuning.fundamentalSeconds, tuning.fifthSeconds)
                     v.apPrevIn = v.lpPrev
@@ -188,7 +201,7 @@ class KarplusStrongSynth(
                         val newPhaseDelay = sampleRate / tuning.frequency - tuning.delay
                         v.movingDelay = period * ratio - newPhaseDelay
                         v.startDelay = (v.startDelay + phaseDelay) * ratio - newPhaseDelay
-                        v.targetDelay = (sampleRate / v.targetFrequency - newPhaseDelay).coerceIn(3.0, MAX_DELAY_LEN - 3.0)
+                        v.targetDelay = (sampleRate / v.targetFrequency - newPhaseDelay).coerceIn(3.0, delayLength - 3.0)
                     }
                 }
                 metroPhaseInc /= ratio
@@ -356,7 +369,7 @@ class KarplusStrongSynth(
         val frequency = 440.0 * 2.0.pow((midi.toDouble() - 69) / 12.0)
         voice.startDelay = voice.movingDelay.takeIf { it > 0.0 } ?: voice.tuning.delay
         voice.targetFrequency = frequency
-        voice.targetDelay = (sampleRate / frequency - (sampleRate / voice.tuning.frequency - voice.tuning.delay)).coerceIn(3.0, MAX_DELAY_LEN - 3.0)
+        voice.targetDelay = (sampleRate / frequency - (sampleRate / voice.tuning.frequency - voice.tuning.delay)).coerceIn(3.0, delayLength - 3.0)
         voice.movingDelay = voice.startDelay
         voice.movementFrames = (seconds * sampleRate).roundToInt().coerceAtLeast(1)
         voice.movementAge = 0
@@ -512,7 +525,7 @@ class KarplusStrongSynth(
                 v.vibratoPhase += 2.0 * PI * 5.5 / sampleRate
                 if (v.vibratoPhase >= 2.0 * PI) v.vibratoPhase -= 2.0 * PI
             }
-            val moved = v.delayLine.interpolateDelay(v.writePos, v.movingDelay.coerceIn(3.0, MAX_DELAY_LEN - 3.0))
+            val moved = v.delayLine.interpolateDelay(v.writePos, v.movingDelay.coerceIn(3.0, delayLength - 3.0))
             if (position == 1.0 && (v.vibratoDepth == 0.0 || localVibScale == 0.0)) {
                 val hz = sampleRate / (v.movingDelay + sampleRate / tuning.frequency - tuning.delay)
                 tuning.tune(sampleRate, hz, tuning.fundamentalSeconds, tuning.fifthSeconds)
@@ -523,7 +536,7 @@ class KarplusStrongSynth(
             }
             moved
         } else {
-            val read = (v.writePos - tuning.whole) and (MAX_DELAY_LEN - 1)
+            val read = (v.writePos - tuning.whole) and (delayLength - 1)
             val delayed = v.delayLine[read]
             val filtered = tuning.allPass * delayed + v.apPrevIn - tuning.allPass * v.apPrevOut
             v.apPrevIn = delayed
@@ -536,7 +549,7 @@ class KarplusStrongSynth(
         v.lpPrev = apOut + tuning.pole * (v.lpPrev - apOut)
         val nextLoopSample = v.lpPrev * tuning.feedback
         v.delayLine[v.writePos] = nextLoopSample
-        v.writePos = (v.writePos + 1) % MAX_DELAY_LEN
+        v.writePos = (v.writePos + 1) and (delayLength - 1)
 
         // DC blocker
         val dcOut = nextLoopSample - v.dcPrevIn + dcPole * v.dcPrevOut
@@ -647,7 +660,7 @@ class KarplusStrongSynth(
 
     /** Excite the delay line with a plucked string spectrum and a repeatable, band-limited pick attack. */
     private fun excite(slot: VoiceSlot, period: Double, strummed: Boolean, pickOffset: Double, art: TablatureTechnique) {
-        val count = (slot.tuning.whole + 3).coerceIn(4, MAX_DELAY_LEN - 1)
+        val count = (slot.tuning.whole + 3).coerceIn(4, delayLength - 1)
         val harmonic = art == HARMONIC || art.hasNode
         val pick = (soundBank.pickPositionRatio + pickOffset).coerceIn(.025, .95)
         val electric = soundBank.recordings == null
@@ -722,7 +735,7 @@ class KarplusStrongSynth(
         var b0 = 0f
         var b1 = 0f
         var b2 = 0f
-        for (i in 0 until minOf(MAX_DELAY_LEN, (length * step).toInt() + 2)) {
+        for (i in 0 until minOf(delayLength, (length * step).toInt() + 2)) {
             val white = nextWhiteNoise()
             b0 = 0.99765f * b0 + white * 0.0990460f
             b1 = 0.96300f * b1 + white * 0.2965164f

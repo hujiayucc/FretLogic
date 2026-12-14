@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContent {
+            com.hujiayucc.fretlogic.ui.pages.ScoreExportHost()
             FretWorkbench(debugConfigState, container, ::applyAppLanguage) { darkTheme ->
                 val backgroundArgb = LocalFretLogicTheme.current.backgroundBase.toArgb()
                 DisposableEffect(backgroundArgb) {
@@ -83,7 +84,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        (application as FretLogicApplication).container.audio.onHostStop(isChangingConfigurations)
+        val app = application as FretLogicApplication
+        val audio = app.container.audio
+        val continuing = app.musicController != null && app.container.preferences.backgroundMusic &&
+            audio.isPlaying.value && audio.backgroundEligible && !audio.hiFi.exclusive
+        if (!continuing) audio.onHostStop(isChangingConfigurations)
+        app.container.autosave.flush()
         super.onStop()
     }
 

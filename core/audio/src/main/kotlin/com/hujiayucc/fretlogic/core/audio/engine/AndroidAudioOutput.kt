@@ -8,7 +8,12 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.VolumeShaper
 import android.os.SystemClock
-import com.hujiayucc.fretlogic.core.audio.playback.ScorePcmRenderer
+import android.os.Build
+import com.hujiayucc.fretlogic.core.audio.model.AudioBitDepth
+import com.hujiayucc.fretlogic.core.audio.model.SystemAudioRoute
+import com.hujiayucc.fretlogic.core.audio.playback.PcmEncoder
+import java.io.IOException
+import java.nio.ByteBuffer
 
 internal class AndroidAudioFocus(context: Context, private val stop: () -> Unit) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -44,45 +49,79 @@ internal class AndroidAudioFocus(context: Context, private val stop: () -> Unit)
 
 private const val FRAMES_PER_BUFFER = 1024
 
-internal fun framesPerBlock(rate: Int) = if (rate >= 96000) 2 * FRAMES_PER_BUFFER else FRAMES_PER_BUFFER
+internal fun framesPerBlock(rate: Int) = FRAMES_PER_BUFFER * ((rate + 47999) / 48000)
 
-internal fun openOutput(requestedRate: Int, stereo: Boolean = false): AudioTrack? =
-    createAudioTrack(requestedRate, stereo) ?: if (requestedRate == 96000) {
-        createAudioTrack(ScorePcmRenderer.SAMPLE_RATE, stereo)
-    } else null
-
-internal fun createAudioTrack(sampleRate: Int, stereo: Boolean = false): AudioTrack? {
+@JvmOverloads
+internal fun systemOutput(
+    rate: Int, stereo: Boolean, depth: AudioBitDepth,
+    onRoutes: (List<SystemAudioRoute>?) -> Unit = {}
+): AudioOutput? {
+    val encoding = when (depth) {
+        AudioBitDepth.PCM16 -> AudioFormat.ENCODING_PCM_16BIT
+        AudioBitDepth.FLOAT32 -> AudioFormat.ENCODING_PCM_FLOAT
+        AudioBitDepth.PCM24 -> if (Build.VERSION.SDK_INT >= 31) AudioFormat.ENCODING_PCM_24BIT_PACKED else return null
+        AudioBitDepth.PCM32 -> if (Build.VERSION.SDK_INT >= 31) AudioFormat.ENCODING_PCM_32BIT else return null
+        AudioBitDepth.AUTO -> error("Resolve depth first")
+    }
     val channels = if (stereo) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
-    val minBufBytes = AudioTrack.getMinBufferSize(
-        sampleRate,
-        channels,
-        AudioFormat.ENCODING_PCM_16BIT
-    )
-    if (minBufBytes <= 0) return null
-
-    val attrs = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_MEDIA)
-        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-        .build()
-
-    val format = AudioFormat.Builder()
-        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-        .setSampleRate(sampleRate)
-        .setChannelMask(channels)
-        .build()
-
-    val bufferBytes = if (stereo) 16 * framesPerBlock(sampleRate) * 4 else framesPerBlock(sampleRate) * 4
-    val builder = AudioTrack.Builder()
-        .setAudioAttributes(attrs)
-        .setAudioFormat(format)
-        .setTransferMode(AudioTrack.MODE_STREAM)
-        .setBufferSizeInBytes(maxOf(minBufBytes, bufferBytes))
-        .setPerformanceMode(if (stereo) AudioTrack.PERFORMANCE_MODE_NONE else AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-
-    return try {
-        builder.build()
-    } catch (_: UnsupportedOperationException) {
-        null
+    val min = AudioTrack.getMinBufferSize(rate, channels, encoding)
+    if (min <= 0) return null
+    val samples = framesPerBlock(rate) * if (stereo) 2 else 1
+    val track = try {
+        AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(encoding).setSampleRate(rate)
+                .setChannelMask(channels).build())
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(min, samples * depth.bytes * if (stereo) 16 else 2))
+            .setPerformanceMode(if (stereo) AudioTrack.PERFORMANCE_MODE_NONE else AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            .build()
+    } catch (_: RuntimeException) { return null }
+    if (track.state != AudioTrack.STATE_INITIALIZED || track.sampleRate != rate || track.audioFormat != encoding) {
+        track.release()
+        return null
+    }
+    return object : AudioOutput(rate, track.bufferSizeInFrames, PcmEncoder(depth, samples), depth.bytes) {
+        private val data = ByteBuffer.allocateDirect(samples * depth.bytes)
+        private val routes = TrackRoutes(track, onRoutes)
+        private var queued = 0L
+        override val playbackHeadPosition get() = track.playbackHeadPosition
+        override val underrunCount get() = track.underrunCount
+        override fun play() {
+            track.play()
+            routes.start()
+        }
+        override fun setVolume(volume: Float) { track.setVolume(volume) }
+        override fun pause() {
+            routes.stop()
+            track.fadeAndPause()
+        }
+        override fun drain() {
+            // Some HALs wait for a full start threshold even after play(). Prime very
+            // short files with silence after the last source frame, then drain the tail.
+            val channels = if (stereo) 2 else 1
+            val silence = ByteArray(data.capacity())
+            var left = (bufferSizeInFrames - queued).coerceAtLeast(0) + framesPerBlock(rate) * 2
+            while (left > 0) {
+                val frames = minOf(left, framesPerBlock(rate).toLong()).toInt()
+                writeBytes(silence, frames * channels * depth.bytes)
+                left -= frames
+            }
+        }
+        override fun close() {
+            try { pause() } finally { track.release() }
+        }
+        override fun writeBytes(bytes: ByteArray, count: Int) {
+            data.clear()
+            data.put(bytes, 0, count)
+            data.flip()
+            while (data.hasRemaining()) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                if (track.write(data, data.remaining(), AudioTrack.WRITE_BLOCKING) <= 0) throw IOException()
+            }
+            queued += count / depth.bytes / (if (stereo) 2 else 1)
+        }
     }
 }
 
@@ -106,16 +145,4 @@ internal fun AudioTrack.fadeAndPause() {
         }
     }
     flush()
-}
-
-internal fun releaseAudioTrack(t: AudioTrack?) {
-    if (t != null) {
-        try {
-            if (t.state == AudioTrack.STATE_INITIALIZED) {
-                t.fadeAndPause()
-            }
-            t.release()
-        } catch (_: IllegalStateException) {
-        }
-    }
 }

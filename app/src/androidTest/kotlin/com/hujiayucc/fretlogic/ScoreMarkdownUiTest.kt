@@ -94,8 +94,10 @@ class ScoreMarkdownUiTest {
         compose.waitForIdle()
         compose.onNodeWithText(compose.activity.getString(R.string.ai_diagnostics_show)).performClick()
         val page = compose.activity.getString(R.string.ai_diagnostic_page, 2, 3)
-        val image = compose.activity.getString(R.string.ai_diagnostic_image,
-            "1654×2338", "1654×2338", 512000, "image/jpeg", "high")
+        val image = compose.activity.resources.getQuantityString(
+            R.plurals.ai_diagnostic_image, 512_000,
+            "1654×2338", "1654×2338", 512_000, "image/jpeg", "high"
+        )
         compose.onNodeWithText(page).assertExists()
         compose.onNodeWithText(image).assertExists()
         compose.onNodeWithText(compose.activity.getString(R.string.ai_diagnostic_reason,

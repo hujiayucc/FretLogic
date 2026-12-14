@@ -174,7 +174,7 @@ object FretLogicBackupCodec {
         }
     }
 
-    private fun validateQuality(quality: ChordQualitySpec) {
+    fun validateQuality(quality: ChordQualitySpec) {
         if (quality.id.isBlank() || quality.requiredIntervals.isEmpty() ||
             quality.requiredIntervals.none { it.semitones == 0 } || quality.builtIn != null ||
             quality.suffix.isBlank() || quality.allIntervals().any { !validInterval(it) } ||

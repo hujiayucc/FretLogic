@@ -46,6 +46,7 @@ internal class ScoreEditorViewModel(
     private var job: Job? = null
     private var requestedTuning: Tuning? = null
     // Bound only while the score page owns an active player.
+    var stopPractice: (() -> Unit)? = null
     var onStopSync: (() -> Unit)? = null
     private var lastRecompute = 0L
     private var lastGroup: String? = null
@@ -67,6 +68,29 @@ internal class ScoreEditorViewModel(
     fun focus(measure: Int) = store.update { it.copy(document = doc.select(measure)) }
     fun select(measures: Set<Int>?) = store.update { it.copy(document = doc.copy(selection = measures)) }
     fun clipboard(value: TablatureMeasureClipboard?) = store.update { it.copy(clipboard = value) }
+    fun sourceChecked(raw: RawTranscription, available: Boolean) {
+        if (doc.draft?.raw !== raw) return
+        store.update { it.copy(sourceCheck = SourceCheck(raw, available)) }
+    }
+
+    fun retrySource() = store.update { it.copy(sourceCheck = null) }
+
+    fun relink(uri: String) {
+        val draft = doc.draft ?: return
+        invalidate()
+        val start = draft.originalStart
+        val raw = draft.raw.copy(sourceUri = uri, clipStartSec = start, clipEndSec = start + draft.raw.durationSec)
+        store.commit(doc.copy(draft = draft.copy(raw = raw)))
+        retrySource()
+    }
+
+    fun reviewed(ids: Set<Int>, checked: Boolean) {
+        if (store.value.requested != null || store.value.pending != null) return
+        val draft = doc.draft ?: return
+        store.update { it.copy(document = doc.copy(draft = draft.copy(
+            reviewed = if (checked) draft.reviewed + ids else draft.reviewed - ids))) }
+    }
+
     fun clearError() = store.update { it.copy(error = false) }
 
     fun resetControls() {
@@ -233,12 +257,20 @@ internal class ScoreEditorViewModel(
     }
 
     fun linkDraft(container: AppContainer, meta: TablatureDraftMetadata, config: TranscriptionConfig?) {
-        val cacheId = meta.transcribeCacheId ?: return
+        val cacheId = meta.transcribeCacheId ?: run {
+            store.update { it.copy(missingRaw = true) }
+            return
+        }
         val score = doc.tab ?: return
         val revision = store.value.revision
         val app = container.application
         job = viewModelScope.launch {
-            val raw = TranscribePipelineFactory.createRawCache(app).load(cacheId) ?: return@launch
+            val source = TranscribePipelineFactory.createRawCache(app).load(cacheId)
+            if (source == null) {
+                if (revision == store.value.revision) store.update { it.copy(missingRaw = true) }
+                return@launch
+            }
+            val raw = source
             val history = meta.transcribeEditHistoryId?.let { TranscribePipelineFactory.createEditHistoryStore(app).load(raw, it) }
                 ?.takeIf {
                     (it.exportedScore ?: it.score) == score &&
