@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Match the adaptive foreground, leaving the pick interior transparent for system tinting. -->
+    <group
+        android:scaleX="1.28"
+        android:scaleY="1.28"
+        android:translateX="25.84"
+        android:translateY="25.84">
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.4"
+            android:pathData="M 22 2 C 11 2 2 6 2 15 c 0 10 13 30 20 30 s 20 -20 20 -30 C 42 6 33 2 22 2 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="m 8 14 3 -3 h 19 l -3 3 h -9 l -1 5 h 8 l -3 3 h -6 l -3 8 -2 -4 3 -12 z m 21 0 c .5 6 1.5 8 7 9 -5.5 1 -6.5 3 -7 9 -.5 -6 -1.5 -8 -7 -9 5.5 -1 6.5 -3 7 -9 z m -8 11 c .2 3.5 .9 4.5 4 5 -3.1 .5 -3.8 1.5 -4 5 -.3 -3.5 -1 -4.5 -4 -5 3 -.5 3.7 -1.5 4 -5 z" />
+    </group>
+</vector>
