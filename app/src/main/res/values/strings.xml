@@ -731,8 +731,10 @@
     <string name="transcribe_sensitivity">Onset sensitivity</string>
     <string name="transcribe_same_pitch_switch">Switch string (same pitch)</string>
     <string name="transcribe_same_pitch_none">No other playable string for this pitch.</string>
-    <string name="components_transcribe">Offline audio transcription components</string>
-    <string name="components_transcribe_body">Uses Spotify Basic Pitch (Apache-2.0), ONNX Runtime Mobile 1.32.0 (MIT), SpeexDSP resampler (BSD-3-Clause), and AndroidX WorkManager / Media3 ExoPlayer (Apache-2.0) locally on-device. Optional HTDemucs (MIT) stem separation runs locally only if you install a model package.</string>
+    <string name="components_transcribe">Audio processing and playback components</string>
+    <string name="audio_license_back">Back to list</string>
+    <string name="audio_license_error">Could not load the license information.</string>
+    <string name="components_transcribe_body">Offline transcription · Uses Spotify Basic Pitch (Apache-2.0), ONNX Runtime Mobile %1$s (MIT), SpeexDSP resampler (BSD-3-Clause), and AndroidX WorkManager / Media3 ExoPlayer (Apache-2.0) locally on-device. Optional HTDemucs (MIT) stem separation runs locally only if you install a model package.\n\nMP3 encoding · Jump3r / LAME %2$s (LGPL-2.1+)\n\nExclusive USB DAC output · libusb %3$s (LGPL-2.1+)\n\nFLAC decoding · libFLAC %4$s (BSD-3-Clause)</string>
     <string name="transcribe_tap_tempo">Tap Tempo</string>
     <string name="transcribe_waveform_drag_hint">Drag waveform grid horizontally to align beat 1</string>
     <string name="components_transcribe_licenses">View open-source licenses</string>

@@ -1,9 +1,11 @@
-"""Check native ABI coverage and every ELF load segment in the five debug APKs."""
+"""Check audio licenses, native ABI coverage and every ELF load segment in the five debug APKs."""
 import argparse
 import hashlib
 from pathlib import Path
 from struct import unpack_from
 from zipfile import ZipFile
+
+from verify_audio_licenses import check_apk, source_assets
 
 
 def check_elf(data, name):
@@ -39,11 +41,13 @@ def main():
     parser.add_argument("--allow-existing-mlkit", action="store_true",
                         help="report the pinned 32-bit Google binaries as exceptions, fail any regression")
     args = parser.parse_args()
+    licenses = source_assets()
     failures = set()
     abis = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
     for split in sorted(abis | {"universal"}):
         apk = Path("app/build/outputs/apk/debug") / f"app-{split}-debug.apk"
         with ZipFile(apk) as package:
+            check_apk(package, licenses)
             libraries = [name for name in package.namelist() if name.startswith("lib/") and name.endswith(".so")]
             actual = {name.split("/")[1] for name in libraries}
             expected = abis if split == "universal" else {split}
@@ -63,7 +67,7 @@ def main():
                         print(f"Known 32-bit ML Kit exception in {apk.name}: {error}")
                     else:
                         failures.add(str(error))
-            print(f"{apk.name} validated ABI coverage and inspected {len(libraries)} libraries, {exceptions} exceptions")
+            print(f"{apk.name} validated audio licenses, ABI coverage and inspected {len(libraries)} libraries, {exceptions} exceptions")
     if failures:
         raise SystemExit("\n".join(sorted(failures)))
 

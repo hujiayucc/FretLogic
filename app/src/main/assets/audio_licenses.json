@@ -1,0 +1,8 @@
+[
+  {"name":"Spotify Basic Pitch", "license":"Apache-2.0", "asset":"models/BASIC_PITCH_LICENSE.txt"},
+  {"name":"ONNX Runtime", "version":"onnxruntime", "license":"MIT", "asset":"licenses/ONNXRUNTIME_LICENSE.txt"},
+  {"name":"SpeexDSP", "license":"BSD-3-Clause", "asset":"licenses/SPEEXDSP_LICENSE.txt"},
+  {"name":"Jump3r / LAME", "version":"jump3r", "license":"LGPL-2.1+", "asset":"licenses/JUMP3R_LICENSE.txt"},
+  {"name":"libusb", "version":"libusb", "license":"LGPL-2.1+", "asset":"licenses/LIBUSB_LICENSE.txt"},
+  {"name":"libFLAC", "version":"libflac", "license":"BSD-3-Clause", "asset":"licenses/FLAC_LICENSE.txt"}
+]

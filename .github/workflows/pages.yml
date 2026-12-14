@@ -28,6 +28,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check website fonts
+        run: |
+          python3 -m pip install -r scripts/web_fonts_requirements.txt
+          python3 -B scripts/verify_web_fonts.py
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:

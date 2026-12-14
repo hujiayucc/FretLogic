@@ -99,7 +99,7 @@ jobs:
           -PreleaseVersionCode=${{ steps.version.outputs.code }}
           -PreleaseVersionName=${{ steps.version.outputs.name }}
 
-      - name: Verify APK ABIs, v2/v3 signatures, and generate release manifest
+      - name: Verify audio licenses, APK ABIs, v2/v3 signatures, and generate release manifest
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -120,6 +120,9 @@ jobs:
           import re
           import subprocess
           import zipfile
+          from scripts.verify_audio_licenses import check_apk, source_assets
+
+          licenses = source_assets()
 
           output = Path("app/build/outputs/apk/release")
           metadata = json.loads((output / "output-metadata.json").read_text())
@@ -143,6 +146,7 @@ jobs:
               if not apk.is_file():
                   raise SystemExit(f"Missing APK: {apk}")
               with zipfile.ZipFile(apk) as package:
+                  check_apk(package, licenses)
                   actual_abis = {
                       name.split("/")[1]
                       for name in package.namelist()

@@ -716,8 +716,10 @@
     <string name="transcribe_sensitivity">起音灵敏度</string>
     <string name="transcribe_same_pitch_switch">同音换弦</string>
     <string name="transcribe_same_pitch_none">当前调弦与把位下暂无其他合法弦位。</string>
-    <string name="components_transcribe">离线听曲扒谱组件</string>
-    <string name="components_transcribe_body">本地运行 Spotify Basic Pitch（Apache-2.0）、ONNX Runtime Mobile 1.32.0（MIT）、SpeexDSP 重采样（BSD-3-Clause）与 AndroidX WorkManager / Media3 ExoPlayer（Apache-2.0）。可选的 HTDemucs（MIT）伴奏分离仅在你主动安装模型包后于本机运行。</string>
+    <string name="components_transcribe">音频处理与播放组件</string>
+    <string name="audio_license_back">返回列表</string>
+    <string name="audio_license_error">无法加载开源协议信息。</string>
+    <string name="components_transcribe_body">离线扒谱 · 本地运行 Spotify Basic Pitch（Apache-2.0）、ONNX Runtime Mobile %1$s（MIT）、SpeexDSP 重采样（BSD-3-Clause）与 AndroidX WorkManager / Media3 ExoPlayer（Apache-2.0）。可选的 HTDemucs（MIT）伴奏分离仅在你主动安装模型包后于本机运行。\n\nMP3 编码 · Jump3r / LAME %2$s (LGPL-2.1+)\n\nUSB DAC 独占输出 · libusb %3$s (LGPL-2.1+)\n\nFLAC 解码 · libFLAC %4$s (BSD-3-Clause)</string>
     <string name="transcribe_tap_tempo">点按测速</string>
     <string name="transcribe_waveform_drag_hint">左右拖动波形网格以对齐第一拍</string>
     <string name="components_transcribe_licenses">查看开源协议全文</string>

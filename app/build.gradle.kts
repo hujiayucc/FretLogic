@@ -83,6 +83,10 @@ android {
 
     defaultConfig {
         applicationId = "com.hujiayucc.fretlogic"
+        buildConfigField("String", "ONNXRUNTIME_VERSION", "\"${libs.versions.onnxruntime.get()}\"")
+        buildConfigField("String", "JUMP3R_VERSION", "\"${libs.versions.jump3r.get()}\"")
+        buildConfigField("String", "LIBUSB_VERSION", "\"${libs.versions.libusb.get()}\"")
+        buildConfigField("String", "LIBFLAC_VERSION", "\"${libs.versions.libflac.get()}\"")
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = releaseVersionCode

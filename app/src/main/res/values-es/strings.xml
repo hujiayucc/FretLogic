@@ -746,8 +746,10 @@
     <string name="transcribe_sensitivity">Sensibilidad de ataque</string>
     <string name="transcribe_same_pitch_switch">Cambiar cuerda (misma nota)</string>
     <string name="transcribe_same_pitch_none">No hay otra cuerda disponible para esta nota.</string>
-    <string name="components_transcribe">Componentes de transcripción de audio sin conexión</string>
-    <string name="components_transcribe_body">Ejecuta localmente Spotify Basic Pitch (Apache-2.0), ONNX Runtime Mobile 1.32.0 (MIT), SpeexDSP (BSD-3-Clause) y AndroidX WorkManager / Media3 ExoPlayer (Apache-2.0). La separación opcional con HTDemucs (MIT) solo funciona localmente si instalas el modelo.</string>
+    <string name="components_transcribe">Componentes de procesamiento y reproducción de audio</string>
+    <string name="audio_license_back">Volver a la lista</string>
+    <string name="audio_license_error">No se pudo cargar la información de las licencias.</string>
+    <string name="components_transcribe_body">Transcripción sin conexión · Ejecuta localmente Spotify Basic Pitch (Apache-2.0), ONNX Runtime Mobile %1$s (MIT), SpeexDSP (BSD-3-Clause) y AndroidX WorkManager / Media3 ExoPlayer (Apache-2.0). La separación opcional con HTDemucs (MIT) solo funciona localmente si instalas el modelo.\n\nCodificación MP3 · Jump3r / LAME %2$s (LGPL-2.1+)\n\nSalida exclusiva por DAC USB · libusb %3$s (LGPL-2.1+)\n\nDecodificación FLAC · libFLAC %4$s (BSD-3-Clause)</string>
     <string name="transcribe_tap_tempo">Marcar tempo</string>
     <string name="transcribe_waveform_drag_hint">Arrastra la cuadrícula de onda para alinear el pulso 1</string>
     <string name="components_transcribe_licenses">Ver licencias de código abierto</string>

@@ -716,8 +716,10 @@
     <string name="transcribe_sensitivity">アタック感度</string>
     <string name="transcribe_same_pitch_switch">異弦同音へ切替</string>
     <string name="transcribe_same_pitch_none">現在のチューニング・ポジションで他に押弦可能な弦がありません。</string>
-    <string name="components_transcribe">オフライン耳コピ採譜コンポーネント</string>
-    <string name="components_transcribe_body">Spotify Basic Pitch（Apache-2.0）、ONNX Runtime Mobile 1.32.0（MIT）、SpeexDSP リサンプラー（BSD-3-Clause）、AndroidX WorkManager / Media3 ExoPlayer（Apache-2.0）を端末内でローカル実行します。任意の HTDemucs（MIT）パート分離はモデル導入時のみローカル動作します。</string>
+    <string name="components_transcribe">音声処理と再生のコンポーネント</string>
+    <string name="audio_license_back">一覧に戻る</string>
+    <string name="audio_license_error">ライセンス情報を読み込めませんでした。</string>
+    <string name="components_transcribe_body">オフライン採譜 · Spotify Basic Pitch（Apache-2.0）、ONNX Runtime Mobile %1$s（MIT）、SpeexDSP リサンプラー（BSD-3-Clause）、AndroidX WorkManager / Media3 ExoPlayer（Apache-2.0）を端末内でローカル実行します。任意の HTDemucs（MIT）パート分離はモデル導入時のみローカル動作します。\n\nMP3 エンコード · Jump3r / LAME %2$s (LGPL-2.1+)\n\nUSB DAC 排他出力 · libusb %3$s (LGPL-2.1+)\n\nFLAC デコード · libFLAC %4$s (BSD-3-Clause)</string>
     <string name="transcribe_tap_tempo">タップテンポ</string>
     <string name="transcribe_waveform_drag_hint">波形グリッドを左右にドラッグして1拍目を合わせる</string>
     <string name="components_transcribe_licenses">オープンソースライセンスを表示</string>
