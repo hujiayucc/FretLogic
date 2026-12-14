@@ -1,208 +1,5 @@
-(function(){
-var cv=document.getElementById('fb'),ctx=cv.getContext('2d'),out=document.getElementById('tab');
-var R=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
-var CH={C:[-1,3,2,0,1,0],Am:[-1,0,2,2,1,0],G:[3,2,0,0,0,3],F:[1,3,3,2,1,1],Em:[0,2,2,0,0,0],D:[-1,-1,0,2,3,2]};
-var OPEN=[0,5,10,15,19,24],rmq=matchMedia('(prefers-reduced-motion: reduce)'),reduce=rmq.matches;
-var W,H,cur='Am',AC,flash=[0,0,0,0,0,0],X0=70,PAD=34,dots=[],amb=[],rafId=0,visible=true;
-
-/* FretLogicTheme.kt 流萤 (LIQUID_GLASS) fretboard palettes */
-var PAL={
-  light:{
-    wire:'rgba(0,0,0,.28)',
-    nut:'rgba(98,87,127,.62)',
-    inlay:'rgba(0,0,0,.14)',
-    str:[96,107,121],       /* #606B79 */
-    strFlash:[118,101,159], /* #76659F */
-    text:'rgba(47,48,66,.84)', /* #2F3042 */
-    mute:'rgba(130,118,158,.9)', /* #82769E */
-    dotCore:[118,101,159],  /* #76659F */
-    dotCenter:[255,255,255],
-    dotHalo:[192,172,219],  /* #C0ACDB */
-    ambCols:[[162,216,209],[181,206,240],[192,172,219],[226,180,200]]
-  },
-  dark:{
-    wire:'rgba(255,255,255,.28)',
-    nut:'rgba(229,221,246,.62)',
-    inlay:'rgba(255,255,255,.14)',
-    str:[184,199,212],      /* #B8C7D4 */
-    strFlash:[192,178,232], /* #C0B2E8 */
-    text:'rgba(234,233,245,.86)', /* #EAE9F5 */
-    mute:'rgba(194,183,222,.9)',  /* #C2B7DE */
-    dotCore:[192,178,232],  /* #C0B2E8 */
-    dotCenter:[229,221,246],/* #E5DDF6 */
-    dotHalo:[192,178,232],
-    ambCols:[[162,216,209],[181,206,240],[192,178,232],[226,180,200]]
-  }
-};
-function isDark(){var dt=R.getAttribute('data-theme');return dt?dt==='dark':mq.matches}
-function rgb(c,a){return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'}
-function mix(a,b,t){return [Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)]}
-
-function sy(i){return H-PAD-i*(H-2*PAD)/5}
-function fx(n){var fw=(W-X0-26)/5;return X0+(n-.5)*fw}
-function size(){var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);aim(true);renderOnce();schedule()}
-function aim(snap){
-  var c=CH[cur];
-  for(var i=0;i<6;i++){
-    var f=c[i],o=dots[i]||(dots[i]={x:X0-20,y:sy(i),a:0,ph:i*1.3});
-    o.ty=sy(i);o.tx=f>0?fx(f):X0-20;o.ta=f<0?0:(f===0?.68:1);
-    if(snap||!dots[i].init){o.x=o.tx;o.y=o.ty;o.a=o.ta;o.init=1}
-  }
-  out.textContent=cur+'　'+c.map(function(f){return f<0?'x':f}).join(' ');
-}
-for(var k=0;k<26;k++)amb.push({x:Math.random(),y:Math.random(),s:.2+Math.random()*.8,p:Math.random()*9,r:1+Math.random()*1.6,ci:k%4});
-
-function glow(x,y,r,col,a){
-  var g=ctx.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,rgb(col,a));
-  g.addColorStop(.32,rgb(col,a*.48));
-  g.addColorStop(1,rgb(col,0));
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
-}
-
-function draw(t){
-  ctx.clearRect(0,0,W,H);
-  var dark=isDark(),P=dark?PAL.dark:PAL.light;
-  var i,fw=(W-X0-26)/5;
-
-  /* Inlay dots at frets 3 and 5 */
-  ctx.fillStyle=P.inlay;
-  [3,5].forEach(function(n){ctx.beginPath();ctx.arc(fx(n),H/2,5.5,0,7);ctx.fill()});
-
-  /* Fret wires & nut */
-  for(i=0;i<=5;i++){
-    var x=X0+i*fw;
-    ctx.strokeStyle=i?P.wire:P.nut;
-    ctx.lineWidth=i?1:3;
-    ctx.beginPath();ctx.moveTo(x,sy(5)-8);ctx.lineTo(x,sy(0)+8);ctx.stroke();
-  }
-
-  /* Strings */
-  for(i=0;i<6;i++){
-    var y=sy(i),fl=flash[i],w=fl*(reduce?0:Math.sin(t/38)*1.4);
-    var sc=mix(P.str,P.strFlash,fl);
-    ctx.strokeStyle=rgb(sc,dark?(.52+fl*.44):(.58+fl*.38));
-    ctx.lineWidth=.9+(5-i)*.28;
-    ctx.beginPath();ctx.moveTo(X0,y);ctx.lineTo(W-18,y+w);ctx.stroke();
-    flash[i]=Math.max(0,fl-.02);
-  }
-
-  /* Fret numbers */
-  ctx.fillStyle=P.text;ctx.font='12px sans-serif';ctx.textAlign='center';
-  [3,5].forEach(function(n){ctx.fillText(n,fx(n),H-8)});
-
-  /* Ambient firefly particles */
-  amb.forEach(function(a){
-    var m=reduce?0:1;
-    var px=((a.x+Math.sin(t/4000*a.s+a.p)*.04*m)%1)*W;
-    var py=(a.y+Math.cos(t/5200*a.s+a.p)*.05*m)*H;
-    var b=reduce?.5:.5+.5*Math.sin(t/900*a.s+a.p);
-    glow(px,py,11*a.r,P.ambCols[a.ci],(dark?.52:.62)*b*b);
-  });
-
-  /* Chord fingering firefly dots */
-  dots.forEach(function(o,i){
-    var e=reduce?1:.14;
-    o.x+=(o.tx-o.x)*e;o.y+=(o.ty-o.y)*e;o.a+=(o.ta-o.a)*e;
-    if(o.a<.02)return;
-    var p=reduce?1:.86+.14*Math.sin(t/420+o.ph);
-    var r=(26+flash[i]*18)*p;
-    glow(o.x,o.y,r,P.dotHalo,o.a*(dark?.85:.78));
-    ctx.fillStyle=rgb(P.dotCore,o.a);
-    ctx.beginPath();ctx.arc(o.x,o.y,o.ta===1?6.2:4.6,0,7);ctx.fill();
-    ctx.fillStyle=rgb(P.dotCenter,o.a*.92);
-    ctx.beginPath();ctx.arc(o.x,o.y,o.ta===1?2.5:1.9,0,7);ctx.fill();
-  });
-
-  /* Muted string marks */
-  if(CH[cur].some(function(f){return f<0})){
-    ctx.fillStyle=P.mute;ctx.font='14px sans-serif';
-    CH[cur].forEach(function(f,i){if(f<0)ctx.fillText('×',X0-20,sy(i)+5)});
-  }
-}
-function isActive(){return visible&&!document.hidden}
-function needsFrame(){return !reduce||flash.some(function(v){return v>0})}
-function renderOnce(){if(W>0&&H>0)draw(performance.now())}
-function stop(){if(rafId){cancelAnimationFrame(rafId);rafId=0}}
-function schedule(){if(!rafId&&isActive()&&needsFrame())rafId=requestAnimationFrame(loop)}
-function loop(t){
-  rafId=0;
-  if(!isActive())return;
-  draw(t);
-  if(needsFrame())rafId=requestAnimationFrame(loop);
-}
-var OUT,WAVE,CHORD_G;
-function audioOut(){
-  if(OUT)return OUT;
-  /* Acoustic guitar harmonic spectrum (smooth PeriodicWave, zero noise/grain) */
-  var H=14,re=new Float32Array(H),im=new Float32Array(H);
-  var w=[0,1,.62,.42,.26,.09,.15,.10,.07,.045,.03,.022,.015,.01];
-  for(var k=1;k<H;k++)im[k]=w[k];
-  WAVE=AC.createPeriodicWave(re,im);
-  var body=AC.createBiquadFilter();body.type='lowshelf';body.frequency.value=185;body.gain.value=3.2;
-  var warm=AC.createBiquadFilter();warm.type='lowpass';warm.frequency.value=3800;warm.Q.value=.5;
-  var comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=3.5;comp.attack.value=.006;comp.release.value=.18;
-  var g=AC.createGain();g.gain.value=.34;
-  body.connect(warm);warm.connect(comp);comp.connect(g);g.connect(AC.destination);
-  OUT=body;return OUT;
-}
-function playChord(){
-  var dest=audioOut(),now=AC.currentTime+.025;
-  if(CHORD_G){
-    try{CHORD_G.gain.cancelScheduledValues(now);CHORD_G.gain.setValueAtTime(Math.max(.0001,CHORD_G.gain.value),now);CHORD_G.gain.linearRampToValueAtTime(.0001,now+.05)}catch(e){}
-  }
-  var cg=AC.createGain();cg.gain.setValueAtTime(1,now);cg.connect(dest);CHORD_G=cg;
-  var n=0,dt=.016;
-  CH[cur].forEach(function(f,i){
-    if(f<0)return;
-    var t0=now+n*dt,freq=82.4069*Math.pow(2,(OPEN[i]+f)/12);
-    var osc=AC.createOscillator(),flt=AC.createBiquadFilter(),env=AC.createGain();
-    osc.setPeriodicWave(WAVE);osc.frequency.setValueAtTime(freq,t0);
-    flt.type='lowpass';flt.Q.value=.7;
-    flt.frequency.setValueAtTime(Math.min(5200,freq*8.5),t0);
-    flt.frequency.exponentialRampToValueAtTime(Math.max(320,freq*1.7),t0+.65);
-    var peak=.28-i*.015,dur=2.35-i*.12;
-    env.gain.setValueAtTime(.0001,t0);
-    env.gain.linearRampToValueAtTime(peak,t0+.008);
-    env.gain.exponentialRampToValueAtTime(peak*.42,t0+.28);
-    env.gain.exponentialRampToValueAtTime(.0004,t0+dur);
-    osc.connect(flt);flt.connect(env);env.connect(cg);
-    osc.start(t0);osc.stop(t0+dur+.05);
-    setTimeout(function(){flash[i]=1;if(isActive())schedule();else renderOnce()},Math.round((.025+n*dt)*1000));n++;
-  });
-}
-function strum(){
-  var C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-  AC=AC||new C();
-  if(AC.state==='suspended'&&AC.resume){AC.resume().then(playChord).catch(function(){})}
-  else playChord();
-}
-document.querySelectorAll('.chords button').forEach(function(b){
-  b.addEventListener('click',function(){
-    cur=b.dataset.c;
-    document.querySelectorAll('.chords button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
-    aim(false);strum();renderOnce();schedule();
-  });
-});
-cv.addEventListener('click',function(){strum();schedule()});
-document.addEventListener('visibilitychange',function(){if(document.hidden)stop();else{renderOnce();schedule()}});
-if(window.IntersectionObserver){
-  new IntersectionObserver(function(entries){
-    visible=entries[0].isIntersecting;
-    if(visible){renderOnce();schedule()}else stop();
-  },{threshold:.01}).observe(cv);
-}
-if(window.MutationObserver){
-  new MutationObserver(function(){if(!rafId)renderOnce()}).observe(R,{attributes:true,attributeFilter:['data-theme']});
-}
-function onMotionChange(){reduce=rmq.matches;if(reduce){stop();renderOnce()}else schedule()}
-(rmq.addEventListener?rmq.addEventListener('change',onMotionChange):rmq.addListener(onMotionChange));
-(mq.addEventListener?mq.addEventListener('change',function(){if(!rafId)renderOnce()}):mq.addListener(function(){if(!rafId)renderOnce()}));
-window.addEventListener('resize',size);size();
-})();
-
-(function(){
-var D = {
+// FretLogic translations adapted from hujiayucc/FretLogic, websize/js/app.js (GPL-3.0)
+const locales = {
   "zh-CN": {
     "title": "FretLogic｜离线吉他工作台",
     "desc": "FretLogic 是离线优先的 Android 吉他工作台：和弦指法、和声分析、移调与变调夹、进行练习、六线谱编辑。",
@@ -281,11 +78,35 @@ var D = {
     "dm_all": "全部版本",
     "dm_copy": "复制",
     "dm_copied": "已复制",
+    "dm_manual": "已选中，请手动复制。",
     "a_arm64": "主流 64 位 Android 手机（体积最小）",
     "a_uni": "全架构通用兼容包",
     "a_arm32": "旧款 32 位 Android 设备",
     "a_x64": "64 位模拟器与 x86_64 平板",
-    "a_x86": "32 位 x86 模拟器"
+    "a_x86": "32 位 x86 模拟器",
+    "lang": "简体中文",
+    "short": "简中",
+    "fret": "交互指板",
+    "features": "功能探索",
+    "demo": "实机演示",
+    "more": "外观与隐私",
+    "work": "Android 离线吉他工作台",
+    "tag": "点亮每一个和弦",
+    "intro": "在指板上查指法、探索和声、练和弦进行。<br>听音转谱、编写六线谱，离线也能完成。",
+    "free": "免费开源",
+    "source": "GitHub 源码",
+    "play": "扫弦试听",
+    "sound": "切换声音",
+    "down": "立即下载",
+    "hint": "选择和弦查看指法，或直接点按琴弦试听。声音由浏览器合成。",
+    "audio": "导入录音，在手机上把旋律转成六线谱和简谱。对照原声与吉他合成音，边听边改。",
+    "vtitle": "听一听，谱上的旋律",
+    "privacy": "琴谱和偏好，留在本机",
+    "offline": "安装后，无需联网即可使用。",
+    "net": "使用云端 AI、检查更新或下载分轨模型时会联网。",
+    "fnum": "品",
+    "mp4": "打开原视频",
+    "pause": "暂停播放"
   },
   "zh-TW": {
     "title": "FretLogic｜離線吉他工作台",
@@ -365,11 +186,35 @@ var D = {
     "dm_all": "全部版本",
     "dm_copy": "複製",
     "dm_copied": "已複製",
+    "dm_manual": "已選取，請手動複製。",
     "a_arm64": "主流 64 位元 Android 手機（體積最小）",
     "a_uni": "全架構通用相容包",
     "a_arm32": "舊款 32 位元 Android 裝置",
     "a_x64": "64 位元模擬器與 x86_64 平板",
-    "a_x86": "32 位元 x86 模擬器"
+    "a_x86": "32 位元 x86 模擬器",
+    "lang": "繁體中文",
+    "short": "繁中",
+    "fret": "互動指板",
+    "features": "功能探索",
+    "demo": "實機演示",
+    "more": "外觀與隱私",
+    "work": "Android 離線吉他工作台",
+    "tag": "點亮每一個和弦",
+    "intro": "在指板上查指法、探索和聲、練和弦進行。<br>聽音轉譜、編寫六線譜，離線也能完成。",
+    "free": "免費開源",
+    "source": "GitHub 原始碼",
+    "play": "刷弦試聽",
+    "sound": "切換聲音",
+    "down": "立即下載",
+    "hint": "選擇和弦查看指法，或直接點按琴弦試聽。聲音由瀏覽器合成。",
+    "audio": "匯入錄音，在手機上把旋律轉成六線譜和簡譜。對照原聲與吉他合成音，邊聽邊改。",
+    "vtitle": "聽一聽，譜上的旋律",
+    "privacy": "琴譜和偏好，留在本機",
+    "offline": "安裝後，無需連網即可使用。",
+    "net": "使用雲端 AI、檢查更新或下載分軌模型時會連網。",
+    "fnum": "品",
+    "mp4": "開啟原影片",
+    "pause": "暫停播放"
   },
   "en": {
     "title": "FretLogic | Offline guitar workbench",
@@ -449,11 +294,35 @@ var D = {
     "dm_all": "All releases",
     "dm_copy": "Copy",
     "dm_copied": "Copied",
+    "dm_manual": "Selected. Copy the text manually.",
     "a_arm64": "Modern 64-bit phones (smallest)",
     "a_uni": "Universal APK (all ABIs)",
     "a_arm32": "Older 32-bit ARM devices",
     "a_x64": "64-bit emulators & tablets",
-    "a_x86": "32-bit x86 emulators"
+    "a_x86": "32-bit x86 emulators",
+    "lang": "English",
+    "short": "EN",
+    "fret": "Fretboard",
+    "features": "Features",
+    "demo": "Demo",
+    "more": "Design & privacy",
+    "work": "Offline guitar workbench for Android",
+    "tag": "Light up every chord",
+    "intro": "Find fingerings, explore harmony and practice progressions. Turn recordings into tabs or write your own, all offline.",
+    "free": "Free & open source",
+    "source": "GitHub",
+    "play": "Strum",
+    "sound": "Toggle sound",
+    "down": "Download",
+    "hint": "Choose a chord to see the fingering or tap a string. Sound is synthesized in your browser.",
+    "audio": "Turn a recording into tab and numbered notation on your device. Compare the original track with synthesized guitar as you edit.",
+    "vtitle": "Hear the score",
+    "privacy": "Your music stays on your device",
+    "offline": "Works offline after installation.",
+    "net": "Cloud AI, update checks and model downloads use the network.",
+    "fnum": "Fret",
+    "mp4": "Open video",
+    "pause": "Pause"
   },
   "ja": {
     "title": "FretLogic｜オフライン ギターワークベンチ",
@@ -533,11 +402,35 @@ var D = {
     "dm_all": "すべてのリリース",
     "dm_copy": "コピー",
     "dm_copied": "コピー済み",
+    "dm_manual": "選択したテキストを手動でコピーしてください。",
     "a_arm64": "最新の 64-bit 端末向け（最小サイズ）",
     "a_uni": "全 ABI 対応ユニバーサル APK",
     "a_arm32": "旧型 32-bit ARM 端末向け",
     "a_x64": "64-bit エミュレータ・x86_64 タブレット向け",
-    "a_x86": "32-bit x86 エミュレータ向け"
+    "a_x86": "32-bit x86 エミュレータ向け",
+    "lang": "日本語",
+    "short": "JA",
+    "fret": "指板体験",
+    "features": "機能",
+    "demo": "デモ",
+    "more": "外観とプライバシー",
+    "work": "Android オフラインギターツール",
+    "tag": "すべてのコードに、灯りを",
+    "intro": "指使いを調べ、和声を学び、コード進行を練習。音源からの採譜もタブ譜の編集も、オフラインで。",
+    "free": "無料・オープンソース",
+    "source": "GitHub",
+    "play": "試聴",
+    "sound": "音声切替",
+    "down": "ダウンロード",
+    "hint": "コードを選んで運指を確認、または弦をタップして試聴。音はブラウザで合成します。",
+    "audio": "録音から端末内でタブ譜と数字譜を作成。原音とギター合成音を聴き比べながら編集できます。",
+    "vtitle": "譜面の音を聴く",
+    "privacy": "楽譜も設定も端末内に",
+    "offline": "インストール後はオフラインで使えます。",
+    "net": "クラウドAI、更新の確認とモデルのダウンロードには通信が必要です。",
+    "fnum": "フレット",
+    "mp4": "動画を開く",
+    "pause": "一時停止"
   },
   "es": {
     "title": "FretLogic | Taller de guitarra sin conexión",
@@ -617,11 +510,35 @@ var D = {
     "dm_all": "Todas las versiones",
     "dm_copy": "Copiar",
     "dm_copied": "Copiado",
+    "dm_manual": "Texto seleccionado. Cópialo manualmente.",
     "a_arm64": "Teléfonos 64-bit modernos (menor tamaño)",
     "a_uni": "APK universal (todas las ABI)",
     "a_arm32": "Dispositivos ARM 32-bit antiguos",
     "a_x64": "Emuladores y tablets 64-bit",
-    "a_x86": "Emuladores x86 32-bit"
+    "a_x86": "Emuladores x86 32-bit",
+    "lang": "Español",
+    "short": "ES",
+    "fret": "Diapasón",
+    "features": "Funciones",
+    "demo": "Demo",
+    "more": "Diseño y privacidad",
+    "work": "Guitarra sin conexión para Android",
+    "tag": "Ilumina cada acorde",
+    "intro": "Descubre digitaciones, explora armonías y practica progresiones. Transcribe audio o escribe tus propias tablaturas sin conexión.",
+    "free": "Gratis y de código abierto",
+    "source": "GitHub",
+    "play": "Tocar",
+    "sound": "Activar o silenciar",
+    "down": "Descargar",
+    "hint": "Elige un acorde o pulsa una cuerda para escuchar el sonido sintetizado en el navegador.",
+    "audio": "Convierte una grabación en tablatura y notación numérica. Compara la pista original con la guitarra sintetizada mientras editas.",
+    "vtitle": "Escucha la partitura",
+    "privacy": "Tu música se queda en tu dispositivo",
+    "offline": "Funciona sin conexión después de la instalación.",
+    "net": "La IA en la nube, las actualizaciones y las descargas de modelos usan la red.",
+    "fnum": "Traste",
+    "mp4": "Abrir vídeo",
+    "pause": "Pausar"
   },
   "ko": {
     "title": "FretLogic | 오프라인 기타 워크벤치",
@@ -701,239 +618,34 @@ var D = {
     "dm_all": "전체 릴리스",
     "dm_copy": "복사",
     "dm_copied": "복사됨",
+    "dm_manual": "선택한 텍스트를 직접 복사하세요.",
     "a_arm64": "최신 64비트 스마트폰 (가장 작은 용량)",
     "a_uni": "모든 ABI 호환 통합 APK",
     "a_arm32": "구형 32비트 ARM 기기",
     "a_x64": "64비트 에뮬레이터 및 태블릿",
-    "a_x86": "32비트 x86 에뮬레이터"
+    "a_x86": "32비트 x86 에뮬레이터",
+    "lang": "한국어",
+    "short": "KO",
+    "fret": "지판 체험",
+    "features": "기능",
+    "demo": "데모",
+    "more": "테마 및 개인정보",
+    "work": "Android 오프라인 기타 워크벤치",
+    "tag": "모든 코드에 빛을 더하다",
+    "intro": "운지법과 화성을 살펴보고 코드 진행을 연습하세요. 오프라인에서 녹음을 타브로 변환하고 직접 편집할 수 있습니다.",
+    "free": "무료 오픈 소스",
+    "source": "GitHub",
+    "play": "스트럼",
+    "sound": "소리 전환",
+    "down": "다운로드",
+    "hint": "코드를 선택해 운지법을 보거나 줄을 눌러 보세요. 소리는 브라우저에서 합성됩니다.",
+    "audio": "기기에서 녹음을 타브와 숫자 악보로 변환합니다. 원곡과 기타 합성음을 비교하며 편집하세요.",
+    "vtitle": "악보를 들어보세요",
+    "privacy": "기기에 저장되는 악보와 설정",
+    "offline": "설치 후 오프라인에서 사용하세요.",
+    "net": "클라우드 AI, 업데이트 확인 및 모델 다운로드에는 인터넷 연결이 필요합니다.",
+    "fnum": "프렛",
+    "mp4": "동영상 열기",
+    "pause": "일시 정지"
   }
 };
-var R=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)'),langBox=document.getElementById('langBox'),langBtn=document.getElementById('langBtn'),langMenu=document.getElementById('langMenu'),langOpts=langMenu.querySelectorAll('[data-lang]'),th=document.getElementById('th'),lang,$=function(s){return document.querySelectorAll(s)};
-var LANG_META={'zh-CN':{name:'简体中文',tag:'简',size:13,weight:600,y:15.4},'zh-TW':{name:'繁體中文',tag:'繁',size:13,weight:600,y:15.4},en:{name:'English',tag:'En',size:12,weight:700,y:15.6},ja:{name:'日本語',tag:'あ',size:13,weight:600,y:15.4},es:{name:'Español',tag:'Es',size:12,weight:700,y:15.6},ko:{name:'한국어',tag:'한',size:13,weight:600,y:15.4}};
-function langIcon(l){
-  var m=LANG_META[l]||LANG_META.en;
-  return '<svg class="lang-ico" viewBox="0 0 24 24" aria-hidden="true">'
-    +'<g fill="none" stroke="currentColor" stroke-width="1.25" opacity=".76">'
-    +'<circle cx="5" cy="5" r="3.4"/>'
-    +'<ellipse cx="5" cy="5" rx="1.45" ry="3.4"/>'
-    +'<line x1="1.6" y1="5" x2="8.4" y2="5"/>'
-    +'</g>'
-    +'<text x="15.2" y="'+m.y+'" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-family="var(--sans)" font-size="'+m.size+'" font-weight="'+m.weight+'">'+m.tag+'</text>'
-    +'</svg>';
-}
-function closeMenu(refocus){if(!langMenu.hidden){langMenu.hidden=true;langBtn.setAttribute('aria-expanded','false');if(refocus)langBtn.focus()}}
-function ld(k){try{return localStorage.getItem(k)}catch(e){return null}}function sv(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-function guess(){var n=(navigator.language||'').toLowerCase();return /^ja\b/.test(n)?'ja':/^ko\b/.test(n)?'ko':/^es\b/.test(n)?'es':/^zh-(tw|hk|mo|hant)/.test(n)?'zh-TW':n.indexOf('zh')==0?'zh-CN':'en'}
-var onLangChange=null;
-function setLang(l,save){if(!D[l])l='en';lang=l;var d=D[l],meta=LANG_META[l];R.lang=l;
- $('[data-i]').forEach(function(e){var v=d[e.dataset.i];if(typeof v==='string'&&v.indexOf('<')>=0)e.innerHTML=v;else e.textContent=v});
- $('[data-ia]').forEach(function(e){e.setAttribute('aria-label',e.dataset.ia=='x'?d.lang_l:d[e.dataset.ia])});
- document.getElementById('fb').setAttribute('aria-label',d.fbl);th.setAttribute('aria-label',d.th_l);th.title=d.th_l;
- langBtn.innerHTML=langIcon(l);langBtn.setAttribute('aria-label',d.lang_l+': '+meta.name);langBtn.title=d.lang_l+' ('+meta.name+')';
- langOpts.forEach(function(o){o.setAttribute('aria-checked',o.dataset.lang===l?'true':'false')});
- document.title=d.title;document.querySelector('meta[name=description]').content=d.desc;if(save)sv('fl-lang',l);if(onLangChange)onLangChange()}
-function eff(){return R.getAttribute('data-theme')||(mq.matches?'dark':'light')}
-function paint(){th.textContent=eff()=='dark'?'☀︎':'☾'}
-var t=ld('fl-theme');if(t=='light'||t=='dark')R.setAttribute('data-theme',t);paint();
-th.addEventListener('click',function(){closeMenu(false);var n=eff()=='dark'?'light':'dark';R.setAttribute('data-theme',n);sv('fl-theme',n);paint()});
-(mq.addEventListener?mq.addEventListener('change',paint):mq.addListener(paint));
-langBtn.addEventListener('click',function(e){e.stopPropagation();var open=langMenu.hidden;langMenu.hidden=!open;langBtn.setAttribute('aria-expanded',open?'true':'false')});
-langOpts.forEach(function(o){o.addEventListener('click',function(){setLang(o.dataset.lang,true);closeMenu(true)})});
-document.addEventListener('click',function(e){if(!langBox.contains(e.target))closeMenu(false)});
-document.addEventListener('keydown',function(e){if(!langMenu.hidden&&e.key==='Escape')closeMenu(true)});
-
-(function(){
-  var RELEASE={
-    version:"1.0.0",
-    versionCode:1,
-    tag:"1-1.0.0",
-    publishedAt:"2026-12-07T19:54:36Z",
-    certSha256:"303829fde3deec84679c1fbf8c91e7806c7a2986dbc43b33d5a132316087a91e",
-    githubBase:"https://github.com/hujiayucc/FretLogic/releases/download/1-1.0.0/",
-    ossBase:"https://hujiayucc1.oss-cn-shenzhen.aliyuncs.com/fretlogic/releases/1-1.0.0/",
-    files:[
-      {arch:"arm64-v8a",file:"app-release-arm64-v8a.apk",size:21877328,sha256:"783993834003f0f2fe395c408531aa940a86ddaa338579f5fc046ecc7fd0f222",recommended:true},
-      {arch:"universal",file:"app-release-universal.apk",size:51963666,sha256:"1fab7e63a89a27819152001578f9a6293ba8a3c9ef7336a36b2a7ee7d3f847ad",recommended:false},
-      {arch:"armeabi-v7a",file:"app-release-armeabi-v7a.apk",size:17594730,sha256:"d94064a6dfa4a3e7a6e01eca902b4e6c6554ade07ab2b4afc4e6599ba4e1543a",recommended:false},
-      {arch:"x86_64",file:"app-release-x86_64.apk",size:22438903,sha256:"110b28bb707164930b428d6fd5f6be6b8b9fe4ac5a31acceddc5039ae74a662f",recommended:false},
-      {arch:"x86",file:"app-release-x86.apk",size:22373814,sha256:"af89529d9a736d310dffd34073b8af058abe3e3d5570aace04901b1801218c3f",recommended:false}
-    ]
-  };
-  var ARCH_KEY={"arm64-v8a":"a_arm64",universal:"a_uni","armeabi-v7a":"a_arm32",x86_64:"a_x64",x86:"a_x86"};
-  var modal=document.getElementById('dlModal'),dlClose=document.getElementById('dlClose'),dlVer=document.getElementById('dlVer'),dlBody=document.getElementById('dlBody'),dlFoot=document.getElementById('dlFoot'),lastFocus=null;
-  if(!modal)return;
-  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  function safeUrl(u){return /^https?:\/\//i.test(String(u))?String(u):'#'}
-  function fmtBytes(n){return (n/(1024*1024)).toFixed(1)+' MB'}
-  function curDict(){return D[lang]||D.en}
-  function dlButtons(f,d){
-    var out='';
-    if(RELEASE.ossBase){
-      out+='<a class="btn main" href="'+esc(safeUrl(RELEASE.ossBase+f.file))+'" download>'+esc(d.dm_oss)+'</a>';
-      out+='<a class="btn" href="'+esc(safeUrl(RELEASE.githubBase+f.file))+'">'+esc(d.dm_gh)+'</a>';
-    }else{
-      out+='<a class="btn main" href="'+esc(safeUrl(RELEASE.githubBase+f.file))+'">'+esc(d.dm_gh)+'</a>';
-    }
-    return out;
-  }
-  function hashBtn(sha){
-    return '<button type="button" class="dlm-hash" data-copy="'+esc(sha)+'" title="SHA-256: '+esc(sha)+'">SHA-256 '+esc(sha.slice(0,10))+'…</button>';
-  }
-  function render(){
-    var d=curDict(),files=RELEASE.files||[];
-    var primary=files.filter(function(f){return f.recommended})[0]||files[0];
-    var others=files.filter(function(f){return f!==primary});
-    dlVer.textContent='v'+RELEASE.version;
-    var html='';
-    if(primary){
-      var pk=ARCH_KEY[primary.arch];
-      html+='<div class="dlm-rec">'
-        +'<div class="dlm-badge">'+esc(d.dm_rec)+'</div>'
-        +'<div class="dlm-name">'+esc(primary.arch)+' · '+esc(fmtBytes(primary.size))+'</div>'
-        +'<div class="dlm-sub">'+esc(primary.file)+(pk?' · '+esc(d[pk]||''):'')+'</div>'
-        +'<div class="dlm-actions">'+dlButtons(primary,d)+hashBtn(primary.sha256)+'</div>'
-        +'</div>';
-    }
-    if(others.length){
-      html+='<details class="dlm-more"><summary>'+esc(d.dm_more)+'</summary><div class="dlm-list">';
-      others.forEach(function(f){
-        var ak=ARCH_KEY[f.arch];
-        html+='<div class="dlm-item">'
-          +'<div class="dlm-item-top"><span class="dlm-arch">'+esc(f.arch)+'</span><span class="dlm-size">'+esc(fmtBytes(f.size))+'</span></div>'
-          +'<div class="dlm-item-desc">'+esc(f.file)+(ak?' · '+esc(d[ak]||''):'')+'</div>'
-          +'<div class="dlm-actions">'+dlButtons(f,d)+hashBtn(f.sha256)+'</div>'
-          +'</div>';
-      });
-      html+='</div></details>';
-    }
-    dlBody.innerHTML=html;
-    var sumsUrl=RELEASE.ossBase?RELEASE.ossBase+'SHA256SUMS.txt':'https://github.com/hujiayucc/FretLogic/releases/tag/'+encodeURIComponent(RELEASE.tag);
-    dlFoot.innerHTML='<span>'+esc(d.dm_cert)+': <button type="button" class="dlm-hash" data-copy="'+esc(RELEASE.certSha256)+'">'+esc(RELEASE.certSha256.slice(0,12))+'…</button></span>'
-      +'<span><a href="'+esc(safeUrl(sumsUrl))+'">SHA256SUMS</a> · <a href="https://github.com/hujiayucc/FretLogic/releases">'+esc(d.dm_all)+'</a></span>';
-  }
-  function copyText(val,btn){
-    var d=curDict();
-    if(!btn.dataset.origLabel)btn.dataset.origLabel=btn.textContent;
-    var orig=btn.dataset.origLabel;
-    function done(){
-      if(btn._copyTimer)clearTimeout(btn._copyTimer);
-      btn.textContent=d.dm_copied;
-      btn._copyTimer=setTimeout(function(){btn.textContent=orig;btn._copyTimer=0},1500);
-    }
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(val).then(done,fallback);
-    }else fallback();
-    function fallback(){
-      try{var ta=document.createElement('textarea');ta.value=val;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);done()}catch(e){}
-    }
-  }
-  function openModal(trigger){
-    closeMenu(false);
-    lastFocus=trigger||document.activeElement;
-    render();
-    modal.hidden=false;document.body.style.overflow='hidden';
-    dlClose.focus();
-  }
-  function closeModal(){
-    modal.hidden=true;document.body.style.overflow='';
-    var t=lastFocus;lastFocus=null;if(t&&t.focus)t.focus();
-  }
-  document.querySelectorAll('[data-dl]').forEach(function(a){
-    a.addEventListener('click',function(e){e.preventDefault();openModal(a)});
-  });
-  dlClose.addEventListener('click',closeModal);
-  modal.addEventListener('click',function(e){
-    if(e.target===modal)return closeModal();
-    var cp=e.target.closest&&e.target.closest('[data-copy]');
-    if(cp)copyText(cp.getAttribute('data-copy'),cp);
-  });
-  document.addEventListener('keydown',function(e){
-    if(modal.hidden)return;
-    if(e.key==='Escape')closeModal();
-    else if(e.key==='Tab'){
-      var els=Array.prototype.slice.call(modal.querySelectorAll('button,a[href],summary')).filter(function(el){return !el.disabled&&el.offsetParent!==null});
-      if(!els.length)return;
-      var i=els.indexOf(document.activeElement);
-      var next=e.shiftKey?(i<=0?els.length-1:i-1):(i<0||i>=els.length-1?0:i+1);
-      e.preventDefault();els[next].focus();
-    }
-  });
-  onLangChange=function(){if(!modal.hidden)render()};
-  if(window.fetch&&(typeof location==='undefined'||location.protocol!=='file:')){
-    fetch('latest.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(data){
-      if(data&&data.version&&Array.isArray(data.files)&&data.files.length){
-        RELEASE=data;
-        if(!modal.hidden)render();
-      }
-    }).catch(function(){});
-  }
-})();
-
-setLang(ld('fl-lang')||guess(),false);
-})();
-
-(function(){
-  var R=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
-  var LIGHT=["images/chords-light.webp", "images/harmony-light.webp", "images/transpose-light.webp", "images/progression-light.webp", "images/tab-light.webp", "images/transcribe-light.webp"];
-  var DARK=["images/chords-dark.webp", "images/harmony-dark.webp", "images/transpose-dark.webp", "images/progression-dark.webp", "images/tab-dark.webp", "images/transcribe-dark.webp"];
-  var VLIGHT="videos/audio-to-tab-light.mp4",VDARK="videos/audio-to-tab-dark.mp4",vid=document.getElementById('demoVideo');
-  var rail=document.getElementById('shotsRail'),shots=Array.prototype.slice.call(rail.querySelectorAll('.shot'));
-  var lb=document.getElementById('lb'),lbImg=document.getElementById('lbImg'),lbCap=document.getElementById('lbCap'),lbIdx=document.getElementById('lbIdx');
-  var lbClose=document.getElementById('lbClose'),lbPrev=document.getElementById('lbPrev'),lbNext=document.getElementById('lbNext');
-  var lbFocus=[lbClose,lbPrev,lbNext],curIdx=0,tx=0,lastFocus=null;
-  function isDark(){var dt=R.getAttribute('data-theme');return dt?dt==='dark':mq.matches}
-  function syncShots(){
-    var dark=isDark(),arr=dark?DARK:LIGHT;
-    shots.forEach(function(b,i){var im=b.querySelector('img');if(im.getAttribute('src')!==arr[i])im.setAttribute('src',arr[i])});
-    if(!lb.hidden&&lbImg.getAttribute('src')!==arr[curIdx])lbImg.setAttribute('src',arr[curIdx]);
-    if(vid){
-      var vsrc=dark?VDARK:VLIGHT;
-      if(vid.getAttribute('src')!==vsrc){
-        var t=vid.currentTime||0,wasPlaying=!vid.paused&&!vid.ended;
-        vid.setAttribute('src',vsrc);
-        if(t>0){
-          vid.addEventListener('loadedmetadata',function restore(){
-            vid.removeEventListener('loadedmetadata',restore);
-            try{vid.currentTime=Math.min(t,vid.duration||t)}catch(e){}
-            if(wasPlaying)vid.play().catch(function(){});
-          });
-        }
-      }
-    }
-  }
-  function show(i){
-    curIdx=(i+shots.length)%shots.length;
-    var btn=shots[curIdx],sp=btn.querySelector('span'),arr=isDark()?DARK:LIGHT;
-    lbImg.setAttribute('src',arr[curIdx]);lbImg.alt=sp.textContent;lbCap.textContent=sp.textContent;
-    lbIdx.textContent=(curIdx+1)+' / '+shots.length;
-  }
-  function open(i){lastFocus=document.activeElement;show(i);lb.hidden=false;document.body.style.overflow='hidden';lbClose.focus()}
-  function close(){lb.hidden=true;document.body.style.overflow='';var target=lastFocus||shots[curIdx];lastFocus=null;if(target&&target.focus)target.focus()}
-  shots.forEach(function(b,i){b.addEventListener('click',function(){open(i)})});
-  lbClose.addEventListener('click',close);
-  lbPrev.addEventListener('click',function(e){e.stopPropagation();show(curIdx-1)});
-  lbNext.addEventListener('click',function(e){e.stopPropagation();show(curIdx+1)});
-  lb.addEventListener('click',function(e){if(e.target===lb)close()});
-  lb.addEventListener('touchstart',function(e){tx=e.changedTouches[0].clientX},{passive:true});
-  lb.addEventListener('touchend',function(e){
-    var dx=e.changedTouches[0].clientX-tx;
-    if(Math.abs(dx)>42)show(curIdx+(dx<0?1:-1));
-  },{passive:true});
-  document.addEventListener('keydown',function(e){
-    if(lb.hidden)return;
-    if(e.key==='Escape')close();
-    else if(e.key==='ArrowLeft')show(curIdx-1);
-    else if(e.key==='ArrowRight')show(curIdx+1);
-    else if(e.key==='Tab'){
-      var idx=lbFocus.indexOf(document.activeElement);
-      var next=e.shiftKey?(idx<=0?lbFocus.length-1:idx-1):(idx<0||idx>=lbFocus.length-1?0:idx+1);
-      e.preventDefault();lbFocus[next].focus();
-    }
-  });
-  var rp=document.getElementById('railPrev'),rn=document.getElementById('railNext');
-  if(rp)rp.addEventListener('click',function(){rail.scrollBy({left:-260,behavior:'smooth'})});
-  if(rn)rn.addEventListener('click',function(){rail.scrollBy({left:260,behavior:'smooth'})});
-  new MutationObserver(syncShots).observe(R,{attributes:true,attributeFilter:['data-theme']});
-  (mq.addEventListener?mq.addEventListener('change',syncShots):mq.addListener(syncShots));
-  syncShots();
-})();

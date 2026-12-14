@@ -31,15 +31,15 @@
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="코드 탐색 (다크)" /><br /><sub>코드 탐색</sub></td>
-    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="화성 및 5도권 (다크)" /><br /><sub>화성 및 5도권</sub></td>
-    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="타브 및 숫자보 편집기 (다크)" /><br /><sub>타브 및 숫자보</sub></td>
+    <td align="center"><img src="websize/assets/images/chords-dark.webp" width="190" alt="코드 탐색 (다크)" /><br /><sub>코드 탐색</sub></td>
+    <td align="center"><img src="websize/assets/images/harmony-dark.webp" width="190" alt="화성 및 5도권 (다크)" /><br /><sub>화성 및 5도권</sub></td>
+    <td align="center"><img src="websize/assets/images/tab-dark.webp" width="190" alt="타브 및 숫자보 편집기 (다크)" /><br /><sub>타브 및 숫자보</sub></td>
     <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="오프라인 Audio-to-TAB 듀얼 트랙 동기 재생 데모 (다크)" /><br /><sub>Audio-to-TAB 동기 데모</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>▶ 69초 오디오 포함 전체 데모 보기(원곡 + 기타 합성 듀얼 트랙 동기): <a href="https://fretlogic.hujiayucc.cn/#demo">공식 사이트 플레이어</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">다크 MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">라이트 MP4</a></sub>
+  <sub>▶ 69초 오디오 포함 전체 데모 보기(원곡 + 기타 합성 듀얼 트랙 동기): <a href="https://fretlogic.hujiayucc.cn/#demo">공식 사이트 플레이어</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-dark.mp4">다크 MP4</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-light.mp4">라이트 MP4</a></sub>
 </p>
 
 <details>
@@ -48,22 +48,22 @@
   <p><strong>추가 다크 모드 화면</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="이조 및 카포 (다크)" /><br /><sub>이조 및 카포</sub></td>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="진행 및 타브 랩 (다크)" /><br /><sub>진행 및 타브 랩</sub></td>
-      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="오프라인 Audio-to-TAB 파형 듀얼 트랙 동기 (다크)" /><br /><sub>오프라인 Audio-to-TAB</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-dark.webp" width="200" alt="이조 및 카포 (다크)" /><br /><sub>이조 및 카포</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-dark.webp" width="200" alt="진행 및 타브 랩 (다크)" /><br /><sub>진행 및 타브 랩</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-dark.webp" width="200" alt="오프라인 Audio-to-TAB 파형 듀얼 트랙 동기 (다크)" /><br /><sub>오프라인 Audio-to-TAB</sub></td>
     </tr>
   </table>
   <p><strong>라이트 모드 전체 갤러리</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="코드 탐색 (라이트)" /><br /><sub>코드 탐색</sub></td>
-      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="화성 및 5도권 (라이트)" /><br /><sub>화성 및 5도권</sub></td>
-      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="이조 및 카포 (라이트)" /><br /><sub>이조 및 카포</sub></td>
+      <td align="center"><img src="websize/assets/images/chords-light.webp" width="200" alt="코드 탐색 (라이트)" /><br /><sub>코드 탐색</sub></td>
+      <td align="center"><img src="websize/assets/images/harmony-light.webp" width="200" alt="화성 및 5도권 (라이트)" /><br /><sub>화성 및 5도권</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-light.webp" width="200" alt="이조 및 카포 (라이트)" /><br /><sub>이조 및 카포</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="진행 및 타브 랩 (라이트)" /><br /><sub>진행 및 타브 랩</sub></td>
-      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="타브 및 숫자보 편집기 (라이트)" /><br /><sub>타브 및 숫자보</sub></td>
-      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="오프라인 Audio-to-TAB 파형 듀얼 트랙 동기 (라이트)" /><br /><sub>오프라인 Audio-to-TAB</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-light.webp" width="200" alt="진행 및 타브 랩 (라이트)" /><br /><sub>진행 및 타브 랩</sub></td>
+      <td align="center"><img src="websize/assets/images/tab-light.webp" width="200" alt="타브 및 숫자보 편집기 (라이트)" /><br /><sub>타브 및 숫자보</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-light.webp" width="200" alt="오프라인 Audio-to-TAB 파형 듀얼 트랙 동기 (라이트)" /><br /><sub>오프라인 Audio-to-TAB</sub></td>
     </tr>
   </table>
 </details>

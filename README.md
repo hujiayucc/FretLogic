@@ -31,15 +31,15 @@
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="Chord Explorer (Dark)" /><br /><sub>Chord Explorer</sub></td>
-    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="Harmony &amp; Circle of Fifths (Dark)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
-    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="Interactive TAB &amp; Numbered Notation (Dark)" /><br /><sub>TAB &amp; Numbered Notation</sub></td>
+    <td align="center"><img src="websize/assets/images/chords-dark.webp" width="190" alt="Chord Explorer (Dark)" /><br /><sub>Chord Explorer</sub></td>
+    <td align="center"><img src="websize/assets/images/harmony-dark.webp" width="190" alt="Harmony &amp; Circle of Fifths (Dark)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
+    <td align="center"><img src="websize/assets/images/tab-dark.webp" width="190" alt="Interactive TAB &amp; Numbered Notation (Dark)" /><br /><sub>TAB &amp; Numbered Notation</sub></td>
     <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="Offline Audio-to-TAB Dual-Track Playback Demo (Dark)" /><br /><sub>Audio-to-TAB Dual-Track Demo</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>▶ Watch full 69s dual-track Audio-to-TAB &amp; guitar-synth demo with audio: <a href="https://fretlogic.hujiayucc.cn/#demo">Official Website Player</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">Dark MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">Light MP4</a></sub>
+  <sub>▶ Watch full 69s dual-track Audio-to-TAB &amp; guitar-synth demo with audio: <a href="https://fretlogic.hujiayucc.cn/#demo">Official Website Player</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-dark.mp4">Dark MP4</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-light.mp4">Light MP4</a></sub>
 </p>
 
 <details>
@@ -48,22 +48,22 @@
   <p><strong>Additional Dark Mode screens</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="Transposition &amp; Capo (Dark)" /><br /><sub>Transposition &amp; Capo</sub></td>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="Progression &amp; TAB Lab (Dark)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
-      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="Offline Audio-to-TAB Dual-Track Sync (Dark)" /><br /><sub>Offline Audio-to-TAB</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-dark.webp" width="200" alt="Transposition &amp; Capo (Dark)" /><br /><sub>Transposition &amp; Capo</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-dark.webp" width="200" alt="Progression &amp; TAB Lab (Dark)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-dark.webp" width="200" alt="Offline Audio-to-TAB Dual-Track Sync (Dark)" /><br /><sub>Offline Audio-to-TAB</sub></td>
     </tr>
   </table>
   <p><strong>Light Mode gallery</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="Chord Explorer (Light)" /><br /><sub>Chord Explorer</sub></td>
-      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="Harmony &amp; Circle of Fifths (Light)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
-      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="Transposition &amp; Capo (Light)" /><br /><sub>Transposition &amp; Capo</sub></td>
+      <td align="center"><img src="websize/assets/images/chords-light.webp" width="200" alt="Chord Explorer (Light)" /><br /><sub>Chord Explorer</sub></td>
+      <td align="center"><img src="websize/assets/images/harmony-light.webp" width="200" alt="Harmony &amp; Circle of Fifths (Light)" /><br /><sub>Harmony &amp; Circle of Fifths</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-light.webp" width="200" alt="Transposition &amp; Capo (Light)" /><br /><sub>Transposition &amp; Capo</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="Progression &amp; TAB Lab (Light)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
-      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="Interactive TAB &amp; Numbered Notation (Light)" /><br /><sub>TAB &amp; Numbered Notation</sub></td>
-      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="Offline Audio-to-TAB Dual-Track Sync (Light)" /><br /><sub>Offline Audio-to-TAB</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-light.webp" width="200" alt="Progression &amp; TAB Lab (Light)" /><br /><sub>Progression &amp; TAB Lab</sub></td>
+      <td align="center"><img src="websize/assets/images/tab-light.webp" width="200" alt="Interactive TAB &amp; Numbered Notation (Light)" /><br /><sub>TAB &amp; Numbered Notation</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-light.webp" width="200" alt="Offline Audio-to-TAB Dual-Track Sync (Light)" /><br /><sub>Offline Audio-to-TAB</sub></td>
     </tr>
   </table>
 </details>

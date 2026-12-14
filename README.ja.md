@@ -31,15 +31,15 @@
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="コード探索（ダーク）" /><br /><sub>コード探索</sub></td>
-    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="和声・五度圏（ダーク）" /><br /><sub>和声・五度圏</sub></td>
-    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="タブ譜・数字譜エディタ（ダーク）" /><br /><sub>タブ譜・数字譜</sub></td>
+    <td align="center"><img src="websize/assets/images/chords-dark.webp" width="190" alt="コード探索（ダーク）" /><br /><sub>コード探索</sub></td>
+    <td align="center"><img src="websize/assets/images/harmony-dark.webp" width="190" alt="和声・五度圏（ダーク）" /><br /><sub>和声・五度圏</sub></td>
+    <td align="center"><img src="websize/assets/images/tab-dark.webp" width="190" alt="タブ譜・数字譜エディタ（ダーク）" /><br /><sub>タブ譜・数字譜</sub></td>
     <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="オフライン Audio-to-TAB 同期再生デモ（ダーク）" /><br /><sub>Audio-to-TAB 同期デモ</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>▶ 音声付きフルデモ（69秒・原曲＋ギター合成デュアルトラック同期）：<a href="https://fretlogic.hujiayucc.cn/#demo">公式サイトで再生</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">ダーク MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">ライト MP4</a></sub>
+  <sub>▶ 音声付きフルデモ（69秒・原曲＋ギター合成デュアルトラック同期）：<a href="https://fretlogic.hujiayucc.cn/#demo">公式サイトで再生</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-dark.mp4">ダーク MP4</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-light.mp4">ライト MP4</a></sub>
 </p>
 
 <details>
@@ -48,22 +48,22 @@
   <p><strong>その他のダークモード画面</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="移調・カポ（ダーク）" /><br /><sub>移調・カポ</sub></td>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="進行・タブ譜ラボ（ダーク）" /><br /><sub>進行・タブ譜ラボ</sub></td>
-      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="オフライン Audio-to-TAB デュアルトラック同期（ダーク）" /><br /><sub>オフライン Audio-to-TAB</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-dark.webp" width="200" alt="移調・カポ（ダーク）" /><br /><sub>移調・カポ</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-dark.webp" width="200" alt="進行・タブ譜ラボ（ダーク）" /><br /><sub>進行・タブ譜ラボ</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-dark.webp" width="200" alt="オフライン Audio-to-TAB デュアルトラック同期（ダーク）" /><br /><sub>オフライン Audio-to-TAB</sub></td>
     </tr>
   </table>
   <p><strong>ライトモード一覧</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="コード探索（ライト）" /><br /><sub>コード探索</sub></td>
-      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="和声・五度圏（ライト）" /><br /><sub>和声・五度圏</sub></td>
-      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="移調・カポ（ライト）" /><br /><sub>移調・カポ</sub></td>
+      <td align="center"><img src="websize/assets/images/chords-light.webp" width="200" alt="コード探索（ライト）" /><br /><sub>コード探索</sub></td>
+      <td align="center"><img src="websize/assets/images/harmony-light.webp" width="200" alt="和声・五度圏（ライト）" /><br /><sub>和声・五度圏</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-light.webp" width="200" alt="移調・カポ（ライト）" /><br /><sub>移調・カポ</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="進行・タブ譜ラボ（ライト）" /><br /><sub>進行・タブ譜ラボ</sub></td>
-      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="タブ譜・数字譜エディタ（ライト）" /><br /><sub>タブ譜・数字譜</sub></td>
-      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="オフライン Audio-to-TAB デュアルトラック同期（ライト）" /><br /><sub>オフライン Audio-to-TAB</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-light.webp" width="200" alt="進行・タブ譜ラボ（ライト）" /><br /><sub>進行・タブ譜ラボ</sub></td>
+      <td align="center"><img src="websize/assets/images/tab-light.webp" width="200" alt="タブ譜・数字譜エディタ（ライト）" /><br /><sub>タブ譜・数字譜</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-light.webp" width="200" alt="オフライン Audio-to-TAB デュアルトラック同期（ライト）" /><br /><sub>オフライン Audio-to-TAB</sub></td>
     </tr>
   </table>
 </details>

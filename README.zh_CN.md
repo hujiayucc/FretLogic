@@ -31,15 +31,15 @@
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="和弦探索（深色）" /><br /><sub>和弦探索</sub></td>
-    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="和声与五度圈（深色）" /><br /><sub>和声与五度圈</sub></td>
-    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="六线谱与简谱编辑（深色）" /><br /><sub>六线谱与简谱</sub></td>
+    <td align="center"><img src="websize/assets/images/chords-dark.webp" width="190" alt="和弦探索（深色）" /><br /><sub>和弦探索</sub></td>
+    <td align="center"><img src="websize/assets/images/harmony-dark.webp" width="190" alt="和声与五度圈（深色）" /><br /><sub>和声与五度圈</sub></td>
+    <td align="center"><img src="websize/assets/images/tab-dark.webp" width="190" alt="六线谱与简谱编辑（深色）" /><br /><sub>六线谱与简谱</sub></td>
     <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="离线听曲扒谱双轨同步实机演示（深色）" /><br /><sub>听曲扒谱双轨演示</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>▶ 观看 69 秒完整有声实机演示（原曲 + 吉他合成双轨同步）：<a href="https://fretlogic.hujiayucc.cn/#demo">官网在线试听</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">深色 MP4</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">浅色 MP4</a></sub>
+  <sub>▶ 观看 69 秒完整有声实机演示（原曲 + 吉他合成双轨同步）：<a href="https://fretlogic.hujiayucc.cn/#demo">官网在线试听</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-dark.mp4">深色 MP4</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-light.mp4">浅色 MP4</a></sub>
 </p>
 
 <details>
@@ -48,22 +48,22 @@
   <p><strong>更多深色模式页面</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="移调与变调夹（深色）" /><br /><sub>移调与变调夹</sub></td>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="进行与谱面实验室（深色）" /><br /><sub>进行与谱面实验室</sub></td>
-      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="离线听曲扒谱与波形双轨同步（深色）" /><br /><sub>离线听曲扒谱</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-dark.webp" width="200" alt="移调与变调夹（深色）" /><br /><sub>移调与变调夹</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-dark.webp" width="200" alt="进行与谱面实验室（深色）" /><br /><sub>进行与谱面实验室</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-dark.webp" width="200" alt="离线听曲扒谱与波形双轨同步（深色）" /><br /><sub>离线听曲扒谱</sub></td>
     </tr>
   </table>
   <p><strong>浅色模式完整预览</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="和弦探索（浅色）" /><br /><sub>和弦探索</sub></td>
-      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="和声与五度圈（浅色）" /><br /><sub>和声与五度圈</sub></td>
-      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="移调与变调夹（浅色）" /><br /><sub>移调与变调夹</sub></td>
+      <td align="center"><img src="websize/assets/images/chords-light.webp" width="200" alt="和弦探索（浅色）" /><br /><sub>和弦探索</sub></td>
+      <td align="center"><img src="websize/assets/images/harmony-light.webp" width="200" alt="和声与五度圈（浅色）" /><br /><sub>和声与五度圈</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-light.webp" width="200" alt="移调与变调夹（浅色）" /><br /><sub>移调与变调夹</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="进行与谱面实验室（浅色）" /><br /><sub>进行与谱面实验室</sub></td>
-      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="六线谱与简谱编辑（浅色）" /><br /><sub>六线谱与简谱</sub></td>
-      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="离线听曲扒谱与波形双轨同步（浅色）" /><br /><sub>离线听曲扒谱</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-light.webp" width="200" alt="进行与谱面实验室（浅色）" /><br /><sub>进行与谱面实验室</sub></td>
+      <td align="center"><img src="websize/assets/images/tab-light.webp" width="200" alt="六线谱与简谱编辑（浅色）" /><br /><sub>六线谱与简谱</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-light.webp" width="200" alt="离线听曲扒谱与波形双轨同步（浅色）" /><br /><sub>离线听曲扒谱</sub></td>
     </tr>
   </table>
 </details>

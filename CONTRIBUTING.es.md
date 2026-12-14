@@ -113,7 +113,7 @@ python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
 Si modificas `websize/`:
 - Valida la sintaxis con `node --check websize/js/app.js`.
 - Mantén todas las claves sincronizadas entre `en`, `zh-CN`, `zh-TW`, `ja`, `es` y `ko` en `websize/js/app.js` y `websize/index.html`.
-- Si agregas nuevos caracteres CJK al sitio, regenera los subconjuntos de fuentes en `websize/fonts/` con `python3 -B scripts/subset_web_fonts.py`, verifica la cobertura con `python3 -B scripts/verify_web_fonts.py` (instalando `scripts/web_fonts_requirements.txt`) y conserva `websize/fonts/OFL.txt`.
+- Si agregas nuevos caracteres CJK al sitio, regenera los subconjuntos de fuentes en `websize/assets/fonts/` con `python3 -B scripts/subset_web_fonts.py`, verifica la cobertura con `python3 -B scripts/verify_web_fonts.py` (instalando `scripts/web_fonts_requirements.txt`) y conserva `websize/assets/fonts/OFL.txt`.
 - No edites manualmente los hashes en `websize/latest.json` salvo corrección explícita; el flujo de publicación por tags los actualiza automáticamente.
 
 ---

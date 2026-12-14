@@ -113,7 +113,7 @@ python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
 若改动涉及静态官网 `websize/`：
 - 使用 `node --check websize/js/app.js` 检查脚本语法。
 - 确保 `websize/js/app.js` 与 `websize/index.html` 中 `zh-CN`、`zh-TW`、`en`、`ja`、`es`、`ko` 六语词条键一致。
-- 若页面文案新增了 CJK 字符，请运行 `python3 -B scripts/subset_web_fonts.py` 重新生成 `websize/fonts/` 字体子集，安装 `scripts/web_fonts_requirements.txt` 后运行 `python3 -B scripts/verify_web_fonts.py` 校验字形覆盖，并保留 `websize/fonts/OFL.txt`。
+- 若页面文案新增了 CJK 字符，请运行 `python3 -B scripts/subset_web_fonts.py` 重新生成 `websize/assets/fonts/` 字体子集，安装 `scripts/web_fonts_requirements.txt` 后运行 `python3 -B scripts/verify_web_fonts.py` 校验字形覆盖，并保留 `websize/assets/fonts/OFL.txt`。
 - 非必要请勿手动改动 `websize/latest.json` 中的发布哈希；正式发版时由 CI 自动生成并回写。
 
 ---

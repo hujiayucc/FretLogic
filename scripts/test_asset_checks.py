@@ -1,6 +1,7 @@
 """Regression cases for the packaged license and website font checks."""
 from io import BytesIO
 import json
+import re
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -30,20 +31,53 @@ class AssetChecks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, key):
                     check_apk(apk, sources)
 
-    def test_new_chinese_character_reports_all_four_affected_weights(self):
+
+class WebAssetChecks(unittest.TestCase):
+    def test_localized_heading_reports_the_affected_font_and_translation(self):
         with TemporaryDirectory() as tmp:
             web = Path(tmp)
-            shutil.copytree(WEB / "fonts", web / "fonts")
+            shutil.copytree(WEB / "assets/fonts", web / "assets/fonts")
+            shutil.copytree(WEB / "assets/css", web / "assets/css")
             shutil.copy(WEB / "index.html", web)
-            (web / "js").mkdir()
-            js = (WEB / "js/app.js").read_text(encoding="utf-8")
-            (web / "js/app.js").write_text(js.replace('"k24": "', '"k24": "𠀀', 1), encoding="utf-8")
-            problems = check(web)
-            self.assertEqual(len(problems), 4)
-            for problem in problems:
-                self.assertIn("-sc-", problem)
-                self.assertIn("[zh-CN/k24]", problem)
-                self.assertIn("U+20000", problem)
+            (web / "assets/js").mkdir()
+            js = (WEB / "assets/js/locales.js").read_text(encoding="utf-8")
+            path = web / "assets/js/locales.js"
+            for lang, filename in (("zh-CN", "song.woff"), ("ja", "jp-400.woff2"), ("ko", "kr-400.woff2")):
+                with self.subTest(lang=lang):
+                    start = js.index(f'"{lang}":')
+                    path.write_text(js[:start] + js[start:].replace('"tag": "', '"tag": "𠀀', 1), encoding="utf-8")
+                    problems = check(web)
+                    self.assertEqual(len(problems), 1)
+                    self.assertIn(filename, problems[0])
+                    self.assertIn(f"[{lang}/tag]", problems[0])
+                    self.assertIn("U+20000", problems[0])
+            path.write_text(js.replace('"dm_copy":', '"dm_missing":', 1), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "dm_copy"):
+                check(web)
+
+    def test_assets_resolve_relative_to_the_pages_project(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        for url in re.findall(r'(?:src|href)="([^"]+)"', html):
+            if not url.startswith(("#", "https://", "mailto:")):
+                self.assertTrue((WEB / url).is_file(), url)
+        css = WEB / "assets/css/style.css"
+        for url in re.findall(r"""url\(['"]?([^'")]+)""", css.read_text(encoding="utf-8")):
+            path = (css.parent / url).resolve()
+            self.assertTrue(path.is_relative_to(WEB) and path.is_file(), url)
+        for script in (WEB / "assets/js").glob("*.js"):
+            self.assertNotRegex(script.read_text(encoding="utf-8"), r"""['"]/assets/""")
+        for theme in ("dark", "light"):
+            for shot in ("chords", "harmony", "transpose", "progression", "tab", "transcribe"):
+                self.assertTrue((WEB / f"assets/images/{shot}-{theme}.webp").is_file())
+            self.assertTrue((WEB / f"assets/videos/audio-to-tab-{theme}.mp4").is_file())
+
+    def test_readme_screenshots_and_videos_exist(self):
+        for readme in WEB.parent.glob("README*.md"):
+            text = readme.read_text(encoding="utf-8")
+            for url in re.findall(r'src="(websize/[^"]+)"', text):
+                self.assertTrue((WEB.parent / url).is_file(), f"{readme.name}: {url}")
+            for url in re.findall(r'href="https://fretlogic\.hujiayucc\.cn/([^"]+\.mp4)"', text):
+                self.assertTrue((WEB / url).is_file(), f"{readme.name}: {url}")
 
 
 if __name__ == "__main__":

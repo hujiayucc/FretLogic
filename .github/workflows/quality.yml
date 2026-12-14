@@ -29,7 +29,7 @@ jobs:
       - name: Check translations and website
         run: |
           python3 -B scripts/verify_i18n.py
-          node --check websize/js/app.js
+          for file in websize/assets/js/*.js; do node --check "$file"; done
           python3 -B scripts/verify_audio_licenses.py
           python3 -m pip install -r scripts/web_fonts_requirements.txt
           python3 -B scripts/verify_web_fonts.py

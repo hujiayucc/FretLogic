@@ -83,7 +83,7 @@ FretLogic/
      - `values-es/strings.xml` (`es`)
      - `values-ko/strings.xml` (`ko`)
    - Always run `python3 -B scripts/verify_i18n.py` after touching string resources.
-   - Root documentation (`README*.md`, `CONTRIBUTING*.md`) and `websize/js/app.js` also maintain 6-locale parity. If new CJK characters are added to `websize/`, regenerate the subsetted WOFF2 fonts in `websize/fonts/` with `python3 -B scripts/subset_web_fonts.py`, verify glyph coverage with `python3 -B scripts/verify_web_fonts.py` (dependencies in `scripts/web_fonts_requirements.txt`), and preserve `websize/fonts/OFL.txt`.
+   - Root documentation (`README*.md`, `CONTRIBUTING*.md`) and `websize/js/app.js` also maintain 6-locale parity. If new CJK characters are added to `websize/`, regenerate the subsetted WOFF2 fonts in `websize/assets/fonts/` with `python3 -B scripts/subset_web_fonts.py`, verify glyph coverage with `python3 -B scripts/verify_web_fonts.py` (dependencies in `scripts/web_fonts_requirements.txt`), and preserve `websize/assets/fonts/OFL.txt`.
 3. **Zero Warnings & Modern Compose / Material 3 APIs**:
    - Keep **0 Kotlin compiler warnings** and **0 Android Lint issues** across all 4 Android modules (`:app`, `:core:audio`, `:core:score`, `:core:transcribe`), as enforced by `.github/workflows/quality.yml`.
    - Follow Compose 1.13 / Material 3 1.5 conventions already adopted in `:app`: use `FretSlider` (`SliderState`), `OutlinedSecureTextField`, `BasicTextField(state)`, and `LocalResources.current` instead of deprecated APIs.

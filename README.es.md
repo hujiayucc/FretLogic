@@ -31,15 +31,15 @@
 
 <table>
   <tr>
-    <td align="center"><img src="websize/images/chords-dark.webp" width="190" alt="Explorador de acordes (Oscuro)" /><br /><sub>Explorador de acordes</sub></td>
-    <td align="center"><img src="websize/images/harmony-dark.webp" width="190" alt="Armonía y círculo de quintas (Oscuro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
-    <td align="center"><img src="websize/images/tab-dark.webp" width="190" alt="TAB y notación numérica (Oscuro)" /><br /><sub>TAB y notación numérica</sub></td>
+    <td align="center"><img src="websize/assets/images/chords-dark.webp" width="190" alt="Explorador de acordes (Oscuro)" /><br /><sub>Explorador de acordes</sub></td>
+    <td align="center"><img src="websize/assets/images/harmony-dark.webp" width="190" alt="Armonía y círculo de quintas (Oscuro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
+    <td align="center"><img src="websize/assets/images/tab-dark.webp" width="190" alt="TAB y notación numérica (Oscuro)" /><br /><sub>TAB y notación numérica</sub></td>
     <td align="center"><img src="docs/assets/audio-to-tab-demo.webp" width="190" alt="Demo de reproducción dual Audio-to-TAB (Oscuro)" /><br /><sub>Demo Audio-to-TAB dual</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>▶ Ver demo completo de 69 s con audio (pista original + guitarra sintetizada): <a href="https://fretlogic.hujiayucc.cn/#demo">Reproductor del sitio oficial</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-dark.mp4">MP4 Oscuro</a> · <a href="https://fretlogic.hujiayucc.cn/videos/audio-to-tab-light.mp4">MP4 Claro</a></sub>
+  <sub>▶ Ver demo completo de 69 s con audio (pista original + guitarra sintetizada): <a href="https://fretlogic.hujiayucc.cn/#demo">Reproductor del sitio oficial</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-dark.mp4">MP4 Oscuro</a> · <a href="https://fretlogic.hujiayucc.cn/assets/videos/audio-to-tab-light.mp4">MP4 Claro</a></sub>
 </p>
 
 <details>
@@ -48,22 +48,22 @@
   <p><strong>Más pantallas en modo oscuro</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/transpose-dark.webp" width="200" alt="Transposición y capo (Oscuro)" /><br /><sub>Transposición y capo</sub></td>
-      <td align="center"><img src="websize/images/progression-dark.webp" width="200" alt="Progresiones y tablatura (Oscuro)" /><br /><sub>Progresiones y tablatura</sub></td>
-      <td align="center"><img src="websize/images/transcribe-dark.webp" width="200" alt="Audio-to-TAB local con sincronización dual (Oscuro)" /><br /><sub>Audio-to-TAB local</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-dark.webp" width="200" alt="Transposición y capo (Oscuro)" /><br /><sub>Transposición y capo</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-dark.webp" width="200" alt="Progresiones y tablatura (Oscuro)" /><br /><sub>Progresiones y tablatura</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-dark.webp" width="200" alt="Audio-to-TAB local con sincronización dual (Oscuro)" /><br /><sub>Audio-to-TAB local</sub></td>
     </tr>
   </table>
   <p><strong>Galería en modo claro</strong></p>
   <table>
     <tr>
-      <td align="center"><img src="websize/images/chords-light.webp" width="200" alt="Explorador de acordes (Claro)" /><br /><sub>Explorador de acordes</sub></td>
-      <td align="center"><img src="websize/images/harmony-light.webp" width="200" alt="Armonía y círculo de quintas (Claro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
-      <td align="center"><img src="websize/images/transpose-light.webp" width="200" alt="Transposición y capo (Claro)" /><br /><sub>Transposición y capo</sub></td>
+      <td align="center"><img src="websize/assets/images/chords-light.webp" width="200" alt="Explorador de acordes (Claro)" /><br /><sub>Explorador de acordes</sub></td>
+      <td align="center"><img src="websize/assets/images/harmony-light.webp" width="200" alt="Armonía y círculo de quintas (Claro)" /><br /><sub>Armonía y círculo de quintas</sub></td>
+      <td align="center"><img src="websize/assets/images/transpose-light.webp" width="200" alt="Transposición y capo (Claro)" /><br /><sub>Transposición y capo</sub></td>
     </tr>
     <tr>
-      <td align="center"><img src="websize/images/progression-light.webp" width="200" alt="Progresiones y tablatura (Claro)" /><br /><sub>Progresiones y tablatura</sub></td>
-      <td align="center"><img src="websize/images/tab-light.webp" width="200" alt="TAB y notación numérica (Claro)" /><br /><sub>TAB y notación numérica</sub></td>
-      <td align="center"><img src="websize/images/transcribe-light.webp" width="200" alt="Audio-to-TAB local con sincronización dual (Claro)" /><br /><sub>Audio-to-TAB local</sub></td>
+      <td align="center"><img src="websize/assets/images/progression-light.webp" width="200" alt="Progresiones y tablatura (Claro)" /><br /><sub>Progresiones y tablatura</sub></td>
+      <td align="center"><img src="websize/assets/images/tab-light.webp" width="200" alt="TAB y notación numérica (Claro)" /><br /><sub>TAB y notación numérica</sub></td>
+      <td align="center"><img src="websize/assets/images/transcribe-light.webp" width="200" alt="Audio-to-TAB local con sincronización dual (Claro)" /><br /><sub>Audio-to-TAB local</sub></td>
     </tr>
   </table>
 </details>

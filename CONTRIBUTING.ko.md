@@ -113,7 +113,7 @@ python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
 `websize/`를 수정한 경우:
 - `node --check websize/js/app.js`로 JS 문법 오류가 없는지 확인하세요.
 - `websize/js/app.js`와 `websize/index.html`에서 `en`, `zh-CN`, `zh-TW`, `ja`, `es`, `ko` 키가 모두 일치하는지 확인하세요.
-- 새 CJK/한글 문자가 추가되면 `scripts/web_fonts_requirements.txt`를 설치한 뒤 `python3 -B scripts/subset_web_fonts.py`로 `websize/fonts/` 서브셋 글꼴을 재생성하고 `python3 -B scripts/verify_web_fonts.py`로 글리프 누락 여부를 검증하며 `websize/fonts/OFL.txt`를 유지하세요.
+- 새 CJK/한글 문자가 추가되면 `scripts/web_fonts_requirements.txt`를 설치한 뒤 `python3 -B scripts/subset_web_fonts.py`로 `websize/assets/fonts/` 서브셋 글꼴을 재생성하고 `python3 -B scripts/verify_web_fonts.py`로 글리프 누락 여부를 검증하며 `websize/assets/fonts/OFL.txt`를 유지하세요.
 - 매니페스트 해시 복구가 아니라면 `websize/latest.json`을 수동 수정하지 마세요(릴리스 워크플로가 태그 빌드 시 자동 갱신합니다).
 
 ---

@@ -113,7 +113,7 @@ python3 -B scripts/verify_score_exports.py /path/to/musicxml-4.0-schema
 `websize/` を変更する場合：
 - `node --check websize/js/app.js` で JS 構文エラーがないことを確認してください。
 - `websize/js/app.js` と `websize/index.html` の `zh-CN` / `zh-TW` / `en` / `ja` / `es` / `ko` 全言語キー整合性を維持してください。
-- 表示文言に新たな CJK 文字を追加した場合は、`scripts/web_fonts_requirements.txt` を導入のうえ `python3 -B scripts/subset_web_fonts.py` で `websize/fonts/` のサブセットフォントを再生成し、`python3 -B scripts/verify_web_fonts.py` でグリフ網羅を検証し、`websize/fonts/OFL.txt` を保持してください。
+- 表示文言に新たな CJK 文字を追加した場合は、`scripts/web_fonts_requirements.txt` を導入のうえ `python3 -B scripts/subset_web_fonts.py` で `websize/assets/fonts/` のサブセットフォントを再生成し、`python3 -B scripts/verify_web_fonts.py` でグリフ網羅を検証し、`websize/assets/fonts/OFL.txt` を保持してください。
 - リリースマニフェストのハッシュ等を修正する場合を除き、`websize/latest.json` を手動編集しないでください（通常はタグリリース CI が自動更新します）。
 
 ---
