@@ -1,0 +1,104 @@
+{
+  "en": {
+    "highlights": "Refines the guitar workbench with streamlined score editing, zoom, focus & perform modes, a shared playback bar with pause-aware system media controls, live loop-practice tempo adjustments, theme-synced launcher icons derived from the new pick mark, faster cold startup, and a redesigned 6-language website.",
+    "feat": [
+      "**branding** Refresh the Android launcher icon with the new guitar pick mark across 5 screen densities and a dedicated monochrome themed icon, plus 5 theme-synced launcher icon variants (`Liquid Glass`, `Classic`, `Cyber Neon`, `Industrial Mono`, `Dynamic Monet`) that switch automatically via `activity-alias` when saving a theme without changing the package name",
+      "**score** Streamline score editing and reading with inline quick fret entry (stepwise previous/next empty slot navigation and duration switching), pinch & button zoom (`75%`–`200%` with one-tap reset), **Focus mode** and **Perform** mode, adaptive two-column wide layouts with a scrollable tool rail, and triplet beat-grid support across compound time signatures",
+      "**playback** Add a collapsible shared playback bar (previous/next bar skip, pause/resume, stop, and tap-to-return to the active page), engine-level pause/resume transport synced with Android **`MediaSession`** notifications / Music Island, and live next-loop BPM adjustments (`±5 BPM`) with collapsible advanced loop-practice settings",
+      "**workbench** Rename Tab Lab to **Progressions** with bar reordering (move left/right, duplicate, drag-and-drop) and original vs. optimized playback; add recent chords, voicing prev/next navigation, and a string/fret picker in Chords; add modulation-path audition in Harmony; add key comparison, key swap, and chords-only view in Transpose; and organize Settings into inline collapsible sections (including Hi-Fi audio and AI settings)",
+      "**transcribe** Upgrade offline Audio-to-TAB progress and dual-track review with clear staged status updates (queued, reading audio, isolating guitar, detecting notes, mapping rhythm & fingering), background continuation, ready-draft confirmation, and stricter BPM / clip-range validation",
+      "**web** Redesign the 6-language official website with GitHub Pages project-relative assets, responsive layouts, system language/theme following, localized display fonts, upgraded fretboard/gallery/video progress controls, release manifest validation, SHA-256 copy restoration, and automatic GitHub download fallback when OSS is unavailable"
+    ],
+    "perf": [
+      "**app** Shorten cold-start splash waits by dismissing the launch screen as soon as the container and active page are ready and staggering background page preloads (measured median cold-start time to interactive reduced by `2811 ms` / `68.2%`), and pause Liquid Glass backdrop animation while interacting or unfocused"
+    ],
+    "other": [
+      "**docs** Refresh the shared banner and content across all 6 `README` files, adapt website lint/font-subset/asset checks, add startup & multi-window layout verification notes (`docs/verification/StartupAndLayout.md`), and expand UI & unit regression tests"
+    ]
+  },
+  "zh-Hans": {
+    "highlights": "本次更新全面打磨吉他工作台，带来行内快捷录谱、谱面缩放、专注编辑与演奏模式、支持暂停同步的全局播放条与系统媒体控制、循环练习实时调速、全新拨片标识与五套主题同步桌面图标、冷启动提速，以及全面重设计的 6 语言官方网站。",
+    "feat": [
+      "**branding** 启用全新吉他拨片品牌标识（覆盖 5 档屏幕密度与系统主题单色图标），并基于原始 SVG 提供 5 套主题专属桌面图标（液态玻璃、经典工作室、赛博霓虹、工业单色、动态莫奈），保存主题时通过 `activity-alias` 自动切换图标且包名不变",
+      "**score** 全面优化看谱与编谱体验：新增行内快速品格输入（支持连续步进上一/下一空位与时值切换）、双指捏合与按钮缩放（`75%`–`200%` 及一键复位）、**专注编辑**与**演奏模式**、宽屏可滚动左侧工具栏双栏自适应布局，以及复合拍号下的三连音节拍网格支持",
+      "**playback** 新增可折叠全局共享播放条（上一/下一小节跳转、暂停/继续、停止及点击返回播放源页面），音频引擎新增暂停/恢复传输控制并与 Android **`MediaSession`** 通知/音乐岛状态同步；渐进循环练习支持运行中预调下一轮 BPM（`±5 BPM`）并折叠收纳高级参数",
+      "**workbench** 将「Tab Lab」升级为**进行**，支持小节左移/右移、复制、长按拖拽排序与原版/优化对比试听；和弦页新增最近使用、指型前后切换与弦/品选择器；和声页新增**试听完整转调**；转调页新增**再比较一个调**、一键互换调性与纯和弦精简表；设置页按分类内联分组折叠（整合音频/Hi-Fi 与 AI 设置）",
+      "**transcribe** 改进离线音频转谱流程与双轨同步复核：细化分阶段进度提示（等待转谱、读取音频、分离吉他、检测音符、映射节奏与指法），支持**转到后台**继续转谱与新草稿就绪确认，并完善 BPM 与裁剪区间输入校验",
+      "**web** 全面重设计 6 语言官方网站：支持 GitHub Pages 项目相对路径资源、响应式布局、系统语言与主题跟随、本地化标题字体与升级后的交互指板/截图画廊/视频进度展示，增强发布清单校验、恢复 SHA-256 校验和复制并在无 OSS 时自动回退 GitHub 下载"
+    ],
+    "perf": [
+      "**app** 优化冷启动策略：容器与当前页面就绪即退出启动页并错峰预加载其余页面（实测冷启动至可交互中位数缩短 `2811 ms` / `68.2%`）；在交互或窗口失焦时暂停液态玻璃背景流动动画以降低开销"
+    ],
+    "other": [
+      "**docs** 更新 6 语言 `README` 预览横幅与说明，适配官网脚本/字体子集/资源回归测试，新增工作台启动耗时与多尺寸窗口布局验收记录（`docs/verification/StartupAndLayout.md`）并扩展 UI 与单元回归测试"
+    ]
+  },
+  "zh-Hant": {
+    "highlights": "本次更新全面打磨吉他工作台，帶來行內快捷錄譜、譜面縮放、專注編輯與演奏模式、支援暫停同步的全域播放列與系統媒體控制、循環練習即時調速、全新撥片標誌與五套主題同步桌面圖示、冷啟動提速，以及全面重新設計的 6 語言官方網站。",
+    "feat": [
+      "**branding** 啟用全新吉他撥片品牌標誌（涵蓋 5 檔螢幕密度與系統主題單色圖示），並基於原始 SVG 提供 5 套主題專屬桌面圖示（液態玻璃、經典工作室、賽博霓虹、工業單色、動態莫內），儲存主題時透過 `activity-alias` 自動切換圖示且套件名稱不變",
+      "**score** 全面最佳化看譜與編譜體驗：新增行內快速品格輸入（支援連續步進上一/下一空位與時值切換）、雙指縮放與按鈕縮放（`75%`–`200%` 及一鍵重設）、**專注編輯**與**演奏模式**、寬螢幕可捲動左側工具列雙欄自適應版面，以及複合拍號下的三連音節拍格線支援",
+      "**playback** 新增可摺疊全域共享播放列（上一/下一小節跳轉、暫停/繼續、停止及點擊返回播放來源頁面），音訊引擎新增暫停/恢復傳輸控制並與 Android **`MediaSession`** 通知/音樂島狀態同步；漸進循環練習支援執行中預調下一輪 BPM（`±5 BPM`）並摺疊收納進階參數",
+      "**workbench** 將「Tab Lab」升級為**進行**，支援小節左移/右移、複製、長按拖曳排序與原版/最佳化對比試聽；和弦頁新增最近使用、指型前後切換與弦/品選擇器；和聲頁新增**試聽完整轉調**；轉調頁新增**再比較一個調**、一鍵互換調性與純和弦精簡表；設定頁依分類內嵌分組摺疊（整合音訊/Hi-Fi 與 AI 設定）",
+      "**transcribe** 改進離線音訊轉譜流程與雙軌同步覆核：細化分階段進度提示（等待轉譜、讀取音訊、分離吉他、偵測音符、對應節奏與指法），支援**在背景執行**繼續轉譜與新草稿就緒確認，並完善 BPM 與裁剪區間輸入驗證",
+      "**web** 全面重新設計 6 語言官方網站：支援 GitHub Pages 專案相對路徑資源、響應式版面、系統語言與主題跟隨、在地化標題字型與升級後的互動指板/截圖藝廊/影片進度顯示，強化發布清單驗證、恢復 SHA-256 校驗碼複製並在無 OSS 時自動回退 GitHub 下載"
+    ],
+    "perf": [
+      "**app** 最佳化冷啟動策略：容器與目前頁面就緒即退出啟動畫面並錯峰預載其餘頁面（實測冷啟動至可互動中位數縮短 `2811 ms` / `68.2%`）；在互動或視窗失焦時暫停液態玻璃背景流動動畫以降低耗能"
+    ],
+    "other": [
+      "**docs** 更新 6 語言 `README` 預覽橫幅與說明，適配官網腳本/字型子集/資源回歸測試，新增工作台啟動耗時與多尺寸視窗版面驗收紀錄（`docs/verification/StartupAndLayout.md`）並擴展 UI 與單元回歸測試"
+    ]
+  },
+  "ja": {
+    "highlights": "ギターワークベンチ全体を磨き上げ、インライン迅速入力・譜面ズーム・集中/演奏モード、一時停止対応の共通再生バーとシステムメディア連携、ループ練習中のリアルタイム BPM 調整、新ピックロゴとテーマ連動アプリアイコン、コールドスタート高速化、刷新された 6 言語公式サイトをお届けします。",
+    "feat": [
+      "**branding** 新しいギターピックマークを 5 段階の画面密度およびテーマアイコン用モノクロ版に適用。さらにオリジナル SVG から生成した 5 種のテーマ別アプリアイコン（`Liquid Glass` / `Classic` / `Cyber Neon` / `Industrial Mono` / `Dynamic Monet`）を追加し、パッケージ名を変えずにテーマ保存時に `activity-alias` で自動切替",
+      "**score** 譜面編集・閲覧を大幅に改善：空き位置へ連続移動しながら音価も切り替えられるインライン迅速フレット入力、ピンチ＆ボタンズーム（`75%`–`200%`・ワンタップリセット）、**集中モード**・**演奏モード**、大画面向けのスクロール可能な左ツールバー 2 カラム構成、複合拍子における 3 連符拍グリッドに対応",
+      "**playback** 折りたたみ式の共通再生バー（前後小節スキップ、一時停止/再開、停止、再生元ページへの復帰）を追加し、オーディオエンジンの一時停止/再開制御を Android **`MediaSession`** 通知・ミュージックアイランドと同期。段階的ループ練習では再生中に次ループの BPM を調整（`±5 BPM`）でき、詳細設定を折りたたみ整理",
+      "**workbench** タブラボを**進行**へ刷新し、小節の左右移動・複製・ドラッグ並べ替えとオリジナル/最適化版の聴き比べに対応。コード画面に履歴・ポジション前後切替・弦/フレット選択を追加、和声画面に**転調を通して再生**を追加、移調画面に**別の調も比較**・調の入れ替え・コードのみ表示を追加し、設定画面をカテゴリ別のインライン折りたたみ構成（Hi-Fi・AI 設定含む）へ整理",
+      "**transcribe** オフライン音声→TAB の進捗表示とデュアルトラック同期レビューを強化：待機・音声読込・ギター分離・音符検出・リズム/運指マッピングの段階別ステータス、**バックグラウンドで続行**、採譜完了時の下書き確認、BPM・区間範囲バリデーションを改善",
+      "**web** 6 言語公式サイトを全面刷新：GitHub Pages プロジェクト相対パス対応、レスポンシブ設計、システム言語/テーマ連動、多言語見出しフォント、改良されたインタラクティブ指板・ギャラリー・動画進捗表示、リリース情報の検証、SHA-256 コピー復元、OSS 未設定時の GitHub 自動フォールバックを実装"
+    ],
+    "perf": [
+      "**app** コンテナと現在のページが準備でき次第スプラッシュを終了し他ページを時間差プリロードする方式へ改善（実測のコールドスタート操作可能時間中央値を `2811 ms` / `68.2%` 短縮）。操作中や非フォーカス時は Liquid Glass 背景アニメーションを一時停止して描画負荷を軽減"
+    ],
+    "other": [
+      "**docs** 6 言語の `README` バナー・記載を更新し、公式サイト検証・フォントサブセット・アセット回帰テストを新構成へ適合。起動時間・マルチウィンドウレイアウト検証記録（`docs/verification/StartupAndLayout.md`）を追加し、UI および単体回帰テストを拡充"
+    ]
+  },
+  "es": {
+    "highlights": "Perfecciona el banco de trabajo de guitarra con edición rápida en línea, zoom de partituras, modos Concentración e Interpretar, barra de reproducción compartida con pausa sincronizada en el sistema, ajuste de BPM en vivo durante el bucle, iconos del lanzador sincronizados con el tema, arranque en frío más rápido y sitio web de 6 idiomas rediseñado.",
+    "feat": [
+      "**branding** Renueva el icono de Android con el nuevo emblema de púa en 5 densidades de pantalla más icono monocromo temático, y añade 5 iconos de lanzador sincronizados con cada tema (`Liquid Glass`, `Classic`, `Cyber Neon`, `Industrial Mono`, `Dynamic Monet`) que cambian automáticamente mediante `activity-alias` al guardar el tema sin alterar el nombre del paquete",
+      "**score** Agiliza la edición y lectura de partituras con entrada rápida de trastes en línea (avance al espacio vacío anterior/siguiente y cambio de duración), zoom con pellizco y botones (`75%`–`200%` con reinicio rápido), **Modo concentración** y modo **Interpretar**, diseño adaptable en dos columnas con barra lateral desplazable en pantallas grandes y cuadrícula de tresillos en compases compuestos",
+      "**playback** Incorpora una barra de reproducción compartida plegable (salto de compás anterior/siguiente, pausa/reanudar, detener y volver a la página activa), transporte con pausa/reanudación sincronizado con las notificaciones **`MediaSession`** / Isla Musical de Android, y ajuste en vivo del BPM de la siguiente vuelta (`±5 BPM`) con opciones avanzadas plegables en la práctica en bucle",
+      "**workbench** Renombra Tab Lab a **Progresiones** con reordenación de compases (mover izquierda/derecha, duplicar, arrastrar y soltar) y comparación original/optimizada; añade historial reciente, navegación entre digitaciones y selector de cuerda/traste en Acordes; escucha de ruta de modulación en Armonía; comparación de otra tonalidad, intercambio de tonalidades y vista compacta en Transponer; y agrupa Ajustes en secciones desplegables en línea (incluidos Hi-Fi e IA)",
+      "**transcribe** Mejora el progreso de audio a tablatura sin conexión y la revisión de doble pista con estados por etapa (en espera, lectura de audio, aislamiento de guitarra, detección de notas, mapeo de ritmo y digitación), opción **Continuar en segundo plano**, confirmación al abrir nuevos borradores y validación estricta de BPM y rango de recorte",
+      "**web** Rediseña el sitio web oficial en 6 idiomas con rutas relativas para GitHub Pages, diseño adaptable, seguimiento del idioma y tema del sistema, tipografías de títulos localizadas, diapasón/galería/progreso de vídeo mejorados, validación de lanzamientos, copia de SHA-256 restaurada y respaldo automático a GitHub cuando no hay OSS"
+    ],
+    "perf": [
+      "**app** Reduce la espera del arranque en frío cerrando la pantalla inicial en cuanto el contenedor y la página activa están listos y precargando el resto de páginas de forma escalonada (mediana hasta interactividad reducida en `2811 ms` / `68.2%`), y pausa la animación de fondo Liquid Glass durante interacciones o al perder el foco"
+    ],
+    "other": [
+      "**docs** Actualiza el banner compartido y los 6 `README`, adapta las pruebas de JavaScript, subconjuntos de fuentes y recursos del sitio web, añade notas de verificación de arranque y diseño multiventana (`docs/verification/StartupAndLayout.md`) y amplía las pruebas de regresión unitarias y de interfaz"
+    ]
+  },
+  "ko": {
+    "highlights": "기타 워크벤치를 전반적으로 다듬어 인라인 빠른 프렛 입력, 악보 확대/축소, 집중·연주 모드, 일시정지를 지원하는 공용 재생 바 및 시스템 미디어 연동, 루프 연습 중 실시간 BPM 조정, 새 피크 로고와 테마 연동 런처 아이콘, 콜드 스타트 단축, 전면 개편된 6개 언어 공식 웹사이트를 제공합니다.",
+    "feat": [
+      "**branding** 새 기타 피크 마크를 5단계 화면 밀도와 테마 아이콘용 단색 아이콘에 적용하고, 원본 SVG 기반 5종 테마 연동 런처 아이콘(`Liquid Glass`, `Classic`, `Cyber Neon`, `Industrial Mono`, `Dynamic Monet`)을 추가해 패키지명 변경 없이 테마 저장 시 `activity-alias`로 자동 전환",
+      "**score** 악보 편집·열람 흐름 개선: 빈 칸 앞/뒤 연속 이동과 음가 전환을 지원하는 인라인 빠른 프렛 입력, 핀치·버튼 확대/축소(`75%`–`200%` 및 원탭 초기화), **집중 모드** 및 **연주 모드**, 대화면용 스크롤 가능 좌측 도구 모음 2단 레이아웃, 복합 박자 셋잇단음표 박자 그리드 지원",
+      "**playback** 접이식 공용 재생 제어 바(이전/다음 마디 이동, 일시정지/재개, 정지, 재생 원본 페이지 복귀)를 추가하고 오디오 엔진의 일시정지/재개 상태를 Android **`MediaSession`** 알림/뮤직 아일랜드와 동기화. 점진적 루프 연습에서는 실행 중 다음 루프 BPM 조정(`±5 BPM`) 및 고급 설정 접기 지원",
+      "**workbench** 타브 랩을 **진행**으로 개편해 마디 좌/우 이동·복제·드래그 정렬 및 원본/최적화 비교 재생을 지원하고, 코드 화면에 최근 기록·포지션 이전/다음 탐색·줄/프렛 선택기, 화성 화면에 **전조 전체 듣기**, 조옮김 화면에 **다른 조 비교**·조 맞바꾸기·코드만 보기를 추가했으며 설정 화면을 카테고리별 인라인 접이식 섹션(Hi-Fi·AI 설정 포함)으로 정리",
+      "**transcribe** 오프라인 오디오→타브 진행 표시와 듀얼 트랙 검토 개선: 단계별 상태 안내(대기, 오디오 읽기, 기타 분리, 음표 감지, 리듬·운지 매핑), **백그라운드에서 계속** 실행, 채보 초안 준비 완료 확인 및 BPM/구간 범위 검증 강화",
+      "**web** 6개 언어 공식 웹사이트 전면 개편: GitHub Pages 프로젝트 상대 경로 리소스, 반응형 레이아웃, 시스템 언어·테마 연동, 다국어 제목 글꼴, 개선된 인터랙티브 지판·갤러리·동영상 진행 표시, 릴리스 매니페스트 검증, SHA-256 복사 복구 및 OSS 미구성 시 GitHub 자동 폴백 지원"
+    ],
+    "perf": [
+      "**app** 컨테이너와 현재 페이지가 준비되면 즉시 시작 화면을 닫고 나머지 페이지를 순차 사전 로드해 콜드 스타트 대기 시간을 크게 단축(실측 상호작용 가능 시간 중앙값 `2811 ms` / `68.2%` 감소)했으며, 상호작용 중이거나 포커스가 없을 때 Liquid Glass 배경 애니메이션을 일시 정지"
+    ],
+    "other": [
+      "**docs** 6개 언어 `README` 배너 및 내용을 갱신하고 새 웹사이트 구조에 맞춰 스크립트·글꼴 서브셋·리소스 회귀 테스트를 업데이트했으며, 시작 시간 및 다중 창 레이아웃 검증 기록(`docs/verification/StartupAndLayout.md`) 추가 및 UI/단위 회귀 테스트 확충"
+    ]
+  }
+}
