@@ -1,8 +1,7 @@
 package com.hujiayucc.fretlogic.ui.settings
 
+import androidx.activity.compose.BackHandler
 import android.content.Intent
-import androidx.core.net.toUri
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,10 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -24,19 +23,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
+import androidx.core.net.toUri
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.score.ScoreApiConfig
@@ -44,17 +46,41 @@ import com.hujiayucc.fretlogic.core.score.ScoreApiPreset
 import com.hujiayucc.fretlogic.core.score.ScorePlan
 import com.hujiayucc.fretlogic.core.score.authorizeOpenRouter
 import com.hujiayucc.fretlogic.core.score.fetchScoreModels
+import com.hujiayucc.fretlogic.ui.shared.Disclosure
+import com.hujiayucc.fretlogic.ui.shared.WorkbenchSwitch
 import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
 import com.hujiayucc.fretlogic.ui.theme.LocalFretLogicTheme
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
+
+@Composable
+internal fun ScoreApiSettings(container: AppContainer) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    ScoreApiSettings(container, open, enabled = true) { open = it }
+}
+
+@Composable
+internal fun ScoreApiSettings(
+    container: AppContainer, open: Boolean, enabled: Boolean, onOpenChange: (Boolean) -> Unit
+) {
+    var saving by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    fun setOpen(expanded: Boolean) {
+        if (!expanded) focus.clearFocus()
+        onOpenChange(expanded)
+    }
+    BackHandler(enabled = open) { if (!saving) setOpen(false) }
+    Disclosure(stringResource(R.string.ai_settings), open, ::setOpen, enabled = enabled && !saving) {
+        ScoreApiForm(container, onSaving = { saving = it }, close = { setOpen(false) })
+    }
+}
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun ScoreApiSettingsDialog(container: AppContainer, dismiss: () -> Unit) {
+private fun ScoreApiForm(container: AppContainer, onSaving: (Boolean) -> Unit, close: () -> Unit) {
     val store = container.scoreApiStore
     val context = LocalContext.current
     val returnMessage = stringResource(R.string.ai_plan_return)
@@ -149,20 +175,23 @@ internal fun ScoreApiSettingsDialog(container: AppContainer, dismiss: () -> Unit
     }
     fun persist(clear: Boolean) {
         busy = true
+        onSaving(true)
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { if (clear) store.clear() else store.save(config) }
-                dismiss()
+                close()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 error = true
             } finally {
                 busy = false
+                onSaving(false)
             }
         }
     }
     fun loadModels() {
+        welcome = false
         fetchingModels = true
         modelError = false
         modelMenuOpen = false
@@ -194,325 +223,309 @@ internal fun ScoreApiSettingsDialog(container: AppContainer, dismiss: () -> Unit
             }
         }
     }
-    if (welcome) {
-        fun continueSetup() {
-            welcome = false
-            loadModels()
+    fun switchTo(provider: ScorePlan?, chat: Boolean = false) {
+        if (provider == plan && subscription == chat) return
+        when {
+            plan != null -> planModels[plan] = model
+            subscription -> planModel = model
+            else -> apiModel = model
         }
-        AlertDialog(
-            onDismissRequest = ::continueSetup,
-            title = { Text("ChatGPT") },
-            text = { Text(stringResource(R.string.ai_plan_welcome)) },
-            confirmButton = { TextButton(::continueSetup) { Text(stringResource(R.string.label_done)) } }
-        )
+        subscription = chat
+        selectedPlan = provider
+        model = when {
+            provider != null -> planModels[provider] ?: profiles[provider]?.model.orEmpty()
+            chat -> planModel
+            else -> apiModel
+        }
+        models = emptyList()
+        modelsLoaded = false
+        modelMenuOpen = false
+        modelError = false
+        accountError = 0
     }
-    AlertDialog(onDismissRequest = { if (!busy) dismiss() },
-        title = { Text(stringResource(R.string.ai_settings)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                fun switchTo(provider: ScorePlan?, chat: Boolean = false) {
-                    if (provider == plan && subscription == chat) return
-                    when {
-                        plan != null -> planModels[plan] = model
-                        subscription -> planModel = model
-                        else -> apiModel = model
-                    }
-                    subscription = chat
-                    selectedPlan = provider
-                    model = when {
-                        provider != null -> planModels[provider] ?: profiles[provider]?.model.orEmpty()
-                        chat -> planModel
-                        else -> apiModel
-                    }
-                    models = emptyList()
-                    modelsLoaded = false
-                    modelMenuOpen = false
-                    modelError = false
+    Text(stringResource(R.string.ui_provider), style = MaterialTheme.typography.titleSmall)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(plan == null && !subscription, { switchTo(null) }, { Text("API Key") },
+            enabled = !busy && !fetchingModels)
+        FilterChip(subscription, { switchTo(null, true) }, { Text("ChatGPT") },
+            enabled = !busy && !fetchingModels)
+        ScorePlan.entries.forEach { provider ->
+            FilterChip(plan == provider, { switchTo(provider) }, { Text(provider.label) },
+                modifier = Modifier.testTag("score-plan-${provider.name}"),
+                enabled = !busy && !fetchingModels)
+        }
+    }
+    if (plan != null) {
+        Text(plan.label, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(when (plan) {
+            ScorePlan.COPILOT -> R.string.ai_companion_info
+            ScorePlan.OPENROUTER -> R.string.ai_router_info
+            else -> R.string.ai_provider_info
+        }), style = MaterialTheme.typography.bodySmall)
+        plan.keysUrl?.let { url ->
+            TextButton({
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    accountError = R.string.ai_provider_error
+                }
+            }, enabled = !busy) { Text(url) }
+        }
+        if (plan == ScorePlan.OPENROUTER && planKey.isEmpty()) {
+            if (loginJob != null) {
+                TextButton({ loginJob?.cancel() }) { Text(stringResource(R.string.label_cancel)) }
+            } else {
+                OutlinedButton({
+                    busy = true
                     accountError = 0
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(plan == null && !subscription, { switchTo(null) }, { Text("API Key") },
-                        enabled = !busy && !fetchingModels)
-                    FilterChip(subscription, { switchTo(null, true) }, { Text("ChatGPT") },
-                        enabled = !busy && !fetchingModels)
-                    ScorePlan.entries.forEach { provider ->
-                        FilterChip(plan == provider, { switchTo(provider) }, { Text(provider.label) },
-                            modifier = Modifier.testTag("score-plan-${provider.name}"),
-                            enabled = !busy && !fetchingModels)
-                    }
-                }
-                if (plan != null) {
-                    Text(plan.label, style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(when (plan) {
-                        ScorePlan.COPILOT -> R.string.ai_companion_info
-                        ScorePlan.OPENROUTER -> R.string.ai_router_info
-                        else -> R.string.ai_provider_info
-                    }), style = MaterialTheme.typography.bodySmall)
-                    plan.keysUrl?.let { url ->
-                        TextButton({
-                            try {
+                    loginJob = scope.launch {
+                        try {
+                            val token = authorizeOpenRouter(returnMessage) { url ->
                                 context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                            } catch (_: android.content.ActivityNotFoundException) {
-                                accountError = R.string.ai_provider_error
                             }
-                        }, enabled = !busy) { Text(url) }
-                    }
-                    if (plan == ScorePlan.OPENROUTER && planKey.isEmpty()) {
-                        if (loginJob != null) {
-                            TextButton({ loginJob?.cancel() }) { Text(stringResource(R.string.label_cancel)) }
-                        } else {
-                            OutlinedButton({
-                                busy = true
-                                accountError = 0
-                                loginJob = scope.launch {
-                                    try {
-                                        val token = authorizeOpenRouter(returnMessage) { url ->
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                                        }
-                                        keyState.edit { replace(0, length, token) }
-                                    } catch (cancelled: CancellationException) {
-                                        throw cancelled
-                                    } catch (_: Exception) {
-                                        accountError = R.string.ai_provider_error
-                                    } finally {
-                                        loginJob = null
-                                        busy = false
-                                    }
-                                }
-                            }, enabled = !busy && !fetchingModels) { Text(stringResource(R.string.ai_router_login)) }
+                            keyState.edit { replace(0, length, token) }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            accountError = R.string.ai_provider_error
+                        } finally {
+                            loginJob = null
+                            busy = false
                         }
                     }
-                    if (accountError != 0) Text(stringResource(accountError), color = MaterialTheme.colorScheme.error)
-                } else if (subscription) {
-                    Text(stringResource(R.string.ai_plan_info), Modifier.testTag("score-plan-recovery"), style = MaterialTheme.typography.bodySmall)
-                    if (loginJob != null) {
-                        TextButton({ loginJob?.cancel() }) { Text(stringResource(R.string.label_cancel)) }
-                    } else if (client == null) {
-                        OutlinedButton(onClick = {
-                            busy = true
-                            accountError = 0
-                            loginJob = scope.launch {
-                                try {
-                                    val login = store.chatGpt.signIn(returnMessage) { url ->
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                                    }
-                                    client = login.client
-                                    welcome = login.firstRegistration
-                                    if (!welcome) loadModels()
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    accountError = R.string.ai_plan_login_error
-                                } finally {
-                                    loginJob = null
-                                    busy = false
-                                }
-                            }
-                        }, enabled = !busy && !fetchingModels, modifier = Modifier.testTag("score-plan-login")) {
-                            Text(stringResource(R.string.ai_plan_login))
+                }, enabled = !busy && !fetchingModels) { Text(stringResource(R.string.ai_router_login)) }
+            }
+        }
+        if (accountError != 0) Text(stringResource(accountError), color = MaterialTheme.colorScheme.error)
+    } else if (subscription) {
+        Text(stringResource(R.string.ai_plan_info), Modifier.testTag("score-plan-recovery"), style = MaterialTheme.typography.bodySmall)
+        if (welcome && client != null) {
+            Text(stringResource(R.string.ai_plan_welcome), style = MaterialTheme.typography.bodyMedium)
+            TextButton(::loadModels, enabled = !busy && !fetchingModels) { Text(stringResource(R.string.label_done)) }
+        }
+        if (loginJob != null) {
+            TextButton({ loginJob?.cancel() }) { Text(stringResource(R.string.label_cancel)) }
+        } else if (client == null) {
+            OutlinedButton(onClick = {
+                busy = true
+                accountError = 0
+                loginJob = scope.launch {
+                    try {
+                        val login = store.chatGpt.signIn(returnMessage) { url ->
+                            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                         }
-                    } else {
-                        TextButton(onClick = {
-                            try {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, "https://chatgpt.com/settings/usage".toUri()))
-                            } catch (_: android.content.ActivityNotFoundException) {
-                                accountError = R.string.ai_plan_login_error
-                            }
-                        }, enabled = !busy) { Text(stringResource(R.string.ai_plan_usage)) }
-                        TextButton(onClick = {
-                            busy = true
-                            scope.launch {
-                                try {
-                                    val revoked = withContext(Dispatchers.IO) { store.chatGpt.signOut() }
-                                    client = null
-                                    models = emptyList()
-                                    modelsLoaded = false
-                                    accountError = if (revoked) 0 else R.string.ai_plan_logout_error
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    error = true
-                                } finally {
-                                    busy = false
-                                }
-                            }
-                        }, enabled = !busy && !fetchingModels) { Text(stringResource(R.string.ai_plan_logout)) }
+                        client = login.client
+                        welcome = login.firstRegistration
+                        if (!welcome) loadModels()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        accountError = R.string.ai_plan_login_error
+                    } finally {
+                        loginJob = null
+                        busy = false
                     }
-                    if (accountError != 0) Text(stringResource(accountError), color = MaterialTheme.colorScheme.error)
-                } else {
-                    Text(stringResource(R.string.ai_protocol))
-                    Text(stringResource(R.string.ai_endpoint_help), style = MaterialTheme.typography.bodySmall)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.ai_presets), style = MaterialTheme.typography.labelMedium)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            ScoreApiConfig.presets.forEach { preset ->
-                                val selected = base.trim().trimEnd('/').equals(preset.baseUrl.trimEnd('/'), ignoreCase = true) &&
-                                    apiProtocol == preset.apiProtocol
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = {
-                                        val previousSuggested = ScoreApiConfig.presets.any { it.suggestedModel == model.trim() }
-                                        base = preset.baseUrl
-                                        apiProtocol = preset.apiProtocol
-                                        if (model.isBlank() || previousSuggested) model = preset.suggestedModel
-                                        models = emptyList()
-                                        modelsLoaded = false
-                                        modelMenuOpen = false
-                                        modelError = false
-                                    },
-                                    enabled = !busy && !fetchingModels,
-                                    label = { Text(presetLabel(preset), maxLines = 1) }
-                                )
-                            }
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.ai_protocol_label), style = MaterialTheme.typography.labelMedium)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val protocolOptions = listOf(
-                                ScoreApiConfig.PROTOCOL_AUTO to stringResource(R.string.label_auto),
-                                ScoreApiConfig.PROTOCOL_OPENAI_CHAT to "OpenAI Chat",
-                                ScoreApiConfig.PROTOCOL_OPENAI_RESPONSES to "OpenAI Responses",
-                                ScoreApiConfig.PROTOCOL_ANTHROPIC to "Anthropic Claude",
-                                ScoreApiConfig.PROTOCOL_GEMINI to "Google Gemini"
-                            )
-                            protocolOptions.forEach { (option, label) ->
-                                FilterChip(
-                                    selected = apiProtocol == option,
-                                    onClick = {
-                                        apiProtocol = option
-                                        models = emptyList()
-                                        modelsLoaded = false
-                                        modelMenuOpen = false
-                                        modelError = false
-                                    },
-                                    enabled = !busy && !fetchingModels,
-                                    label = { Text(label, maxLines = 1) }
-                                )
-                            }
-                        }
-                    }
-                    val basePlaceholder = when (apiProtocol) {
-                        ScoreApiConfig.PROTOCOL_ANTHROPIC -> "https://api.anthropic.com"
-                        ScoreApiConfig.PROTOCOL_GEMINI -> "https://generativelanguage.googleapis.com"
-                        ScoreApiConfig.PROTOCOL_OPENAI_RESPONSES -> "https://api.openai.com/v1/responses"
-                        else -> "https://api.openai.com/v1"
-                    }
-                    OutlinedTextField(base, {
-                        base = it
+                }
+            }, enabled = !busy && !fetchingModels, modifier = Modifier.testTag("score-plan-login")) {
+                Text(stringResource(R.string.ai_plan_login))
+            }
+        } else {
+            TextButton(onClick = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, "https://chatgpt.com/settings/usage".toUri()))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    accountError = R.string.ai_plan_login_error
+                }
+            }, enabled = !busy) { Text(stringResource(R.string.ai_plan_usage)) }
+            TextButton(onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val revoked = withContext(Dispatchers.IO) { store.chatGpt.signOut() }
+                        client = null
+                    welcome = false
                         models = emptyList()
                         modelsLoaded = false
-                        modelMenuOpen = false
-                        modelError = false
-                    }, Modifier.fillMaxWidth(), enabled = !busy && !fetchingModels, singleLine = true,
-                        label = { Text(stringResource(R.string.ai_base_url)) },
-                        placeholder = { Text(basePlaceholder) },
-                        supportingText = previewEndpoint?.let { resolved ->
-                            {
-                                Text(
-                                    resolved,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        })
+                        accountError = if (revoked) 0 else R.string.ai_plan_logout_error
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        error = true
+                    } finally {
+                        busy = false
+                    }
                 }
-                if (!subscription) {
-                    OutlinedSecureTextField(
-                        state = keyState,
-                        modifier = Modifier.fillMaxWidth(),
+            }, enabled = !busy && !fetchingModels) { Text(stringResource(R.string.ai_plan_logout)) }
+        }
+        if (accountError != 0) Text(stringResource(accountError), color = MaterialTheme.colorScheme.error)
+    } else {
+        Text(stringResource(R.string.ai_protocol))
+        Text(stringResource(R.string.ai_endpoint_help), style = MaterialTheme.typography.bodySmall)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.ai_presets), style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ScoreApiConfig.presets.forEach { preset ->
+                    val selected = base.trim().trimEnd('/').equals(preset.baseUrl.trimEnd('/'), ignoreCase = true) &&
+                        apiProtocol == preset.apiProtocol
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            val previousSuggested = ScoreApiConfig.presets.any { it.suggestedModel == model.trim() }
+                            base = preset.baseUrl
+                            apiProtocol = preset.apiProtocol
+                            if (model.isBlank() || previousSuggested) model = preset.suggestedModel
+                            models = emptyList()
+                            modelsLoaded = false
+                            modelMenuOpen = false
+                            modelError = false
+                        },
                         enabled = !busy && !fetchingModels,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        label = { Text(if (plan == null) stringResource(R.string.ai_api_key) else plan.label + " · API Key") },
-                        supportingText = if (retainKey) ({ Text(stringResource(R.string.ai_saved_key)) }) else null
+                        label = { Text(presetLabel(preset), maxLines = 1) }
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        val matchingModels = models.filter { it.contains(model.trim(), ignoreCase = true) }
-                        OutlinedTextField(model, {
-                            model = it
-                            modelMenuOpen = modelsLoaded && models.isNotEmpty()
-                        }, Modifier.fillMaxWidth(), enabled = !busy && !fetchingModels, singleLine = true,
-                            label = { Text(stringResource(R.string.ai_model)) })
-                        DropdownMenu(
-                            expanded = modelMenuOpen,
-                            onDismissRequest = { modelMenuOpen = false },
-                            modifier = Modifier.heightIn(max = 280.dp),
-                            properties = PopupProperties(focusable = false)
-                        ) {
-                            if (matchingModels.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.ai_no_matching_models)) },
-                                    onClick = {},
-                                    enabled = false
-                                )
-                            }
-                            matchingModels.forEach { modelId ->
-                                DropdownMenuItem(
-                                    text = { Text(modelId) },
-                                    onClick = {
-                                        model = modelId
-                                        modelMenuOpen = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = ::loadModels,
-                        enabled = !busy && !fetchingModels && when {
-                            plan != null -> plan.acceptsKey(planKey)
-                            subscription -> client != null
-                            else -> base.isNotBlank()
-                        }
-                    ) {
-                        Text(stringResource(if (fetchingModels) R.string.ai_loading_models else R.string.ai_fetch_models))
-                    }
-                }
-                if (modelError) Text(stringResource(R.string.ai_model_list_error), color = MaterialTheme.colorScheme.error)
-                else if (modelsLoaded && models.isEmpty()) Text(stringResource(R.string.ai_models_empty))
-                if (backgroundModeAvailable) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.ai_background_mode), Modifier.testTag("score-background-mode"), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                stringResource(R.string.ai_background_mode_disclosure),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = backgroundModeEnabled,
-                            onCheckedChange = { backgroundModeEnabled = it },
-                            enabled = !busy,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    }
-                } else if (!subscription) {
-                    Text(stringResource(R.string.ai_local_recovery), Modifier.testTag("score-local-recovery"), style = MaterialTheme.typography.bodySmall)
-                }
-                if (!busy) {
-                    if (plan == null) EffortSlider(effort, enabled = !fetchingModels) { effort = it }
-                    if (hasSavedConfig || client != null || error) TextButton({ persist(true) }, enabled = !fetchingModels) { Text(stringResource(R.string.ai_clear)) }
-                }
-                if (error) Text(stringResource(R.string.ai_storage_error), color = MaterialTheme.colorScheme.error)
             }
-        },
-        confirmButton = {
-            TextButton({ persist(false) }, enabled = !busy && !fetchingModels && valid) { Text(stringResource(R.string.label_save)) }
-        },
-        dismissButton = { TextButton(dismiss, enabled = !busy) { Text(stringResource(R.string.label_cancel)) } })
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.ai_protocol_label), style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val protocolOptions = listOf(
+                    ScoreApiConfig.PROTOCOL_AUTO to stringResource(R.string.label_auto),
+                    ScoreApiConfig.PROTOCOL_OPENAI_CHAT to "OpenAI Chat",
+                    ScoreApiConfig.PROTOCOL_OPENAI_RESPONSES to "OpenAI Responses",
+                    ScoreApiConfig.PROTOCOL_ANTHROPIC to "Anthropic Claude",
+                    ScoreApiConfig.PROTOCOL_GEMINI to "Google Gemini"
+                )
+                protocolOptions.forEach { (option, label) ->
+                    FilterChip(
+                        selected = apiProtocol == option,
+                        onClick = {
+                            apiProtocol = option
+                            models = emptyList()
+                            modelsLoaded = false
+                            modelMenuOpen = false
+                            modelError = false
+                        },
+                        enabled = !busy && !fetchingModels,
+                        label = { Text(label, maxLines = 1) }
+                    )
+                }
+            }
+        }
+        val basePlaceholder = when (apiProtocol) {
+            ScoreApiConfig.PROTOCOL_ANTHROPIC -> "https://api.anthropic.com"
+            ScoreApiConfig.PROTOCOL_GEMINI -> "https://generativelanguage.googleapis.com"
+            ScoreApiConfig.PROTOCOL_OPENAI_RESPONSES -> "https://api.openai.com/v1/responses"
+            else -> "https://api.openai.com/v1"
+        }
+        OutlinedTextField(base, {
+            base = it
+            models = emptyList()
+            modelsLoaded = false
+            modelMenuOpen = false
+            modelError = false
+        }, Modifier.fillMaxWidth(), enabled = !busy && !fetchingModels, singleLine = true,
+            label = { Text(stringResource(R.string.ai_base_url)) },
+            placeholder = { Text(basePlaceholder) },
+            supportingText = previewEndpoint?.let { resolved ->
+                {
+                    Text(
+                        resolved,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            })
+    }
+    if (!subscription) {
+        HorizontalDivider()
+        OutlinedSecureTextField(
+            state = keyState,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy && !fetchingModels,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            label = { Text(if (plan == null) stringResource(R.string.ai_api_key) else plan.label + " · API Key") },
+            supportingText = if (retainKey) ({ Text(stringResource(R.string.ai_saved_key)) }) else null
+        )
+    }
+    HorizontalDivider()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            val matchingModels = models.filter { it.contains(model.trim(), ignoreCase = true) }
+            OutlinedTextField(model, {
+                model = it
+                modelMenuOpen = modelsLoaded && models.isNotEmpty()
+            }, Modifier.fillMaxWidth(), enabled = !busy && !fetchingModels, singleLine = true,
+                label = { Text(stringResource(R.string.ai_model)) })
+            DropdownMenu(
+                expanded = modelMenuOpen,
+                onDismissRequest = { modelMenuOpen = false },
+                modifier = Modifier.heightIn(max = 280.dp),
+                properties = PopupProperties(focusable = false)
+            ) {
+                if (matchingModels.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.ai_no_matching_models)) },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
+                matchingModels.forEach { modelId ->
+                    DropdownMenuItem(
+                        text = { Text(modelId) },
+                        onClick = {
+                            model = modelId
+                            modelMenuOpen = false
+                        }
+                    )
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = ::loadModels,
+            enabled = !busy && !fetchingModels && when {
+                plan != null -> plan.acceptsKey(planKey)
+                subscription -> client != null
+                else -> base.isNotBlank()
+            }
+        ) {
+            Text(stringResource(if (fetchingModels) R.string.ai_loading_models else R.string.ai_fetch_models))
+        }
+    }
+    if (modelError) Text(stringResource(R.string.ai_model_list_error), color = MaterialTheme.colorScheme.error)
+    else if (modelsLoaded && models.isEmpty()) Text(stringResource(R.string.ai_models_empty))
+    if (backgroundModeAvailable) {
+        WorkbenchSwitch(backgroundModeEnabled, { backgroundModeEnabled = it }, enabled = !busy) {
+            Text(stringResource(R.string.ai_background_mode), Modifier.testTag("score-background-mode"),
+                style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.ai_background_mode_disclosure),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    } else if (!subscription) {
+        Text(stringResource(R.string.ai_local_recovery), Modifier.testTag("score-local-recovery"), style = MaterialTheme.typography.bodySmall)
+    }
+    if (!busy) {
+        if (plan == null) {
+            EffortSlider(effort, enabled = !fetchingModels) { effort = it }
+        }
+        if (hasSavedConfig || client != null || error) TextButton({ persist(true) }, enabled = !fetchingModels) { Text(stringResource(R.string.ai_clear)) }
+    }
+    if (error) Text(stringResource(R.string.ai_storage_error), color = MaterialTheme.colorScheme.error)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        TextButton(close, enabled = !busy) { Text(stringResource(R.string.label_cancel)) }
+        Button({ persist(false) }, enabled = !busy && !fetchingModels && valid) {
+            Text(stringResource(R.string.label_save))
+        }
+    }
 }
 
 @Composable

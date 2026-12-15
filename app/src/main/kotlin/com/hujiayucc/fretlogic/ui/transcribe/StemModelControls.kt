@@ -1,18 +1,17 @@
 package com.hujiayucc.fretlogic.ui.transcribe
 
+import com.hujiayucc.fretlogic.ui.shared.WorkbenchSwitch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -87,21 +85,8 @@ internal fun StemTransfer.ModelControls(busy: Boolean, reportError: (String?) ->
     val isDownloadingStem = job != null
     HorizontalDivider()
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.transcribe_stem_separation),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Switch(
-            checked = this@ModelControls.enabled,
-            onCheckedChange = { this@ModelControls.enabled = it },
-            enabled = !busy && installed
-        )
+    WorkbenchSwitch(this@ModelControls.enabled, { this@ModelControls.enabled = it }, enabled = !busy && installed) {
+        Text(stringResource(R.string.transcribe_stem_separation), style = MaterialTheme.typography.bodyMedium)
     }
     if (this@ModelControls.enabled && memoryRisk == SeparationMemoryRisk.LOW_MEMORY_WARN) {
         Text(

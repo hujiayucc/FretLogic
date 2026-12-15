@@ -1,5 +1,11 @@
 package com.hujiayucc.fretlogic.ui.theme
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalWindowInfo
+import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
@@ -101,26 +107,53 @@ private data class TextPalette(val primary: Long, val secondary: Long)
 
 private fun textPalette(style: AppThemeStyle, dark: Boolean): TextPalette = when (style) {
     AppThemeStyle.LIQUID_GLASS -> if (dark) TextPalette(0xFFE5DDF6, 0xFFC2B7DE)
-        else TextPalette(0xFF62577F, 0xFF82769E)
+        else TextPalette(0xFF423957, 0xFF554A69)
     AppThemeStyle.CLASSIC_STUDIO -> if (dark) TextPalette(0xFFF0E1CB, 0xFFC6B293)
-        else TextPalette(0xFF51402C, 0xFF806A4E)
+        else TextPalette(0xFF51402C, 0xFF70593D)
     AppThemeStyle.CYBER_NEON -> if (dark) TextPalette(0xFFEEE7FF, 0xFFC1B4DF)
         else TextPalette(0xFF39304F, 0xFF6A5B85)
     AppThemeStyle.INDUSTRIAL_MONO -> if (dark) TextPalette(0xFFE6E2DF, 0xFFBCB6B1)
-        else TextPalette(0xFF3C3937, 0xFF6E6864)
+        else TextPalette(0xFF3C3937, 0xFF625D59)
     AppThemeStyle.DYNAMIC_MONET -> if (dark) TextPalette(0xFFECEFF4, 0xFFBEC8D5)
         else TextPalette(0xFF161B21, 0xFF475464)
 }
 
 private fun palette(style: AppThemeStyle, dark: Boolean): Palette = when (style) {
     AppThemeStyle.LIQUID_GLASS -> if (dark) Palette(0xFF101A27, 0xFF25334A, 0xFF242F40, 0xFFC0B2E8)
-        else Palette(0xFFE4EEF6, 0xFFF8FCFF, 0xFFE4ECF5, 0xFF76659F)
+        else Palette(0xFFE4EEF6, 0xFFF8FCFF, 0xFFE4ECF5, 0xFF594382)
     AppThemeStyle.CYBER_NEON -> if (dark) Palette(0xFF080612, 0xFF1C172B, 0xFF211831, 0xFF00F5D4)
         else Palette(0xFFF3F1FA, 0xFFFFFFFF, 0xFFEDE7FB, 0xFF006A6A)
     AppThemeStyle.INDUSTRIAL_MONO -> if (dark) Palette(0xFF111215, 0xFF202226, 0xFF25272B, 0xFFFF845E)
         else Palette(0xFFECEAE4, 0xFFF8F7F4, 0xFF25272B, 0xFFAF2B06)
     else -> if (dark) Palette(0xFF0F1115, 0xFF181C23, 0xFF221B18, 0xFFEEC28A)
         else Palette(0xFFF6F5F0, 0xFFFFFFFF, 0xFFEFE4D4, 0xFF744511)
+}
+
+/** Opaque component surfaces keep controls legible when a score or a fretboard scrolls beneath them. */
+internal fun staticWorkbenchScheme(style: AppThemeStyle, dark: Boolean): ColorScheme {
+    val colors = palette(style, dark)
+    val text = textPalette(style, dark)
+    val accent = Color(colors.accent)
+    val surface = Color(colors.surface)
+    val foreground = Color(text.primary)
+    val onAccent = if (dark) Color(0xFF10151B) else Color.White
+    val selected = lerp(surface, accent, if (dark) 0.26f else 0.18f)
+    val neutral = lerp(surface, accent, if (dark) 0.15f else 0.10f)
+    return (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = accent, onPrimary = onAccent,
+        secondary = accent, onSecondary = onAccent,
+        tertiary = accent, onTertiary = onAccent,
+        background = Color(colors.background), onBackground = foreground,
+        surface = surface, onSurface = foreground,
+        onSurfaceVariant = Color(text.secondary),
+        surfaceContainerLow = lerp(surface, accent, 0.025f),
+        surfaceContainer = lerp(surface, accent, 0.04f),
+        surfaceContainerHigh = lerp(surface, accent, 0.065f),
+        surfaceContainerHighest = neutral, surfaceVariant = neutral,
+        primaryContainer = selected, onPrimaryContainer = foreground,
+        secondaryContainer = selected, onSecondaryContainer = foreground,
+        tertiaryContainer = neutral, onTertiaryContainer = foreground
+    )
 }
 
 internal fun staticWindowBackgroundArgb(style: AppThemeStyle, dark: Boolean): Int =
@@ -159,7 +192,7 @@ fun FretLogicTheme(
         DarkModePreference.LIGHT -> false
         DarkModePreference.FOLLOW_SYSTEM -> isSystemInDarkTheme()
     }
-    val reduced = when (performanceMode) {
+    val reduced = !ValueAnimator.areAnimatorsEnabled() || when (performanceMode) {
         PerformanceMode.POWER_SAVER -> true
         PerformanceMode.HIGH_QUALITY -> false
         PerformanceMode.AUTO -> Build.VERSION.SDK_INT <= 28 ||
@@ -168,26 +201,23 @@ fun FretLogicTheme(
     val dynamic = if (style == AppThemeStyle.DYNAMIC_MONET && Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else null
-    val palette = palette(style, dark)
-    val board = dynamic?.surfaceVariant ?: Color(palette.board)
+    val scheme = dynamic ?: remember(style, dark) { staticWorkbenchScheme(style, dark) }
+    val board = dynamic?.surfaceVariant ?: Color(palette(style, dark).board)
     val glass = style == AppThemeStyle.LIQUID_GLASS
-    val accent = dynamic?.primary ?: Color(palette.accent)
-    val textPalette = textPalette(style, dark)
-    val foreground = dynamic?.onSurface ?: Color(textPalette.primary)
-    val secondaryForeground = dynamic?.onSurfaceVariant ?: Color(textPalette.secondary)
+    val foreground = scheme.onSurface
     val tokens = FretLogicThemeTokens(
         style = style,
         isDarkChrome = dark,
         isFretboardDark = board.luminance() < 0.32f,
-        backgroundBase = dynamic?.background ?: Color(palette.background),
-        cardSurface = dynamic?.surface ?: Color(palette.surface),
+        backgroundBase = scheme.background,
+        cardSurface = scheme.surface,
         textPrimary = foreground,
-        textSecondary = secondaryForeground,
-        cardAlpha = if (glass) if (dark) 0.45f else 0.58f else 1f,
-        canvasContainerAlpha = if (glass) 0.85f else 1f,
-        borderColors = if (glass) listOf(Color.White.copy(alpha = 0.72f), Color(0x59778FAE))
+        textSecondary = scheme.onSurfaceVariant,
+        cardAlpha = if (glass) if (dark) 0.64f else 0.75f else 1f,
+        canvasContainerAlpha = if (glass) 0.96f else 1f,
+        borderColors = if (glass) listOf(Color.White.copy(alpha = if (dark) 0.24f else 0.56f), Color(0x39778FAE))
             else listOf(foreground.copy(alpha = if (dark) 0.18f else 0.22f)),
-        accentColor = accent,
+        accentColor = scheme.primary,
         fretboardBg = board,
         fretWireColor = (if (board.luminance() < 0.32f) Color.White else Color.Black).copy(alpha = 0.28f),
         inlayDotColor = (if (board.luminance() < 0.32f) Color.White else Color.Black).copy(alpha = 0.14f),
@@ -198,24 +228,13 @@ fun FretLogicTheme(
             listOf(Color(0xFF154943), Color(0xFF263554), Color(0xFF442E47), Color(0xFF6C354D))
         else listOf(Color(0xFFA2D8D1), Color(0xFFB5CEF0), Color(0xFFC0ACDB), Color(0xFFE2B4C8))
     )
-    val scheme = dynamic ?: (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = tokens.accentColor,
-        onPrimary = if (dark) Color(0xFF10151B) else Color.White,
-        secondary = tokens.accentColor,
-        onSecondary = if (dark) Color(0xFF10151B) else Color.White,
-        tertiary = tokens.accentColor,
-        onTertiary = if (dark) Color(0xFF10151B) else Color.White,
-        background = tokens.backgroundBase,
-        onBackground = tokens.textPrimary,
-        surface = tokens.cardSurface,
-        onSurface = tokens.textPrimary,
-        onSurfaceVariant = tokens.textSecondary,
-        secondaryContainer = tokens.accentColor.copy(alpha = 0.16f),
-        onSecondaryContainer = tokens.textPrimary,
-        tertiaryContainer = tokens.accentColor.copy(alpha = 0.16f),
-        onTertiaryContainer = tokens.textPrimary
-    )
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(
+        colorScheme = scheme,
+        shapes = androidx.compose.material3.Shapes(
+            small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp),
+            large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(26.dp)
+        )
+    ) {
         CompositionLocalProvider(
             LocalFretLogicTheme provides tokens,
             LocalReducedGraphicsEffects provides reduced,
@@ -230,14 +249,15 @@ fun FretLogicTheme(
 internal val LocalGlassMotion = staticCompositionLocalOf { true }
 
 @Composable
-fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
+fun LiquidGlassBackdrop(modifier: Modifier = Modifier, interacting: () -> Boolean = { false }) {
     val tokens = LocalFretLogicTheme.current
     val reduced = LocalReducedGraphicsEffects.current
     if (tokens.ambientColors.isEmpty()) {
         Box(modifier.background(tokens.backgroundBase))
         return
     }
-    val motionEnabled = !reduced && LocalGlassMotion.current
+    val motionEnabled = !reduced && LocalGlassMotion.current && LocalWindowInfo.current.isWindowFocused && !interacting()
+    val phaseOffset = remember { mutableFloatStateOf(0f) }
     val colorFlow = if (motionEnabled) {
         val transition = rememberInfiniteTransition(label = "Macaron background flow")
         transition.animateFloat(
@@ -250,6 +270,11 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
             label = "Macaron ambient colors"
         )
     } else null
+    DisposableEffect(colorFlow) {
+        onDispose {
+            if (colorFlow != null) phaseOffset.floatValue = (phaseOffset.floatValue + colorFlow.value) % (2 * PI).toFloat()
+        }
+    }
     Box(modifier.background(tokens.backgroundBase)) {
         Box(
             Modifier.fillMaxSize()
@@ -271,13 +296,13 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
                         Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
                     } else null
                     onDrawBehind {
+                        val phase = phaseOffset.floatValue + (colorFlow?.value ?: 0f)
                         if (Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                             shader != null && paint != null
                         ) {
-                            shader.setFloatUniform("phase", colorFlow?.value ?: 0f)
+                            shader.setFloatUniform("phase", phase)
                             drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
                         } else {
-                            val phase = colorFlow?.value ?: 0f
                             val axis = Offset(cos(phase), sin(phase))
                             val crossAxis = Offset(-axis.y, axis.x)
                             val center = Offset(
@@ -285,7 +310,7 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
                                 size.height * (0.5f + 0.16f * cos(phase * 2f))
                             )
                             val span = size.maxDimension * 0.78f
-                            val opacity = if (colorFlow == null) 0.84f else 0.68f
+                            val opacity = if (tokens.isDarkChrome) 0.66f else 0.44f
                             val firstField = Brush.linearGradient(
                                 0f to colors[0],
                                 0.24f to colors[3],
@@ -304,7 +329,7 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
                                 end = center + crossAxis * span
                             )
                             drawRect(firstField, alpha = opacity)
-                            drawRect(secondField, alpha = if (colorFlow == null) 0f else 0.22f)
+                            drawRect(secondField, alpha = if (colorFlow == null) 0f else 0.14f)
                         }
                     }
                 }
@@ -365,7 +390,8 @@ private const val MACARON_BACKGROUND_SHADER = """
             mix(purplePinkField, cyanBlueField, half(warmCool)),
             half(smoothstep(0.16, 0.84, warmCool))
         );
-        field = mix(half3(baseColor), field, half(0.72 + 0.20 * blend));
+        float amount = baseColor.r > 0.5 ? 0.40 : 0.62;
+        field = mix(half3(baseColor), field, half(amount + 0.10 * blend));
         return half4(field, 1.0);
     }
 """
@@ -373,7 +399,7 @@ private const val MACARON_BACKGROUND_SHADER = """
 @Composable
 fun GlassSurface(modifier: Modifier = Modifier, canvas: Boolean = false, content: @Composable () -> Unit) {
     val tokens = LocalFretLogicTheme.current
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if (canvas) 12.dp else 16.dp)
     val alpha = if (canvas) tokens.canvasContainerAlpha else tokens.cardAlpha
     val border = tokens.borderColors
     val borderModifier = if (border.size == 1) Modifier.border(1.dp, border.first(), shape)
@@ -381,7 +407,7 @@ fun GlassSurface(modifier: Modifier = Modifier, canvas: Boolean = false, content
         1.2.dp, Brush.linearGradient(border, start = Offset.Zero, end = Offset(420f, 420f)), shape
     )
     val background = if (tokens.style == AppThemeStyle.LIQUID_GLASS && !canvas) {
-        val frost = Color.White.copy(alpha = if (tokens.isDarkChrome) 0.14f else 0.39f)
+        val frost = if (tokens.isDarkChrome) tokens.cardSurface.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.64f)
         Modifier.background(Brush.verticalGradient(listOf(frost, tokens.cardSurface.copy(alpha = alpha))))
     } else Modifier.background(tokens.cardSurface.copy(alpha = alpha))
     Box(modifier.clip(shape).then(background).then(borderModifier)) { content() }

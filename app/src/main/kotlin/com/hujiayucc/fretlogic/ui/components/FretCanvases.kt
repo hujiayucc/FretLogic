@@ -1,5 +1,10 @@
 package com.hujiayucc.fretlogic.ui.components
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.res.stringResource
+import com.hujiayucc.fretlogic.R
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -8,7 +13,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -57,15 +61,19 @@ import kotlin.math.sin
 enum class FretLabel { FINGER, NOTE, INTERVAL }
 
 internal fun DrawScope.centerText(
-    measurer: TextMeasurer, text: String, point: Offset, color: Color, fontSize: Int = 12
+    measurer: TextMeasurer, text: String, point: Offset, color: Color, fontSize: Int = 12,
+    maxWidthPx: Float = Float.POSITIVE_INFINITY, maxHeightPx: Float = Float.POSITIVE_INFINITY
 ) {
     if (text.isEmpty()) return
     val layout = measurer.measure(text, TextStyle(fontSize = fontSize.sp, fontWeight = FontWeight.SemiBold))
-    drawText(layout, color, point - Offset(layout.size.width / 2f, layout.size.height / 2f))
+    val fit = minOf(1f, maxWidthPx / layout.size.width.coerceAtLeast(1), maxHeightPx / layout.size.height.coerceAtLeast(1))
+    val origin = point - Offset(layout.size.width / 2f, layout.size.height / 2f)
+    if (fit == 1f) drawText(layout, color, origin)
+    else scale(fit, pivot = point) { drawText(layout, color, origin) }
 }
 
 internal fun inkOn(color: Color): Color =
-    if (color.luminance() > 0.179f) Color(0xFF101316) else Color.White
+    if (color.luminance() > 0.179f) Color.Black else Color.White
 
 @Composable
 private fun rememberStringVibration(activeStrings: Set<Int>): () -> Float {
@@ -139,7 +147,7 @@ private fun DrawScope.noteMarker(
     }
     centerText(text, label, center, if (open) tokens.boardText else inkOn(
         if (role == ChordToneRole.FIFTH) androidx.compose.ui.graphics.lerp(color, Color.Black, 0.16f) else color
-    ), fontSize)
+    ), fontSize, maxWidthPx = radius * 1.87f, maxHeightPx = radius * 1.85f)
 }
 
 private fun ChordVoicing.label(string: StringState, mode: FretLabel): String {
@@ -176,8 +184,13 @@ fun ChordDiagramCanvas(
         val col = if (leftHanded) count - 1 - string else string
         return inset + (width - inset * 2) * col / (count - 1)
     }
+    val actions = voicing.strings.filter { it.midiNote != null }.map { state ->
+        val stringLabel = stringResource(R.string.ui_string_no, count - state.stringIndex)
+        val fretLabel = stringResource(R.string.ui_fret_no, state.displayFret(voicing.capo) ?: 0)
+        CustomAccessibilityAction("$stringLabel · $fretLabel") { callback.value(state); true }
+    }
     Canvas(
-        modifier.semantics { contentDescription = description }
+        modifier.semantics { contentDescription = description; customActions = actions }
             .pointerInput(voicing, leftHanded, inset) {
                 detectTapGestures { touch ->
                     voicing.strings.minByOrNull { abs(x(it.stringIndex, size.width.toFloat()) - touch.x) }
@@ -210,6 +223,11 @@ fun ChordDiagramCanvas(
             centerText(text, PitchSpelling.canonicalMajorKeySpelling(PitchClass.of(voicing.tuning.openMidiNotes[string]))
                 .displayName(), Offset(sx, bottom + 19.dp.toPx()), tokens.boardText, 11)
             val relative = state.displayFret(voicing.capo)
+            if (active && relative != null) {
+                val marker = Offset(sx, if (relative == 0) top - 24.dp.toPx() else fretY(relative))
+                drawCircle(tokens.accentColor.copy(alpha = 0.24f), radius * 1.65f, marker)
+                drawCircle(tokens.boardText, radius * 1.45f, marker, style = Stroke(1.5.dp.toPx()))
+            }
             if (relative == null) {
                 centerText(text, "X", Offset(sx, top - 24.dp.toPx()), tokens.tone(ChordToneRole.ROOT), 14)
             } else if (relative == 0) {
@@ -309,6 +327,7 @@ fun FullFretboardCanvas(
             onDrawBehind { drawImage(bitmap) }
         }
     }
+    val capoLabel = stringResource(R.string.label_capo)
     Box(modifier.semantics { contentDescription = description }.horizontalScroll(scroll, reverseScrolling = leftHanded)) {
         val height = if (compact) (count * 16 + 30).dp else maxOf(284.dp, (count * 40 + 58).dp)
         Box(Modifier.width(boardWidth).height(heightLimit?.let { minOf(height, it) } ?: height).then(cachedBoard)) {
@@ -323,12 +342,16 @@ fun FullFretboardCanvas(
                 if (capo > 0) {
                     val x = physicalX(edges[capo + 1])
                     drawLine(Color(0xFFE6AF49), Offset(x, margin), Offset(x, size.height - margin), 7.dp.toPx())
-                    centerText(text, "Capo $capo", Offset(center(capo), size.height - margin / 2), tokens.boardText, 11)
+                    centerText(text, "$capoLabel $capo", Offset(center(capo), size.height - margin / 2), tokens.boardText, 11)
                 }
                 for (string in 0 until count) {
                     val y = stringY(string, size.height)
                     val state = voicing.strings[string]
                     val selectedFret = if (reverseSelection != null) reverseSelection[string] else state.absoluteFret
+                    if (string in activeStrings && selectedFret != null && selectedFret in capo..15) {
+                        drawCircle(tokens.accentColor.copy(alpha = 0.28f), (if (compact) 10.dp else 19.dp).toPx(),
+                            Offset(center(selectedFret), y))
+                    }
                     if (string in activeStrings) drawVibratingString(
                         tokens.tone(ChordToneRole.FIFTH), Offset(0f, y), Offset(size.width, y),
                         2.dp.toPx(), Offset(0f, 5.dp.toPx() * vibration()), scratchPath

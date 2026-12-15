@@ -1,59 +1,20 @@
 package com.hujiayucc.fretlogic.ui.components
 
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import com.hujiayucc.fretlogic.core.theory.model.ChordToneRole
-import com.hujiayucc.fretlogic.ui.theme.AppThemeStyle
-import com.hujiayucc.fretlogic.ui.theme.LocalFretLogicTheme
-
-internal data class ToneButtonPalette(
-    val fill: Color,
-    val content: Color,
-    val disabledFill: Color,
-    val disabledContent: Color
-)
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.hujiayucc.fretlogic.R
 
 @Composable
-internal fun themeActionButtonPalette(role: ChordToneRole): ToneButtonPalette? {
-    val tokens = LocalFretLogicTheme.current
-    if (tokens.style != AppThemeStyle.LIQUID_GLASS) return null
-    val color = tokens.tone(role)
-    return ToneButtonPalette(
-        fill = color.copy(alpha = 0.18f),
-        content = color,
-        disabledFill = color.copy(alpha = 0.08f),
-        disabledContent = color.copy(alpha = 0.42f)
-    )
+internal fun PlaybackButton(playing: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, enabled = enabled) {
+        WorkbenchGlyph(if (playing) WorkbenchIcon.Stop else WorkbenchIcon.Play, active = true)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(if (playing) R.string.label_stop else R.string.label_play))
+    }
 }
-
-@Composable
-internal fun themeActionButtonColors(role: ChordToneRole) =
-    themeActionButtonPalette(role)?.let { colors ->
-        ButtonDefaults.buttonColors(
-            containerColor = colors.fill,
-            contentColor = colors.content,
-            disabledContainerColor = colors.disabledFill,
-            disabledContentColor = colors.disabledContent
-        )
-    } ?: ButtonDefaults.buttonColors()
-
-@Composable
-internal fun themeOutlinedActionButtonColors(role: ChordToneRole) =
-    themeActionButtonPalette(role)?.let { colors ->
-        ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.Transparent,
-            contentColor = colors.content,
-            disabledContainerColor = Color.Transparent,
-            disabledContentColor = colors.disabledContent
-        )
-    } ?: ButtonDefaults.outlinedButtonColors()
-
-@Composable
-internal fun themeTextActionButtonColors(role: ChordToneRole) =
-    themeActionButtonPalette(role)?.let { colors ->
-        ButtonDefaults.textButtonColors(
-            contentColor = colors.content,
-            disabledContentColor = colors.disabledContent
-        )
-    } ?: ButtonDefaults.textButtonColors()

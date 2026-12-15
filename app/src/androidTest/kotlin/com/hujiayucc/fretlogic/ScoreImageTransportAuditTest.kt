@@ -39,13 +39,20 @@ import org.junit.Test
 class ScoreImageTransportAuditTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+    private val imageDir = InstrumentationRegistry.getArguments().getString("imageDir").orEmpty()
+
+    private fun auditPages(count: Int): List<File> {
+        val directory = if (imageDir.isBlank()) File(context.cacheDir, "score-audit-20261213") else File(imageDir)
+        val files = (1..count).map { File(directory, "%02d.jpg".format(Locale.ROOT, it)) }
+        assumeTrue("Local audit copies have not been installed", files.all(File::isFile))
+        return files
+    }
 
     /** Opt in with -e imageDir <directory of JPEGs readable by the app>. Never send images off-device. */
     @Test
     fun selectedImagesReachResponsesInOrder() {
-        val path = InstrumentationRegistry.getArguments().getString("imageDir").orEmpty()
-        assumeTrue("No local score images supplied", path.isNotBlank())
-        val files = requireNotNull(File(path).listFiles())
+        assumeTrue("No local score images supplied", imageDir.isNotBlank())
+        val files = requireNotNull(File(imageDir).listFiles())
             .filter { it.isFile && it.extension.lowercase() in setOf("jpg", "jpeg") }
             .sortedBy { it.name }
         assertTrue("No JPEGs in imageDir", files.isNotEmpty())
@@ -93,11 +100,7 @@ class ScoreImageTransportAuditTest {
 
     @Test
     fun unreadableBatchPageIsRetriedWithOnlyItsOwnImage() {
-        val files = listOf(
-            File("/data/user/0/com.hujiayucc.fretlogic/cache/score-audit-20261213/01.jpg"),
-            File("/data/user/0/com.hujiayucc.fretlogic/cache/score-audit-20261213/02.jpg")
-        )
-        assumeTrue("Local audit copies have not been installed", files.all(File::isFile))
+        val files = auditPages(2)
         val pages = files.map { prepareScorePage(context, Uri.fromFile(it)) }
         val source = ScoreSource.Images.prepared(pages.size) { pages[it] }
         val batch = """{"pages":[{"kind":"tab","systems":[[[[0,1,3]]]]},{"kind":"unreadable","reason":"partly obscured"}]}"""
@@ -107,7 +110,9 @@ class ScoreImageTransportAuditTest {
         val initial = Json.parseToJsonElement(requests[0]).jsonObject
         assertTrue(initial.getValue("instructions").jsonPrimitive.content.contains("multiple images"))
         val retried = Json.parseToJsonElement(requests[1]).jsonObject
-        assertTrue(retried.getValue("instructions").jsonPrimitive.content.contains("single score"))
+        val instructions = retried.getValue("instructions").jsonPrimitive.content
+        assertTrue("multiple images" !in instructions)
+        assertTrue("single image" in instructions)
         val input = retried.getValue("input").jsonArray
         assertEquals(1, input.size)
         val images = input.single().jsonObject.getValue("content").jsonArray
@@ -122,10 +127,7 @@ class ScoreImageTransportAuditTest {
 
     @Test
     fun largeMissingMeasureRunIsRereadAndFilledFromOnlyThatPage() {
-        val directory = File("/data/user/0/com.hujiayucc.fretlogic/cache/score-audit-20261213")
-        assumeTrue("Local audit copies have not been installed", directory.isDirectory)
-        val files = (1..3).map { File(directory, "%02d.jpg".format(it)) }
-        assumeTrue("Local audit copies have not been installed", files.all(File::isFile))
+        val files = auditPages(3)
         val images = files.map { prepareScorePage(context, Uri.fromFile(it)) }
         val source = ScoreSource.Images.prepared(images.size) { images[it] }
         fun page(measures: Int, notes: IntRange): String {

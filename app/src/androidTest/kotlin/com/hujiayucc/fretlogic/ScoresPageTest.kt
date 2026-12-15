@@ -77,6 +77,7 @@ class ScoresPageTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val container = (context.applicationContext as FretLogicApplication).container
+        val originalEditor = container.session.scores.value
         val saved = runBlocking { WorkbenchStore(context).state.first().preferences }
         val device = UiDevice.getInstance(instrumentation)
         val photo = File.createTempFile("tab-rows", ".jpg", context.cacheDir)
@@ -138,7 +139,10 @@ class ScoresPageTest {
             assertEquals(20, container.session.scores.value.document.tab?.measureCount)
         } finally {
             instrumentation.removeMonitor(picker)
-            instrumentation.runOnMainSync { container.applyPreviewPreferences { it.copy(scoreImportMode = saved.scoreImportMode) } }
+            instrumentation.runOnMainSync {
+                container.session.scores.update { originalEditor }
+                container.applyPreviewPreferences { it.copy(scoreImportMode = saved.scoreImportMode) }
+            }
             photo.delete()
             launch.close(instrumentation)
         }

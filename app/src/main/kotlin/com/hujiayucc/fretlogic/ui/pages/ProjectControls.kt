@@ -27,7 +27,7 @@ internal class ProjectControls(
 @Composable
 internal fun rememberProjectControls(
     container: AppContainer, editor: ScoreEditorViewModel, exports: ScoreExportViewModel, input: () -> ExportInput,
-    active: Boolean, reset: () -> Unit
+    active: Boolean, reset: () -> Unit, consumeTranscription: (java.util.UUID) -> Unit
 ): ProjectControls {
     val context = LocalContext.current
     val resources by rememberUpdatedState(LocalResources.current)
@@ -61,6 +61,7 @@ internal fun rememberProjectControls(
             editor.replace(next.document)
             next.metadata?.let { editor.linkDraft(container, it, next.config) }
         }
+        next.transcriptionId?.let(consumeTranscription)
     }
     fun replace(next: Replacement) {
         if (editor.doc.content == ScoreContent.Blank) apply(next) else exports.stage(next)

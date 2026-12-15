@@ -31,6 +31,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -52,6 +54,7 @@ class AppContainer(val application: Application) {
     private val store = WorkbenchStore(application)
     private val startupThemePrefs = application.getSharedPreferences("workbench_startup_theme", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val launcherTheme = MutableStateFlow<AppThemeStyle?>(null)
     private val preferencesWrites = Mutex()
     private val libraryWrites = Mutex()
     var preferences by mutableStateOf(loadStartupPreferences())
@@ -95,9 +98,14 @@ class AppContainer(val application: Application) {
             putString("performance", prefs.performance.name)
             putBoolean("completedIntroduction", prefs.completedIntroduction)
         }
+        launcherTheme.value = prefs.theme
     }
 
     init {
+        // Serialize package-manager writes off the UI thread and coalesce rapid theme selections.
+        scope.launch(Dispatchers.IO) {
+            launcherTheme.filterNotNull().collect { syncLauncherIcon(application, it) }
+        }
         scope.launch { reloadStorage() }
     }
 

@@ -1,11 +1,21 @@
 package com.hujiayucc.fretlogic.ui.pages
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.hujiayucc.fretlogic.ui.shared.OptionMenu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AssistChip
@@ -25,6 +35,8 @@ import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationMarkKind
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
+import com.hujiayucc.fretlogic.ui.components.WorkbenchGlyph
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
 import com.hujiayucc.fretlogic.ui.components.displayLabel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -37,6 +49,7 @@ internal fun SelectedMeasureFooter(
     hasClipboard: Boolean,
     canPlayFromMeasure: Boolean,
     canDeleteMeasure: Boolean,
+    onEditCell: (TablatureCellPosition) -> Unit,
     onEditChord: (TablatureChordPosition) -> Unit,
     onEditNumberedNotationMark: ((NumberedNotationScoreMark?) -> Unit)?,
     onEditInstruments: (Int) -> Unit,
@@ -106,7 +119,8 @@ internal fun SelectedMeasureFooter(
                 }
                 AssistChip(
                     onClick = { onEditNumberedNotationMark(null) },
-                    label = { Text("+ ${stringResource(R.string.score_numbered_notation_mark_button)}") }
+                    leadingIcon = { WorkbenchGlyph(WorkbenchIcon.Plus, Modifier.size(18.dp)) },
+                    label = { Text(stringResource(R.string.score_numbered_notation_mark_button)) }
                 )
             }
         }
@@ -131,7 +145,8 @@ internal fun SelectedMeasureFooter(
                             onClick = {
                                 onEditChord(TablatureChordPosition(measure, tab.nextAvailableChordTick(measure)))
                             },
-                            label = { Text("+ ${stringResource(R.string.score_chord_add)}") }
+                            leadingIcon = { WorkbenchGlyph(WorkbenchIcon.Plus, Modifier.size(18.dp)) },
+                            label = { Text(stringResource(R.string.score_chord_add)) }
                         )
                     }
                 }
@@ -141,6 +156,7 @@ internal fun SelectedMeasureFooter(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            CellPositionSelector(tab, measure, onEditCell)
             if (measureMarks.isEmpty()) {
                 TextButton(onClick = { onEditChord(TablatureChordPosition(measure, 0)) }) {
                     Text(stringResource(R.string.score_chord_add), maxLines = 1)
@@ -196,6 +212,7 @@ internal fun MultiMeasureSelectionBar(
     val hasSelection = selectedMeasures.isNotEmpty()
     val minSelected = selectedMeasures.minOrNull()
     val maxSelected = selectedMeasures.maxOrNull()
+    val consecutive = minSelected != null && maxSelected != null && maxSelected - minSelected + 1 == selectedMeasures.size
 
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
@@ -226,15 +243,14 @@ internal fun MultiMeasureSelectionBar(
                 Text(stringResource(R.string.score_multi_done), maxLines = 1)
             }
         }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        if (hasSelection && !consecutive) {
+            Text(stringResource(R.string.practice_contiguous), style = MaterialTheme.typography.bodySmall)
+        }
+        com.hujiayucc.fretlogic.ui.shared.ChipRow {
             OutlinedButton(onClick = onEditInstruments, enabled = hasSelection) {
                 Text(stringResource(R.string.score_instruments))
             }
-            OutlinedButton(onClick = onPractice, enabled = hasSelection) {
+            OutlinedButton(onClick = onPractice, enabled = consecutive) {
                 Text(stringResource(R.string.practice_title))
             }
             OutlinedButton(onClick = onCopy, enabled = hasSelection) {
@@ -255,4 +271,43 @@ internal fun MultiMeasureSelectionBar(
             }
         }
     }
+}
+
+/** An alternative to aiming at a specific string and tick on the staff. */
+@Composable
+private fun CellPositionSelector(tab: TablatureScore, measure: Int, choose: (TablatureCellPosition) -> Unit) {
+    var open by remember(measure, tab) { mutableStateOf(false) }
+    TextButton({ open = true }) { Text(stringResource(R.string.ui_note_position)) }
+    if (!open) return
+    val beats = remember(tab) { (0 until tab.measureTicks).map(tab::beatPositionLabel) }
+    var tick by remember { mutableIntStateOf(0) }
+    var stringNumber by remember { mutableIntStateOf(1) }
+    val note = tab.events.asSequence().filter { it.measure == measure && it.startTick == tick }
+        .flatMap { it.notes.asSequence() }.firstOrNull { it.stringNumber == stringNumber }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.score_import_tab_measure, measure)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OptionMenu(stringResource(R.string.score_import_tab_beat) + " " + beats[tick], beats) { tick = it }
+                OptionMenu(stringResource(R.string.score_import_tab_string) + " " + stringNumber, (1..6).map(Int::toString)) {
+                    stringNumber = it + 1
+                }
+                if (note != null) {
+                    val value = when {
+                        note.chordReference -> stringResource(R.string.score_chord_reference_x)
+                        note.art == "DEAD_NOTE" -> stringResource(R.string.score_import_art_dead)
+                        else -> stringResource(R.string.score_import_tab_fret) + " " + note.fret
+                    }
+                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ open = false; choose(TablatureCellPosition(measure, tick, stringNumber)) }) {
+                Text(stringResource(if (note == null) R.string.score_cell_add_note else R.string.score_cell_editor_title))
+            }
+        },
+        dismissButton = { TextButton({ open = false }) { Text(stringResource(R.string.label_cancel)) } }
+    )
 }

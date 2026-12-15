@@ -11,6 +11,9 @@ internal abstract class AudioOutput(
     abstract val underrunCount: Int
     abstract fun play()
     abstract fun pause()
+    // pause() tears down routes and may flush buffers. A temporary hold must preserve both.
+    open fun holdPlayback() {}
+    open fun continuePlayback() {}
     abstract fun writeBytes(bytes: ByteArray, count: Int)
     open fun setVolume(volume: Float) {}
     open fun drain() {}

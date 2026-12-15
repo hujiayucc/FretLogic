@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -29,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.hujiayucc.fretlogic.ui.components.WorkbenchGlyph
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIconButton
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
@@ -132,6 +136,8 @@ internal fun OptionMenu(
     title: String,
     options: List<String>,
     modifier: Modifier = Modifier,
+    icon: WorkbenchIcon? = null,
+    iconOnly: Boolean = false,
     onSelect: (Int) -> Unit
 ) {
     val pageActive = LocalWorkbenchPageActive.current
@@ -140,8 +146,13 @@ internal fun OptionMenu(
         if (!pageActive) open = false
     }
     Box(modifier) {
-        TextButton({ open = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (iconOnly && icon != null) {
+            WorkbenchIconButton(icon, title) { open = true }
+        } else {
+            TextButton({ open = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (icon != null) WorkbenchGlyph(icon, Modifier.size(18.dp))
+            }
         }
         DropdownMenu(open && pageActive, { open = false }) {
             options.forEachIndexed { index, label ->

@@ -1,5 +1,6 @@
 package com.hujiayucc.fretlogic.core.theory.codec
 
+import kotlin.math.roundToInt
 import com.hujiayucc.fretlogic.core.theory.engine.ChordParser
 import com.hujiayucc.fretlogic.core.theory.model.ChordQualitySpec
 import com.hujiayucc.fretlogic.core.theory.model.InstrumentId
@@ -70,31 +71,27 @@ data class TablatureScore(
     @kotlinx.serialization.Transient val playbackQualities: List<ChordQualitySpec>? = null
 ) {
     fun beatStartTicks(): List<Int> {
-        val ticksPerMeterBeat = ticksPerMeterBeat()
-        return (0 until timeSignatureNumerator).map { it * ticksPerMeterBeat }
+        val step = ticksPerMeterBeat()
+        // Match the numbered-notation grid. A beat can fall between ticks (e.g. 6/8 with triplets).
+        return (0 until timeSignatureNumerator).map { beat ->
+            (beat * step).roundToInt().coerceAtMost(measureTicks - 1)
+        }.distinct()
     }
 
-    fun beatPositionTicks(): List<Int> {
-        val ticksPerMeterBeat = ticksPerMeterBeat()
-        val finalBeatStart = (timeSignatureNumerator - 1) * ticksPerMeterBeat
-        return (0..finalBeatStart).toList()
-    }
+    fun beatPositionTicks(): List<Int> = (0..lastSelectableBeatTick()).toList()
 
     fun beatPositionLabel(tick: Int): String {
         require(tick in 0 until measureTicks)
-        val position = 1.0 + tick.toDouble() / ticksPerMeterBeat()
+        val position = 1.0 + tick / ticksPerMeterBeat()
         return "%.3f".format(java.util.Locale.ROOT, position).trimEnd('0').trimEnd('.')
     }
 
-    fun lastSelectableBeatTick(): Int = (timeSignatureNumerator - 1) * ticksPerMeterBeat()
+    fun lastSelectableBeatTick(): Int =
+        ((timeSignatureNumerator - 1) * ticksPerMeterBeat()).roundToInt().coerceAtMost(measureTicks - 1)
 
-    private fun ticksPerMeterBeat(): Int {
-        require(timeSignatureNumerator > 0 && beatUnit in setOf(2, 4, 8, 16) && ticksPerBeat > 0)
-        val scaledTicks = ticksPerBeat * 4
-        require(scaledTicks % beatUnit == 0) {
-            "The current beat resolution cannot represent each beat"
-        }
-        return scaledTicks / beatUnit
+    private fun ticksPerMeterBeat(): Double {
+        require(timeSignatureNumerator > 0 && beatUnit in setOf(2, 4, 8, 16) && ticksPerBeat > 0 && measureTicks > 0)
+        return ticksPerBeat * 4.0 / beatUnit
     }
 
     fun withEditedEvents(edited: List<TablatureScoreEvent>): Result<TablatureScore> = runCatching {

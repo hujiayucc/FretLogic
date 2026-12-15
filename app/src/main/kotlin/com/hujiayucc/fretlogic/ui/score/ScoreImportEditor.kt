@@ -3,11 +3,12 @@ package com.hujiayucc.fretlogic.ui.score
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +30,8 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique
 import com.hujiayucc.fretlogic.core.theory.codec.technique
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScoreEvent
+import com.hujiayucc.fretlogic.ui.components.WorkbenchGlyph
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
 import com.hujiayucc.fretlogic.ui.shared.OptionMenu
 
 @Composable
@@ -108,11 +111,11 @@ internal fun TablatureEventEditor(
                         OptionMenu(durationLabel, durationOptions.map { it.second }, Modifier.weight(1.2f)) { option ->
                             onNoteDurationChanged(index, event.startTick, durationOptions[option].first)
                         }
-                        TextButton(
+                        IconButton(
                             onClick = { onNoteRemoved(index) },
                             modifier = Modifier.semantics { contentDescription = removeNote },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                        ) { Text("−", color = MaterialTheme.colorScheme.error) }
+                            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) { WorkbenchGlyph(WorkbenchIcon.Minus) }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         OptionMenu("$stringLabelPrefix ${note.stringNumber}", strings, Modifier.weight(0.85f)) {
@@ -165,21 +168,24 @@ internal fun TablatureEventEditor(
 }
 
 @Composable
-internal fun tablatureDurationOptions(score: TablatureScore, startTick: Int = 0): List<Pair<Int, String>> {
-    val candidates = buildList {
-        val quarter = score.ticksPerBeat
-        add(4 * quarter to stringResource(R.string.score_note_duration_whole))
-        add(3 * quarter to stringResource(R.string.score_note_duration_dotted_half))
-        add(2 * quarter to stringResource(R.string.score_note_duration_half))
-        if (quarter % 2 == 0) add(3 * quarter / 2 to stringResource(R.string.score_note_duration_dotted_quarter))
-        add(quarter to stringResource(R.string.score_note_duration_quarter))
-        if (quarter % 2 == 0) add(3 * quarter / 4 to stringResource(R.string.score_note_duration_dotted_eighth))
-        if (quarter % 2 == 0) add(quarter / 2 to stringResource(R.string.score_note_duration_eighth))
-        if (quarter % 4 == 0) add(quarter / 4 to stringResource(R.string.score_note_duration_sixteenth))
+internal fun tablatureDurationOptions(score: TablatureScore, startTick: Int = 0): List<Pair<Int, String>> =
+    durationResources(score.ticksPerBeat, score.measureTicks - startTick).map { (ticks, title) ->
+        ticks to stringResource(title)
     }
-    val remainingTicks = score.measureTicks - startTick
-    return candidates
-        .filter { (ticks, _) -> ticks in 1..remainingTicks }
-        .distinctBy { it.first }
-        .sortedByDescending { it.first }
+
+/** Only show note values that the score resolution can represent exactly. */
+internal fun durationResources(quarter: Int, remaining: Int): List<Pair<Int, Int>> = buildList {
+    fun addNote(numerator: Int, denominator: Int, label: Int) {
+        val ticks = quarter * numerator
+        if (ticks % denominator == 0 && ticks / denominator in 1..remaining) add(ticks / denominator to label)
+    }
+    addNote(4, 1, R.string.score_note_duration_whole)
+    addNote(3, 1, R.string.score_note_duration_dotted_half)
+    addNote(2, 1, R.string.score_note_duration_half)
+    addNote(3, 2, R.string.score_note_duration_dotted_quarter)
+    addNote(1, 1, R.string.score_note_duration_quarter)
+    addNote(3, 4, R.string.score_note_duration_dotted_eighth)
+    addNote(1, 2, R.string.score_note_duration_eighth)
+    addNote(1, 3, R.string.score_note_duration_triplet_eighth)
+    addNote(1, 4, R.string.score_note_duration_sixteenth)
 }

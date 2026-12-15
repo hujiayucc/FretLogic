@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,12 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.hujiayucc.fretlogic.ui.settings.ScoreApiSettingsDialog
+import com.hujiayucc.fretlogic.ui.settings.ScoreApiSettings
 import com.hujiayucc.fretlogic.ui.shared.LocalWorkbenchPageActive
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.score.ConvertedScore
@@ -158,12 +160,10 @@ internal fun ScoreCreationDialog(
         }
     }
 
-    if (pageActive && aiSettings) ScoreApiSettingsDialog(container) {
-        aiSettings = false
-        checkpointRefresh++
-    }
     if (pageActive) AlertDialog(
-        onDismissRequest = { if (!busy) dismiss() },
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
+        onDismissRequest = { if (!busy && !aiSettings) dismiss() },
         title = { Text(stringResource(R.string.ai_create_title)) },
         text = {
             Column(
@@ -181,7 +181,7 @@ internal fun ScoreCreationDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(
                             onClick = { resumeCreation(checkpoint) },
-                            enabled = !busy && checkpointCompatible
+                            enabled = !busy && !aiSettings && checkpointCompatible
                         ) { Text(stringResource(R.string.ai_checkpoint_resume)) }
                         TextButton(
                             onClick = {
@@ -199,8 +199,9 @@ internal fun ScoreCreationDialog(
                             color = MaterialTheme.colorScheme.error)
                     }
                 }
-                TextButton({ aiSettings = true }, enabled = !busy) {
-                    Text(stringResource(R.string.ai_settings))
+                ScoreApiSettings(container, aiSettings, enabled = !busy) { expanded ->
+                    aiSettings = expanded
+                    if (!expanded) checkpointRefresh++
                 }
                 OutlinedTextField(
                     value = prompt,
@@ -224,12 +225,12 @@ internal fun ScoreCreationDialog(
             }
         },
         confirmButton = {
-            TextButton(::startCreation, enabled = !busy && prompt.isNotBlank()) {
+            if (!aiSettings) TextButton(::startCreation, enabled = !busy && prompt.isNotBlank()) {
                 Text(stringResource(R.string.ai_create_button))
             }
         },
         dismissButton = {
-            TextButton({
+            if (!aiSettings) TextButton({
                 if (busy) {
                     generation?.cancel()
                     issue = ScoreIssue(ScoreR.string.ai_cancelled)

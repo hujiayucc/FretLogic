@@ -1,5 +1,4 @@
 package com.hujiayucc.fretlogic.ui.onboarding
-import com.hujiayucc.fretlogic.ui.components.themeOutlinedActionButtonColors
 import com.hujiayucc.fretlogic.ui.shared.*
 import com.hujiayucc.fretlogic.ui.components.*
 import com.hujiayucc.fretlogic.ui.settings.*
@@ -83,9 +82,11 @@ internal fun FirstRunIntroduction(
     }
     LaunchedEffect(Unit) { applyLanguage(language.tag) }
 
+    var skippedFrom by rememberSaveable { mutableIntStateOf(-1) }
     fun goBack() {
         if (step == 2) container.audio.stop()
-        step--
+        step = if (step == lastStep && skippedFrom >= 0) skippedFrom else step - 1
+        skippedFrom = -1
     }
     BackHandler(step > 0 || saving) { if (!saving) goBack() }
     FretLogicTheme(theme, darkMode, preferences.performance, preferences.glassMotion) { tokens ->
@@ -104,6 +105,13 @@ internal fun FirstRunIntroduction(
                     Text(stringResource(R.string.intro_progress, step + 1, introductionTitles.size),
                         modifier = Modifier.weight(1f), color = tokens.textSecondary,
                         style = MaterialTheme.typography.labelMedium)
+                    if (step < lastStep - 1 && !saving) {
+                        TextButton({
+                            if (step == 2) container.audio.stop()
+                            skippedFrom = step
+                            step = lastStep
+                        }) { Text(stringResource(R.string.ui_skip)) }
+                    }
                     if (step > 0 && !saving) {
                         OptionMenu(stringResource(R.string.label_language), languageOptions()) { index ->
                             selectLanguage(AppLanguage.entries[index])
@@ -125,7 +133,6 @@ internal fun FirstRunIntroduction(
                             0 -> {
                                 LanguageSetting(language, selectLanguage)
                                 Text(stringResource(R.string.intro_welcome), color = tokens.textSecondary)
-                                GuideSections()
                             }
                             1 -> GuideSections(includeInstructions = true)
                             2 -> ChordTutorial(container, preferences.leftHanded)
@@ -235,10 +242,7 @@ private fun ChordTutorial(container: AppContainer, leftHanded: Boolean) {
         )
     }
     OutlinedButton(
-        { container.audio.playVoicing(voicing, StrumMode.DOWN) },
-        colors = themeOutlinedActionButtonColors(
-            com.hujiayucc.fretlogic.core.theory.model.ChordToneRole.ROOT
-        )
+        { container.audio.playVoicing(voicing, StrumMode.DOWN) }
     ) {
         Text(stringResource(R.string.intro_play_demo))
     }

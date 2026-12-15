@@ -144,8 +144,9 @@ class WorkbenchUiTest {
         view(selector).click()
     }
 
-    private fun scrollTo(text: String, horizontal: Boolean = false) {
-        val selector = By.text(text)
+    private fun scrollTo(text: String, horizontal: Boolean = false) = scrollTo(By.text(text), horizontal)
+
+    private fun scrollTo(selector: androidx.test.uiautomator.BySelector, horizontal: Boolean = false) {
         if (device.wait(Until.hasObject(selector), 700)) return
         val width = device.displayWidth
         val height = device.displayHeight
@@ -411,6 +412,7 @@ class WorkbenchUiTest {
             view(By.text(label(R.string.technique_strum_up)))
             view(By.text(label(R.string.technique_arpeggio)))
             view(By.text(label(R.string.technique_pinch)))
+            scrollTo(label(R.string.label_done))
             click(label(R.string.label_done))
         } finally {
             instrumentation.runOnMainSync {
@@ -628,6 +630,12 @@ class WorkbenchUiTest {
             device.click((circle.centerX() + x * radius).roundToInt(), (circle.centerY() + y * radius).roundToInt())
         }
         view(By.desc(label(R.string.label_fifths) + " C"))
+        repeat(2) {
+            tapOuter(0.5, -0.866)
+            view(By.desc(label(R.string.label_fifths) + " G"))
+            tapOuter(0.0, -1.0)
+            view(By.desc(label(R.string.label_fifths) + " C"))
+        }
         tapOuter(0.5, -0.866)
         view(By.desc(label(R.string.label_fifths) + " G"))
         val modes = listOf(
@@ -708,11 +716,12 @@ class WorkbenchUiTest {
             click(label(R.string.tuning_standard))
             click(label(R.string.label_custom_tuning))
             view(By.clazz("android.widget.EditText")).text = name
-            view(By.text("−")).click()
+            view(By.desc(label(R.string.ui_lower_string, 6))).click()
             click(label(R.string.label_save))
             view(By.text(name))
-            scrollTo("…")
-            click("…")
+            val more = By.desc(label(R.string.ui_more) + " · " + label(R.string.label_custom_chord))
+            scrollTo(more)
+            view(more).click()
             click(label(R.string.label_custom_chord))
             view(By.clazz("android.widget.EditText")).text = suffix
             val interval = By.text("3")
@@ -772,22 +781,31 @@ class WorkbenchUiTest {
     @Test
     fun strictVoiceLeadingPlaysProgressionAndStopsOnHome() {
         start("--es debug_tab lab --es debug_chord C --ez debug_voice_leading true")
-        view(By.text(label(R.string.label_strict_harmony)))
-        view(By.text(label(R.string.label_play)).enabled(true)).click()
-        view(By.text(label(R.string.label_stop)))
-        val deadline = SystemClock.uptimeMillis() + 5000
-        var ticked = false
-        while (!ticked && SystemClock.uptimeMillis() < deadline) {
-            instrumentation.runOnMainSync {
-                ticked = container.audio.playbackPosition.value?.activeStrings?.isNotEmpty() == true
-                assertEquals(VoiceLeadingProfile.STRICT_HARMONY, container.preferences.voiceLeading)
+        val background = container.preferences.backgroundMusic
+        try {
+            instrumentation.runOnMainSync { container.applyPreviewPreferences { it.copy(backgroundMusic = false) } }
+            view(By.text(label(R.string.label_strict_harmony)))
+            view(By.text(label(R.string.label_play)).enabled(true)).click()
+            view(By.text(label(R.string.label_stop)))
+            val deadline = SystemClock.uptimeMillis() + 5000
+            var ticked = false
+            while (!ticked && SystemClock.uptimeMillis() < deadline) {
+                instrumentation.runOnMainSync {
+                    ticked = container.audio.playbackPosition.value?.activeStrings?.isNotEmpty() == true
+                    assertEquals(VoiceLeadingProfile.STRICT_HARMONY, container.preferences.voiceLeading)
+                }
+                if (!ticked) SystemClock.sleep(50)
             }
-            if (!ticked) SystemClock.sleep(50)
+            assertTrue(ticked)
+            device.pressHome()
+            val stoppedBy = SystemClock.uptimeMillis() + 5000
+            while (container.audio.isPlaying.value && SystemClock.uptimeMillis() < stoppedBy) SystemClock.sleep(50)
+            assertTrue(!container.audio.isPlaying.value)
+        } finally {
+            instrumentation.runOnMainSync {
+                container.audio.stop()
+                container.applyPreviewPreferences { it.copy(backgroundMusic = background) }
+            }
         }
-        assertTrue(ticked)
-        device.pressHome()
-        val stoppedBy = SystemClock.uptimeMillis() + 5000
-        while (container.audio.isPlaying.value && SystemClock.uptimeMillis() < stoppedBy) SystemClock.sleep(50)
-        assertTrue(!container.audio.isPlaying.value)
     }
 }

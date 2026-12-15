@@ -1,5 +1,8 @@
 package com.hujiayucc.fretlogic
 
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -25,6 +28,62 @@ import org.junit.Test
 
 class TablatureScoreCanvasEditingTest {
     @get:Rule val compose = createScoresActivityComposeRule()
+
+    @Test
+    fun performanceModeSelectsTheBarAndNeverEntersEditing() {
+        val activity = compose.activity
+        val score = TablatureScore(96, 4, 4, 4f, 4, 16, 1, emptyList(), listOf(1))
+        val selections = mutableListOf<Int>()
+        activity.setContent {
+            DefaultTestTheme {
+                TablatureScoreCanvas(
+                    score, null, "staff", performanceMode = true,
+                    onSelectBar = { selections += it },
+                    onEditCell = { _, _, _ -> error("Performance mode opened a note") },
+                    onEditChord = { _, _ -> error("Performance mode opened a chord") },
+                    onLongPressMeasure = { error("Performance mode entered multi-select") },
+                    onAddCell = { _, _, _, _ -> error("Performance mode added a note") }
+                )
+            }
+        }
+        val row = compose.onNodeWithContentDescription(activity.getString(R.string.score_import_tab_measure, 1))
+        row.performTouchInput { click(Offset(width * 0.4f, 32.dp.toPx())) }
+        row.performTouchInput { longClick(Offset(width * 0.4f, 12.dp.toPx())) }
+        compose.onNodeWithContentDescription(activity.getString(R.string.score_cell_input_fret)).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf(0, 0), selections) }
+    }
+
+    @Test
+    fun quickEntryCommitsThenAdvancesOneDurationWithoutLosingFocus() {
+        val activity = compose.activity
+        var score by mutableStateOf(TablatureScore(96, 4, 4, 4f, 4, 16, 1, emptyList(), listOf(1)))
+        val notes = mutableListOf<Pair<Int, Int>>()
+        activity.setContent {
+            DefaultTestTheme {
+                TablatureScoreCanvas(
+                    score, null, "staff",
+                    onAddTimedCell = { bar, tick, string, value, duration ->
+                        val note = TablatureNoteEvent(string, value.toInt(), durationTicks = duration)
+                        notes += tick to note.fret
+                        score.withNoteAt(bar, tick, string, note).getOrThrow().also { score = it }
+                    }
+                )
+            }
+        }
+        val row = compose.onNodeWithContentDescription(activity.getString(R.string.score_import_tab_measure, 1))
+        row.performTouchInput { click(Offset(width * 0.25f, 32.dp.toPx())) }
+        val input = compose.onNodeWithContentDescription(activity.getString(R.string.score_cell_input_fret))
+        input.performTextInput("12")
+        compose.onNodeWithContentDescription(activity.getString(R.string.ui_next_step)).assertIsEnabled().performClick()
+        input.performTextInput("7")
+        input.performImeAction()
+        input.assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf(12, 7), notes.map { it.second })
+            assertEquals(4, notes.last().first - notes.first().first)
+            assertEquals(2, score.events.sumOf { it.notes.size })
+        }
+    }
 
     @Test
     fun enteringFretAtAnEmptyCellKeepsNotesThatFollowIt() {

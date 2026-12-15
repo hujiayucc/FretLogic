@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +40,8 @@ import com.hujiayucc.fretlogic.core.theory.model.ChordVoicing
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ProgressionBar
 import com.hujiayucc.fretlogic.core.theory.model.Tuning
+import com.hujiayucc.fretlogic.ui.components.WorkbenchGlyph
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
 import com.hujiayucc.fretlogic.ui.components.ChordDiagramCanvas
 import com.hujiayucc.fretlogic.ui.components.FretLabel
 import com.hujiayucc.fretlogic.ui.shared.OptionMenu
@@ -296,13 +299,15 @@ internal fun TablatureChordMarkEditorDialog(
                                             ?.chordSymbol.orEmpty()
                                     }
                                 },
+                                leadingIcon = { WorkbenchGlyph(WorkbenchIcon.Plus, Modifier.size(18.dp)) },
                                 label = { Text(stringResource(R.string.score_chord_new_beat)) }
                             )
                         }
                     }
                 }
                 OptionMenu(
-                    title = "${stringResource(R.string.score_import_tab_beat)} · $selectedBeatLabel ▾",
+                    title = "${stringResource(R.string.score_import_tab_beat)} · $selectedBeatLabel",
+                    icon = WorkbenchIcon.Down,
                     options = tickOptionLabels,
                     modifier = Modifier.fillMaxWidth()
                 ) { index ->

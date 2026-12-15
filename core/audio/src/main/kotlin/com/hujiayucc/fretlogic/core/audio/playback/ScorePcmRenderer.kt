@@ -59,6 +59,8 @@ class ScorePcmRenderer private constructor(
         roundTicks = (config.last - config.first + 1L) * ticksPerBar
     }
 
+    internal fun nextPracticeTempo(bpm: Int) = practice?.nextTempo(bpm) == true
+
     private fun nextRound(session: PracticeSession) {
         roundStart += tick * framesPerTick
         tick = 0

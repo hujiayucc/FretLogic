@@ -1,9 +1,14 @@
 package com.hujiayucc.fretlogic.ui.pages
+import com.hujiayucc.fretlogic.workbench.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.hujiayucc.fretlogic.ui.theme.GlassSurface
+import com.hujiayucc.fretlogic.data.StorageHealth
 import com.hujiayucc.fretlogic.ui.shared.*
 import com.hujiayucc.fretlogic.ui.navigation.*
 import com.hujiayucc.fretlogic.ui.components.*
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,8 +18,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -59,8 +62,11 @@ internal fun miniChordDiagramMarkerY(
 internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () -> Unit = {}) {
     val session = container.session
     val prefs = container.preferences
-    val context = LocalContext.current
-    val resources = LocalResources.current
+    val tick = rememberTickFeedback()
+    var comparison by rememberSaveable { mutableStateOf(false) }
+    var compact by rememberSaveable { mutableStateOf(false) }
+    var undo by remember { mutableStateOf<Pair<TransposeSnapshot, TransposeSnapshot>?>(null) }
+    var previousBase by rememberSaveable { mutableIntStateOf(0) }
     var preset by rememberSaveable { mutableStateOf(ProgressionPresetId.POP_AXIS) }
     var custom by rememberSaveable { mutableStateOf<String?>(null) }
     var edit by rememberSaveable { mutableStateOf(false) }
@@ -78,13 +84,17 @@ internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () 
         }
     }
     LaunchedEffect(pageActive) {
-        if (!pageActive) preview = null
+        if (!pageActive) {
+            preview = null
+            undo = null
+        }
     }
     val mode = if (custom == null && preset in setOf(ProgressionPresetId.MINOR_II_V_I, ProgressionPresetId.ANDALUSIAN)) {
         ScaleMode.NATURAL_MINOR
     } else session.mode
     val formula = custom ?: PresetCatalog.progressionRomanFormulas.getValue(preset).joinToString(" - ")
-    val roots = listOf(keyRoots[base], keyRoots[target], keyRoots[secondTarget])
+    val roots = listOfNotNull(keyRoots[base], keyRoots[target], keyRoots[secondTarget].takeIf { comparison })
+    var pending by remember(formula, roots, mode, tuning) { mutableStateOf<CapoSuggestion?>(null) }
     val progressions = remember(formula, roots, mode) {
         roots.map { RomanOrChordTextProgressionCodec(it, mode).decode(formula).getOrNull() }
     }
@@ -107,6 +117,20 @@ internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () 
     LaunchedEffect(voicings != null && suggestions != null) {
         if (voicings != null && suggestions != null) onReady()
     }
+    val labels = keyRoots.map { it.displayName() }
+    PageActions(WorkbenchPage.TRANSPOSE) {
+        val source = stringResource(R.string.label_base_key) + " " + labels[base]
+        val destination = stringResource(R.string.label_target_key) + " " + labels[target]
+        OptionMenu(labels[base], labels, Modifier.semantics { contentDescription = source }) { base = it; undo = null }
+        WorkbenchIconButton(WorkbenchIcon.Swap, stringResource(R.string.ui_swap_keys), enabled = target != base) {
+            val old = target
+            target = base
+            base = old
+            undo = null
+            tick()
+        }
+        OptionMenu(labels[target], labels, Modifier.semantics { contentDescription = destination }) { target = it; undo = null }
+    }
     val presets = presetLabels.map { stringResource(it) }
     val customLabel = stringResource(R.string.label_custom_formula)
     Text(stringResource(R.string.label_template), style = MaterialTheme.typography.titleMedium)
@@ -117,83 +141,120 @@ internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () 
         Text(formula, style = MaterialTheme.typography.bodySmall)
     }
     ChipRow {
-        Text(stringResource(R.string.label_base_key))
-        OptionMenu(roots[0].displayName(), keyRoots.map { it.displayName() }) { base = it }
-        Text(stringResource(R.string.label_target_key))
-        OptionMenu(roots[1].displayName(), keyRoots.map { it.displayName() }) { target = it }
-        OptionMenu(roots[2].displayName(), keyRoots.map { it.displayName() }) { secondTarget = it }
+        FilterChip(comparison, { comparison = !comparison }, { Text(stringResource(R.string.ui_compare_key)) })
+        if (comparison) {
+            val compareLabel = stringResource(R.string.ui_compare_key) + " " + labels[secondTarget]
+            OptionMenu(labels[secondTarget], labels, Modifier.semantics { contentDescription = compareLabel }) { secondTarget = it }
+        }
+        FilterChip(compact, { compact = !compact }, { Text(stringResource(R.string.ui_compact_table)) })
     }
-    val degreeWidth = 64.dp
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(stringResource(R.string.label_degree), Modifier.width(degreeWidth),
-            style = MaterialTheme.typography.bodySmall, maxLines = 1, textAlign = TextAlign.Center)
-        roots.forEach { Text(it.displayName(), Modifier.weight(1f)) }
-    }
-    val entries = voicings
-    if (entries == null) Text(stringResource(R.string.label_loading))
-    else progressions.first()?.bars?.forEachIndexed { index, bar ->
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                bar.romanHint.orEmpty(),
-                Modifier.width(degreeWidth).padding(top = 10.dp),
-                textAlign = TextAlign.Center
-            )
-            entries.forEachIndexed { column, items ->
-                val voicing = items.getOrNull(index)
-                val symbol = progressions[column]?.bars?.getOrNull(index)?.chord?.displayName().orEmpty()
-                Column(Modifier.weight(1f)) {
-                    TextButton({ preview = voicing; voicing?.let { container.audio.playVoicing(it, StrumMode.DOWN) } },
-                        enabled = voicing != null, contentPadding = PaddingValues(3.dp)) { Text(symbol) }
-                    if (voicing != null) {
-                        MiniChordDiagram(
-                            voicing,
-                            prefs.leftHanded,
-                            Modifier.fillMaxWidth().height((30.dp + 5.dp * voicing.fretRowCount.toFloat()).coerceAtLeast(45.dp))
-                        )
-                        Text(stringResource(when {
-                            voicing.barres.isNotEmpty() -> R.string.label_barre
-                            VoicingTag.OPEN in voicing.tags -> R.string.label_open
-                            else -> R.string.label_fretted
-                        }), style = MaterialTheme.typography.labelSmall)
+    AdaptivePanes(startWeight = 0.85f, first = {
+        Text(stringResource(R.string.label_capo_options) + " · " + roots[1].displayName(), style = MaterialTheme.typography.titleMedium)
+        val usable = container.ready && container.settingsHealth == StorageHealth.OK
+        val best = suggestions?.firstOrNull()
+        when {
+            suggestions == null -> Text(stringResource(R.string.label_loading))
+            best == null -> Text(stringResource(R.string.label_no_voicing))
+            else -> {
+                GlassSurface(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.ui_best_capo), color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge)
+                        CapoChoice(best, usable) { pending = best }
+                    }
+                }
+                if (suggestions.orEmpty().size > 1) {
+                    Disclosure(stringResource(R.string.ui_other_capos)) {
+                        suggestions.orEmpty().drop(1).forEach { item ->
+                            CapoChoice(item, usable) { pending = item }
+                        }
                     }
                 }
             }
         }
-    }
-    Text(stringResource(R.string.label_capo_options) + " · " + roots[1].displayName(), style = MaterialTheme.typography.titleMedium)
-    when {
-        suggestions == null -> Text(stringResource(R.string.label_loading))
-        suggestions.orEmpty().isEmpty() -> Text(stringResource(R.string.label_no_voicing))
-        else -> suggestions.orEmpty().forEach { suggestion ->
-            Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.label_capo) + " ${suggestion.capoFret} · " +
-                        stringResource(R.string.label_same_pitch, suggestion.shapeKeyRoot.displayName()))
-                    Text(stringResource(R.string.label_capo_stats, suggestion.openChordCount, suggestion.barreCount),
-                        style = MaterialTheme.typography.bodySmall)
-                    Text(suggestion.mappedChords.joinToString("  ") { it.displayName() }, style = MaterialTheme.typography.bodySmall)
+        undo?.let { (before, applied) ->
+            if (applied == session.transposeSnapshot(prefs.capo)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.transpose_capo_applied, applied.key.displayName(), applied.capo), Modifier.weight(1f))
+                    TextButton({
+                        if (session.restoreTransposition(before, applied, container.preferences.capo)) {
+                            if (!container.audio.filePlayback) container.audio.stop()
+                            syncedSessionKey = before.key.displayName()
+                            base = previousBase
+                            container.updatePreferences { it.copy(capo = before.capo) }
+                            tick()
+                        }
+                        undo = null
+                    }, enabled = usable) { Text(stringResource(R.string.score_undo)) }
                 }
-                TextButton({
-                    container.audio.stop()
-                    base = target
-                    syncedSessionKey = roots[1].displayName()
-                    session.keyRoot = roots[1]
-                    session.mode = mode
-                    progressions[1]?.let { progression ->
+            }
+        }
+        pending?.let { suggestion ->
+            val progression = progressions[1] ?: return@let
+            AlertDialog(onDismissRequest = { pending = null }, title = { Text(stringResource(R.string.label_apply)) },
+                text = {
+                    Text(stringResource(R.string.ui_apply_impact, roots[1].displayName(), suggestion.capoFret) +
+                        "\n\n" + progression.bars.joinToString(" · ") { it.chord.displayName() })
+                }, confirmButton = {
+                    TextButton({
+                        val before = session.transposeSnapshot(prefs.capo)
+                        previousBase = base
+                        if (!container.audio.filePlayback) container.audio.stop()
+                        base = target
+                        syncedSessionKey = roots[1].displayName()
+                        session.keyRoot = roots[1]
+                        session.mode = mode
                         session.replaceProgression(progression)
                         session.showSoundingChord(progression.bars.first().chord, suggestion.capoFret)
+                        container.updatePreferences { it.copy(capo = suggestion.capoFret) }
+                        undo = before to session.transposeSnapshot(suggestion.capoFret)
+                        pending = null
+                        tick()
+                    }, enabled = usable) { Text(stringResource(R.string.label_apply)) }
+                }, dismissButton = {
+                    TextButton({ pending = null }) { Text(stringResource(R.string.label_cancel)) }
+                })
+        }
+    }, second = {
+        val degreeWidth = 64.dp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(stringResource(R.string.label_degree), Modifier.width(degreeWidth),
+                style = MaterialTheme.typography.bodySmall, maxLines = 1, textAlign = TextAlign.Center)
+            roots.forEach { Text(it.displayName(), Modifier.weight(1f)) }
+        }
+        val entries = voicings
+        if (entries == null) Text(stringResource(R.string.label_loading))
+        else progressions.first()?.bars?.forEachIndexed { index, bar ->
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    bar.romanHint.orEmpty(),
+                    Modifier.width(degreeWidth).padding(top = 10.dp),
+                    textAlign = TextAlign.Center
+                )
+                entries.forEachIndexed { column, items ->
+                    val voicing = items.getOrNull(index)
+                    val symbol = progressions[column]?.bars?.getOrNull(index)?.chord?.displayName().orEmpty()
+                    Column(Modifier.weight(1f)) {
+                        TextButton({ preview = voicing; voicing?.let { container.audio.playVoicing(it, StrumMode.DOWN) } },
+                            enabled = voicing != null, contentPadding = PaddingValues(3.dp)) { Text(symbol) }
+                        if (!compact && voicing != null) {
+                            MiniChordDiagram(
+                                voicing,
+                                prefs.leftHanded,
+                                Modifier.fillMaxWidth().height((30.dp + 5.dp * voicing.fretRowCount.toFloat()).coerceAtLeast(45.dp))
+                            )
+                            Text(stringResource(when {
+                                voicing.barres.isNotEmpty() -> R.string.label_barre
+                                VoicingTag.OPEN in voicing.tags -> R.string.label_open
+                                else -> R.string.label_fretted
+                            }), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                    container.updatePreferences { it.copy(capo = suggestion.capoFret) }
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.transpose_capo_applied, roots[1].displayName(), suggestion.capoFret),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }) { Text(stringResource(R.string.label_apply)) }
+                }
             }
         }
-    }
+    })
     if (edit) InputDialog(customLabel, formula, stringResource(R.string.label_degree),
         stringResource(R.string.label_invalid_formula), { raw ->
             RomanOrChordTextProgressionCodec(roots[0], mode).decode(raw).getOrNull()?.bars?.all { it.romanHint != null } == true
@@ -204,6 +265,22 @@ internal fun TransposePage(container: AppContainer, tuning: Tuning, onReady: () 
                 { state -> state.midiNote?.let { container.audio.playWrittenNote(it, tuning) } }, Modifier.fillMaxWidth().height(275.dp)) },
             confirmButton = { TextButton({ container.audio.playVoicing(voicing, StrumMode.DOWN) }) { Text(stringResource(R.string.label_listen)) } },
             dismissButton = { TextButton({ preview = null }) { Text(stringResource(R.string.label_done)) } })
+    }
+}
+
+@Composable
+private fun CapoChoice(suggestion: CapoSuggestion, enabled: Boolean, apply: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.label_capo) + " " + suggestion.capoFret + " · " +
+                stringResource(R.string.label_same_pitch, suggestion.shapeKeyRoot.displayName()),
+                style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.label_capo_stats, suggestion.openChordCount, suggestion.barreCount),
+                style = MaterialTheme.typography.bodyMedium)
+            Text(suggestion.mappedChords.joinToString("  ") { it.displayName() },
+                style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        TextButton(apply, enabled = enabled) { Text(stringResource(R.string.label_apply)) }
     }
 }
 

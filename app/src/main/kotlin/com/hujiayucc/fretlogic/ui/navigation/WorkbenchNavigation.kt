@@ -5,7 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +22,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.hujiayucc.fretlogic.ui.components.WorkbenchGlyph
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,9 +122,9 @@ internal fun NavigationAppearanceSurface(
     val glass = appearance == BottomNavigationAppearance.LIQUID_GLASS
     val background = when (appearance) {
         BottomNavigationAppearance.DEFAULT -> if (tokens.isDarkChrome) {
-            tokens.cardSurface.copy(alpha = (defaultBackgroundAlpha + 0.32f).coerceAtMost(0.88f))
+            tokens.cardSurface.copy(alpha = (defaultBackgroundAlpha + 0.50f).coerceAtMost(0.95f))
         } else {
-            Color.White.copy(alpha = defaultBackgroundAlpha)
+            tokens.cardSurface.copy(alpha = (defaultBackgroundAlpha + 0.48f).coerceAtMost(0.95f))
         }
         BottomNavigationAppearance.LIQUID_GLASS,
         BottomNavigationAppearance.GAUSSIAN_BLUR,
@@ -137,19 +145,19 @@ internal fun NavigationAppearanceSurface(
     }
     val overlay = when (appearance) {
         BottomNavigationAppearance.LIQUID_GLASS -> if (clearGlassSurface) {
-            Modifier
+            Modifier.background(tokens.cardSurface.copy(alpha = 0.54f))
         } else {
             Modifier.background(
                 Brush.verticalGradient(
                     0f to Color.White.copy(alpha = if (tokens.isDarkChrome) 0.19f else 0.30f),
-                    0.16f to Color.Transparent,
-                    0.85f to Color.Transparent,
+                    0.16f to tokens.cardSurface.copy(alpha = 0.64f),
+                    0.85f to tokens.cardSurface.copy(alpha = 0.58f),
                     1f to tokens.accentColor.copy(alpha = 0.12f)
                 )
             )
         }
         BottomNavigationAppearance.GAUSSIAN_BLUR ->
-            Modifier.background(tokens.cardSurface.copy(alpha = if (tokens.isDarkChrome) 0.48f else 0.32f))
+            Modifier.background(tokens.cardSurface.copy(alpha = if (tokens.isDarkChrome) 0.68f else 0.64f))
         else -> Modifier
     }
 
@@ -172,8 +180,6 @@ internal fun WorkbenchNavigation(
     onSelect: (WorkbenchPage) -> Unit
 ) {
     val tokens = LocalFretLogicTheme.current
-    val names = listOf(R.string.tab_chords, R.string.tab_harmony, R.string.tab_transpose, R.string.tab_lab, R.string.tab_scores)
-    val glyphs = listOf("♩", "◉", "⇄", "≡", "♫")
     val compact = style == BottomNavigationStyle.COMPACT
     val pill = style == BottomNavigationStyle.FLOATING
     val glass = appearance == BottomNavigationAppearance.LIQUID_GLASS
@@ -194,7 +200,7 @@ internal fun WorkbenchNavigation(
     val itemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = tokens.accentColor,
         selectedTextColor = if (flat || compact && glass) tokens.accentColor else tokens.textPrimary,
-        indicatorColor = if (flat) Color.Transparent else tokens.accentColor.copy(alpha = if (glass) 0.14f else 0.20f),
+        indicatorColor = if (flat) Color.Transparent else tokens.accentColor.copy(alpha = if (glass) 0.24f else 0.22f),
         unselectedIconColor = tokens.textSecondary,
         unselectedTextColor = tokens.textSecondary
     )
@@ -219,18 +225,64 @@ internal fun WorkbenchNavigation(
             tonalElevation = 0.dp
         ) {
             WorkbenchPage.entries.forEach { page ->
-                val name = stringResource(names[page.ordinal])
+                val name = stringResource(page.titleRes)
                 val label: @Composable () -> Unit = {
                     Text(name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall)
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selectedPage == page) FontWeight.Bold else FontWeight.Medium)
                 }
                 NavigationBarItem(
                     selected = selectedPage == page,
                     onClick = { onSelect(page) },
                     colors = itemColors,
-                    icon = if (compact) label else ({ Text(glyphs[page.ordinal]) }),
+                    icon = if (compact) label else ({ WorkbenchGlyph(page.icon, active = selectedPage == page) }),
                     label = if (compact) null else label
                 )
+            }
+        }
+    }
+}
+
+internal val WorkbenchPage.titleRes: Int get() = when (this) {
+    WorkbenchPage.EXPLORER -> R.string.tab_chords
+    WorkbenchPage.HARMONY -> R.string.tab_harmony
+    WorkbenchPage.TRANSPOSE -> R.string.tab_transpose
+    WorkbenchPage.LAB -> R.string.tab_lab
+    WorkbenchPage.SCORES -> R.string.tab_scores
+}
+
+private val WorkbenchPage.icon: WorkbenchIcon get() = when (this) {
+    WorkbenchPage.EXPLORER -> WorkbenchIcon.Chords
+    WorkbenchPage.HARMONY -> WorkbenchIcon.Harmony
+    WorkbenchPage.TRANSPOSE -> WorkbenchIcon.Swap
+    WorkbenchPage.LAB -> WorkbenchIcon.Progression
+    WorkbenchPage.SCORES -> WorkbenchIcon.Score
+}
+
+@Composable
+internal fun WorkbenchRail(selected: WorkbenchPage, modifier: Modifier, onSelect: (WorkbenchPage) -> Unit) {
+    val tokens = LocalFretLogicTheme.current
+    Column(
+        modifier.background(tokens.cardSurface.copy(alpha = 0.90f))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+            .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        WorkbenchPage.entries.forEach { page ->
+            val active = page == selected
+            Surface(
+                color = if (active) tokens.accentColor.copy(alpha = 0.18f) else Color.Transparent,
+                contentColor = if (active) tokens.accentColor else tokens.textSecondary,
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().selectable(active, role = Role.Tab) { onSelect(page) }
+                    .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    WorkbenchGlyph(page.icon, active = active)
+                    Text(stringResource(page.titleRes), textAlign = TextAlign.Center, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                }
             }
         }
     }

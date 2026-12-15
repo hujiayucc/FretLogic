@@ -43,9 +43,9 @@ class MusicPlaybackService : Service() {
             return START_NOT_STICKY
         }
         val title = intent?.getStringExtra(TITLE) ?: getString(R.string.app_name)
-        if (currentTitle == title && music != null) return START_NOT_STICKY
+        if (currentTitle == title && music != null && music?.playbackId == audio.transport.value?.id) return START_NOT_STICKY
         releasePlayer()
-        val player = ForegroundMusicSession(this, title) { if (ownsPlayback()) audio.stop() }
+        val player = ForegroundMusicSession(this, title, audio) { if (ownsPlayback()) audio.stop() }
         music = player
         currentTitle = title
         player.showPlaybackNotification(this)

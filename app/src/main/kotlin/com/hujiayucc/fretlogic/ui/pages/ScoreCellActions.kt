@@ -54,13 +54,19 @@ internal class ScoreCellActions(
         showCell(null)
     }
 
-    fun addCellNote(measure: Int, tick: Int, stringNumber: Int, value: String) {
-        val score = editor.doc.tab ?: tab ?: return
+    fun addCellNote(measure: Int, tick: Int, stringNumber: Int, value: String, duration: Int): TablatureScore? {
+        val score = editor.doc.tab ?: tab ?: return null
+        // Inline input adds notes only. A stale cursor must never overwrite an existing onset.
+        if (measure !in 1..score.measureCount || tick !in 0 until score.measureTicks ||
+            stringNumber !in 1..6 || score.events.any { event ->
+                event.measure == measure && event.startTick == tick && event.notes.any { it.stringNumber == stringNumber }
+            }
+        ) return null
         val chordReference = value.equals("X", ignoreCase = true)
-        val fret = if (chordReference || value == "×") 0 else value.toIntOrNull()?.takeIf { it in 0..maximumFret(measure) } ?: return
+        val fret = if (chordReference || value == "×") 0 else value.toIntOrNull()?.takeIf { it in 0..maximumFret(measure) } ?: return null
         if (chordReference && score.effectiveChordMarkFor(measure, tick) == null) {
             onError(R.string.score_chord_reference_missing)
-            return
+            return null
         }
         val existingOnsetArts = score.events.asSequence()
             .filter { it.measure == measure && it.startTick == tick }
@@ -74,10 +80,11 @@ internal class ScoreCellActions(
             fret = fret,
             art = if (value == "×") "DEAD_NOTE" else inheritedSweepArt,
             chordReference = chordReference,
-            durationTicks = minOf(score.ticksPerBeat, score.measureTicks - tick).coerceAtLeast(1)
+            durationTicks = duration.coerceIn(1, score.measureTicks - tick)
         )
-        val updated = score.withNoteAt(measure, tick, stringNumber, note).getOrNull() ?: return
+        val updated = score.withNoteAt(measure, tick, stringNumber, note).getOrNull() ?: return null
         applyTablatureUpdate(updated, selectedMeasure = measure)
+        return updated
     }
 
     fun insertBeat(position: TablatureCellPosition, tick: Int) {

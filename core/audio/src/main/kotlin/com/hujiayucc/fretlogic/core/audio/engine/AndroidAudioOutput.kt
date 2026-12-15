@@ -92,6 +92,8 @@ internal fun systemOutput(
             track.play()
             routes.start()
         }
+        override fun holdPlayback() = track.pause()
+        override fun continuePlayback() = track.play()
         override fun setVolume(volume: Float) { track.setVolume(volume) }
         override fun pause() {
             routes.stop()

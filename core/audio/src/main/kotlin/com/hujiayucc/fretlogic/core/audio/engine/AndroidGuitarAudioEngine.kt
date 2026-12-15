@@ -58,29 +58,53 @@ class AndroidGuitarAudioEngine(
         }
     @Volatile var backgroundEligible = false
         private set
-    @Volatile var filePlayback = false
+    @Volatile var currentFile: Uri? = null
         private set
+    val filePlayback get() = currentFile != null
+
+    private val gate = PlaybackGate()
+    val transport = gate.transport
+    @Volatile private var jumpInProgression: ((Int) -> Unit)? = null
+
+    fun setPaused(id: Long, paused: Boolean) = gate.setPaused(id, paused)
+
+    fun nextPracticeTempo(id: Long, bpm: Int): Boolean = synchronized(trackLock) {
+        transport.value?.takeIf { it.id == id && it.source == PlaybackSource.PRACTICE } != null &&
+            activeScoreRenderer?.nextPracticeTempo(bpm) == true
+    }
+
+    @Synchronized
+    fun skipToBar(id: Long, index: Int): Boolean {
+        val current = transport.value ?: return false
+        if (current.id != id || !current.canSkip || index !in 0 until current.barCount) return false
+        if (current.source == PlaybackSource.SCORE) return seekToScoreBar(index)
+        val jump = jumpInProgression ?: return false
+        jump(index)
+        return true
+    }
 
     @Synchronized fun playFile(uri: Uri, mode: DsdMode) {
         if (released.get()) return
         stop()
         if (workerThread?.isAlive == true || !focus.request()) return
         running.set(true)
-        filePlayback = true
+        currentFile = uri
+        gate.start(PlaybackSource.FILE, 0, 0, !hiFi.exclusive)
         backgroundEligible = true
         _playbackPosition.value = null
         _isPlaying.value = true
         workerThread = Thread({
             try {
                 requireNotNull(appContext.contentResolver.openInputStream(uri)).use {
-                    if (running.get()) hiFi.playFile(it, mode)
+                    if (running.get()) hiFi.playFile(it, mode, gate)
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (_: Exception) {
                 if (running.get()) hiFi.fail(AudioProblem.FILE)
             } finally {
-                filePlayback = false
+                gate.finish()
+                currentFile = null
                 running.set(false)
                 _isPlaying.value = false
                 focus.abandon()
@@ -190,6 +214,8 @@ class AndroidGuitarAudioEngine(
 
         synchronized(timelineLock) {
             backgroundEligible = true
+            gate.start(PlaybackSource.PROGRESSION, voicings.size, pattern.stepsPerBar, !hiFi.exclusive)
+            jumpInProgression = { index -> startProgressionAt(voicings, pattern, bpm, loop, index, false) }
             activeTimeline = RhythmSequencer.ProgressionTimeline(
                 voicings = voicings,
                 pattern = pattern,
@@ -220,7 +246,7 @@ class AndroidGuitarAudioEngine(
         if (startBarIndex !in 0 until score.measureCount || startTickInBar !in 0 until score.measureTicks ||
             score.events.isEmpty() || tuning.stringCount != 6
         ) return
-        startScore(ScoreStart(startBarIndex, score.measureCount, startTickInBar), allowBackground = true) { bank, rate ->
+        startScore(ScoreStart(startBarIndex, score.measureCount, startTickInBar), allowBackground = true, steps = score.measureTicks) { bank, rate ->
             ScorePcmRenderer.tablature(
                 score, tuning, capo, bpm, bank, bank.brightness, loop, countIn, metronomeEnabled,
                 startBarIndex, rate, startTickInBar
@@ -322,7 +348,7 @@ class AndroidGuitarAudioEngine(
         pattern: RhythmPattern, instruments: List<List<InstrumentId>>) {
         val count = score?.measureCount ?: voicings.size
         if (config.last >= count || (score != null && tuning.stringCount != 6)) return
-        startScore(ScoreStart(config.first, count, 0)) { bank, rate ->
+        startScore(ScoreStart(config.first, count, 0), practice = true, steps = score?.measureTicks ?: pattern.stepsPerBar) { bank, rate ->
             val renderer = if (score != null) ScorePcmRenderer.tablature(score, tuning, capo,
                 config.initialBpm, bank, bank.brightness, true, config.countIn, metronomeEnabled,
                 config.first, rate)
@@ -339,7 +365,7 @@ class AndroidGuitarAudioEngine(
         if (startBarIndex !in voicings.indices) return
         if (startTickInBar !in 0 until pattern.stepsPerBar) return
         require(instruments.isEmpty() || instruments.size == voicings.size)
-        startScore(ScoreStart(startBarIndex, voicings.size, startTickInBar), allowBackground = true) { bank, rate ->
+        startScore(ScoreStart(startBarIndex, voicings.size, startTickInBar), allowBackground = true, steps = pattern.stepsPerBar) { bank, rate ->
             ScorePcmRenderer.chords(
                 voicings, pattern, bpm, bank, bank.brightness, loop, countIn, metronomeEnabled,
                 startBarIndex, rate, startTickInBar, instruments
@@ -361,6 +387,8 @@ class AndroidGuitarAudioEngine(
         initial: ScoreStart,
         acquireFocus: Boolean = true,
         allowBackground: Boolean = false,
+        practice: Boolean = false,
+        steps: Int = 0,
         renderer: (SoundBankPreset, Int) -> ScorePcmRenderer
     ) {
         if (released.get()) return
@@ -368,6 +396,10 @@ class AndroidGuitarAudioEngine(
         if (workerThread?.isAlive == true || (acquireFocus && !focus.request())) return
         lastScoreUnderruns = 0
         backgroundEligible = allowBackground
+        if (allowBackground || practice) {
+            gate.start(if (practice) PlaybackSource.PRACTICE else PlaybackSource.SCORE,
+                initial.barCount, steps, !hiFi.exclusive)
+        }
         scoreStart = initial
         _playbackPosition.value = PlaybackTick(initial.barIndex, initial.tickInBar, emptySet())
         running.set(true)
@@ -422,6 +454,7 @@ class AndroidGuitarAudioEngine(
                 releaseTrackedOutput(track)
                 running.set(false)
                 scoreStart = null
+                gate.finish()
                 _isPlaying.value = false
             }
         }, "FretLogicScoreAudio")
@@ -435,12 +468,14 @@ class AndroidGuitarAudioEngine(
             synchronized(trackLock) {
                 if (activeScoreTrack === output && activeScoreRenderer === score) latestScorePlayedFrames = played
             }
-        }, { tick -> synchronized(timelineLock) { if (current()) emitTick(tick) } })
+        }, { tick -> synchronized(timelineLock) { if (current()) emitTick(tick) } }, gate)
     }
 
     @Synchronized
     override fun stop() {
         running.set(false)
+        gate.finish()
+        jumpInProgression = null
         stopActiveTrack()
         synchronized(timelineLock) {
             activeTimeline = null
@@ -478,7 +513,7 @@ class AndroidGuitarAudioEngine(
     }
 
     private fun ensureAudioThreadStarted(): Boolean {
-        if (scoreStart != null || filePlayback) {
+        if (scoreStart != null || filePlayback || transport.value?.paused == true) {
             stop()
             if (!focus.request()) return false
         }
@@ -521,6 +556,8 @@ class AndroidGuitarAudioEngine(
         } finally {
             releaseTrackedOutput(track)
             synth.reset()
+            gate.finish()
+            jumpInProgression = null
             running.set(false)
             _isPlaying.value = false
         }
@@ -541,6 +578,8 @@ class AndroidGuitarAudioEngine(
         var framesSinceUnderrunCheck = 0
 
         while (running.get()) {
+            gate.checkpoint(track, true)
+            if (!running.get()) break
             if (reconfigureRequested.compareAndSet(true, false)) {
                 val newCfg = resolveConfig()
                 if (newCfg != activeConfig) {
@@ -597,6 +636,8 @@ class AndroidGuitarAudioEngine(
                 synchronized(timelineLock) {
                     if (activeTimeline === timelineSnapshot) {
                         activeTimeline = null
+                        jumpInProgression = null
+                        gate.finish()
                         _isPlaying.value = false
                     }
                 }

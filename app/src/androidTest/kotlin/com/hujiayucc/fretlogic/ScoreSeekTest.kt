@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.core.theory.codec.*
 import com.hujiayucc.fretlogic.core.theory.model.RhythmPatternId
 import com.hujiayucc.fretlogic.core.theory.model.TuningPresetId
@@ -69,7 +70,9 @@ class ScoreSeekTest {
             val firstBounds = row(1).fetchSemanticsNode().boundsInRoot
             val secondBounds = row(3).fetchSemanticsNode().boundsInRoot
             assertTrue(secondBounds.top >= firstBounds.bottom)
-            tap(3, 0.25f)
+            // A string tap while stopped opens fret entry. Select the measure number instead.
+            row(3).performTouchInput { click(Offset(24.dp.toPx(), 10.dp.toPx())) }
+            compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
             compose.runOnIdle { assertEquals(2, session.scores.value.document.startBar); assertFalse(audio.isPlaying.value) }
             play()
             awaitMovingBar(2)

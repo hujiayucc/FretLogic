@@ -241,17 +241,7 @@ internal class ScoreEditorViewModel(
     }
 
     fun importDocument(document: ImportedScoreDocument, container: AppContainer) {
-        val instrument = document.instrument
-        val tuning = instrument.tuningId?.let(TuningCatalog::findById)
-        val selected = instrument.openMidiNotes?.let { notes ->
-            tuning?.takeIf { it.openMidiNotes == notes } ?: TuningCatalog.all().firstOrNull { it.openMidiNotes == notes }
-                ?: Tuning(instrument.tuningId ?: "imported", openMidiNotes = notes)
-        } ?: tuning
-        val content = when (document) {
-            is ImportedScoreDocument.Tablature -> ScoreContent.Tab(document.score)
-            is ImportedScoreDocument.ChordSheet -> ScoreContent.Chords(document.progression)
-        }
-        replace(ScoreDocument(content, selected, instrument.capo, document.bpm))
+        replace(document.toScoreDocument())
         val meta = (document as? ImportedScoreDocument.Tablature)?.draftMetadata ?: return
         if (meta.isAiDraft) linkDraft(container, meta, null)
     }
@@ -297,4 +287,17 @@ internal class ScoreEditorViewModel(
         onStopSync = null
         invalidate()
     }
+}
+
+internal fun ImportedScoreDocument.toScoreDocument(): ScoreDocument {
+    val tuning = instrument.tuningId?.let(TuningCatalog::findById)
+    val selected = instrument.openMidiNotes?.let { notes ->
+        tuning?.takeIf { it.openMidiNotes == notes } ?: TuningCatalog.all().firstOrNull { it.openMidiNotes == notes }
+            ?: Tuning(instrument.tuningId ?: "imported", openMidiNotes = notes)
+    } ?: tuning
+    val content = when (this) {
+        is ImportedScoreDocument.Tablature -> ScoreContent.Tab(score)
+        is ImportedScoreDocument.ChordSheet -> ScoreContent.Chords(progression)
+    }
+    return ScoreDocument(content, selected, instrument.capo, bpm)
 }

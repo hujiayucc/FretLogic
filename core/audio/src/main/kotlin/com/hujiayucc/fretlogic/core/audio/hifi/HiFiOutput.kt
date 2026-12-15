@@ -1,5 +1,6 @@
 package com.hujiayucc.fretlogic.core.audio.hifi
 
+import com.hujiayucc.fretlogic.core.audio.engine.PlaybackGate
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -195,7 +196,7 @@ class HiFiOutput internal constructor(private val context: Context, private val 
         return output
     }
 
-    internal fun playFile(input: InputStream, mode: DsdMode) {
+    internal fun playFile(input: InputStream, mode: DsdMode, gate: PlaybackGate? = null) {
         var stream: AudioOutput? = null
         var format: SourceFormat? = null
         var packer: DsdPacker? = null
@@ -213,6 +214,8 @@ class HiFiOutput internal constructor(private val context: Context, private val 
         fun send(data: ByteArray, size: Int) {
             val out = checkNotNull(stream)
             try {
+                gate?.checkpoint(out, started)
+                if (Thread.interrupted()) throw InterruptedException()
                 out.writeBytes(data, size)
                 if (started) updateClock(out)
             } catch (e: java.io.IOException) {
@@ -285,8 +288,11 @@ class HiFiOutput internal constructor(private val context: Context, private val 
                 fail(AudioProblem.STREAM)
                 throw e
             }
-            val deadline = android.os.SystemClock.elapsedRealtime() + 3000
+            var deadline = android.os.SystemClock.elapsedRealtime() + 3000
             while (played < frames) {
+                val before = android.os.SystemClock.elapsedRealtime()
+                gate?.checkpoint(out, true)
+                deadline += android.os.SystemClock.elapsedRealtime() - before
                 updateClock(out)
                 if (android.os.SystemClock.elapsedRealtime() > deadline) {
                     fail(AudioProblem.STREAM)

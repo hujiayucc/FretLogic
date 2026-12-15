@@ -78,6 +78,19 @@ for(let n=5;n>=0;n--){
  for(let f=0;f<=count;f++){
  const b=document.createElement('button')
  if(f===0)b.innerHTML=tuning[n]+'<em></em>'
+ b.tabIndex=n===5&&f===0?0:-1
+ b.onfocus=()=>{
+ const last=$('#strings button[tabindex="0"]')
+ if(last!==b){if(last)last.tabIndex=-1;b.tabIndex=0}
+ }
+ b.onkeydown=e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ const moves={ArrowLeft:[n,f-1],ArrowRight:[n,f+1],ArrowUp:[n+1,f],ArrowDown:[n-1,f],Home:[n,0],End:[n,count]}
+ if(!Object.hasOwn(moves,e.key))return
+ e.preventDefault()
+ const [string,fret]=moves[e.key]
+ if(fret>=0&&fret<=count)rows[string]?.children[fret].focus()
+ }
  b.onclick=()=>{startAudio();pluck(n,f)}
  row.append(b)
  }

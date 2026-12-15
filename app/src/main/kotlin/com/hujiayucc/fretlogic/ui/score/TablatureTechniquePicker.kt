@@ -9,10 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.core.theory.codec.*
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureTechnique.*
+import com.hujiayucc.fretlogic.ui.components.WorkbenchGlyph
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
 import com.hujiayucc.fretlogic.ui.shared.LocalWorkbenchPageActive
 import com.hujiayucc.fretlogic.ui.shared.OptionMenu
 
@@ -93,9 +96,11 @@ internal fun TablatureTechniquePicker(
                 Text(stringResource(title), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 for (item in items) {
+                    val isSelected = item == selected
                     DropdownMenuItem(
                         text = { Text(stringResource(item.label)) },
-                        trailingIcon = if (item == selected) ({ Text("✓") }) else null,
+                        modifier = Modifier.semantics { this.selected = isSelected },
+                        trailingIcon = if (isSelected) ({ WorkbenchGlyph(WorkbenchIcon.Check) }) else null,
                         onClick = { expanded = false; select(item) }
                     )
                 }

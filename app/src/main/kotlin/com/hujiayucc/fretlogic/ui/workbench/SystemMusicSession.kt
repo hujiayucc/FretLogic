@@ -1,5 +1,13 @@
 package com.hujiayucc.fretlogic.ui.workbench
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.hujiayucc.fretlogic.core.audio.engine.AndroidGuitarAudioEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -25,9 +33,12 @@ internal fun SystemMusicSession(titleId: Int, background: Boolean, stop: () -> U
     val stopPlayback = rememberUpdatedState(stop)
     val title = stringResource(titleId)
     val app = activity.application as FretLogicApplication
+    val audio = app.container.audio
+    val transport by audio.transport.collectAsState()
+    val sessionId = transport?.id
     if (background && !app.backgroundUnavailable) {
         val controller = app.musicController
-        LifecycleStartEffect(activity, title) {
+        LifecycleStartEffect(activity, title, sessionId) {
             // Start while visible. Only the service may keep playback after onStop.
             try {
                 activity.startService(Intent(activity, MusicPlaybackService::class.java)
@@ -47,7 +58,6 @@ internal fun SystemMusicSession(titleId: Int, background: Boolean, stop: () -> U
         }
         DisposableEffect(activity) {
             onDispose {
-                val audio = app.container.audio
                 if (!app.container.preferences.backgroundMusic || !audio.backgroundEligible ||
                     !audio.isPlaying.value || audio.hiFi.exclusive) {
                     activity.stopService(Intent(activity, MusicPlaybackService::class.java))
@@ -56,8 +66,8 @@ internal fun SystemMusicSession(titleId: Int, background: Boolean, stop: () -> U
         }
         return
     }
-    LifecycleStartEffect(activity, title) {
-        val music = ForegroundMusicSession(activity, title) { stopPlayback.value() }
+    LifecycleStartEffect(activity, title, sessionId) {
+        val music = ForegroundMusicSession(activity, title, audio) { stopPlayback.value() }
         activity.mediaController = music.controller
         music.showPlaybackNotification()
         onStopOrDispose {
@@ -67,7 +77,15 @@ internal fun SystemMusicSession(titleId: Int, background: Boolean, stop: () -> U
     }
 }
 
-internal class ForegroundMusicSession(context: Context, private val title: String, stop: () -> Unit) : AutoCloseable {
+internal class ForegroundMusicSession(
+    context: Context, private val title: String, private val audio: AndroidGuitarAudioEngine? = null, stop: () -> Unit
+) : AutoCloseable {
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val transport = audio?.transport?.value
+    val playbackId = transport?.id
+    private var paused = transport?.paused ?: false
+    private var showing = false
+    private var service: Service? = null
     private val session = MediaSession(context, "FretLogic")
     private val notification = MusicNotification(context, session)
     private val openPlayer = MusicNotification.openPlayer(context)
@@ -76,7 +94,22 @@ internal class ForegroundMusicSession(context: Context, private val title: Strin
     val controller get() = session.controller
 
     val promoted get() = notification.promoted
-    fun showPlaybackNotification(service: Service? = null) = notification.show(title, cover, openPlayer, service)
+    fun showPlaybackNotification(service: Service? = null) {
+        this.service = service
+        showing = true
+        notification.show(title, cover, openPlayer, service, paused.takeIf { transport?.canPause == true })
+    }
+
+    private fun publish() {
+        val action = if (paused) PlaybackState.ACTION_PLAY else PlaybackState.ACTION_PAUSE
+        session.setPlaybackState(PlaybackState.Builder()
+            .setActions(action or PlaybackState.ACTION_STOP or
+                (if (transport?.canPause == true) PlaybackState.ACTION_PLAY_PAUSE else 0L))
+            .setState(if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,
+                PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (paused) 0f else 1f)
+            .build())
+        if (showing) showPlaybackNotification(service)
+    }
 
     init {
         session.setPlaybackToLocal(
@@ -93,20 +126,34 @@ internal class ForegroundMusicSession(context: Context, private val title: Strin
             .putString(MediaMetadata.METADATA_KEY_ARTIST, context.getString(R.string.app_name))
             .build())
         session.setCallback(object : MediaSession.Callback() {
-            // Match the workbench's stop button. Never start a score from a stale headset command.
-            override fun onPause() = onStop()
+            private fun valid() = session.isActive && audio?.transport?.value?.id == playbackId
+            override fun onPlay() {
+                if (valid() && transport?.canPause == true) audio?.setPaused(transport.id, false)
+            }
+            override fun onPause() {
+                if (!valid()) return
+                if (transport?.canPause == true) audio?.setPaused(transport.id, true) else stop()
+            }
             override fun onStop() {
-                if (session.isActive) stop()
+                if (valid()) stop()
             }
         })
-        session.setPlaybackState(PlaybackState.Builder()
-            .setActions(PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP)
-            .setState(PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
-            .build())
+        publish()
         session.isActive = true
+        if (audio != null && transport != null) scope.launch {
+            audio.transport.collect { current ->
+                if (current?.id == transport.id && current.paused != paused && session.isActive) {
+                    paused = current.paused
+                    publish()
+                }
+            }
+        }
     }
 
     override fun close() {
+        scope.cancel()
+        showing = false
+        service = null
         session.isActive = false
         notification.close()
         session.setCallback(null)

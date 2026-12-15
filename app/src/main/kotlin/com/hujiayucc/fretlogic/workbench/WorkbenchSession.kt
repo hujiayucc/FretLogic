@@ -34,6 +34,13 @@ internal class WorkbenchSession {
     var labAvailableVoicings by mutableStateOf<List<ChordVoicing>>(emptyList())
     val scores = ScoreEditorStore()
 
+    var recentChords by mutableStateOf<List<ChordSpec>>(emptyList())
+        private set
+
+    fun rememberSoundingChord(value: ChordSpec) {
+        if (recentChords.firstOrNull() != value) recentChords = (listOf(value) + recentChords.filter { it != value }).take(9)
+    }
+
     fun showChord(selected: ChordSpec) {
         chord = selected
         selectedVoicingFrets = null
@@ -73,4 +80,33 @@ internal class WorkbenchSession {
         progression = value
         selectedBar = selectedBar.coerceIn(value.bars.indices)
     }
+}
+
+/** Only state that applying a capo suggestion can change. Never roll back unrelated preferences. */
+internal data class TransposeSnapshot(
+    val key: NoteSpelling,
+    val mode: ScaleMode,
+    val progression: Progression,
+    val selectedBar: Int,
+    val chord: ChordSpec,
+    val frets: List<Int?>?,
+    val debugFret: Int?,
+    val keepShape: Boolean,
+    val capo: Int
+)
+
+internal fun WorkbenchSession.transposeSnapshot(capo: Int) = TransposeSnapshot(
+    keyRoot, mode, progression, selectedBar, chord, selectedVoicingFrets, debugFret, keepCapoShape, capo
+)
+
+internal fun WorkbenchSession.restoreTransposition(before: TransposeSnapshot, applied: TransposeSnapshot, capo: Int): Boolean {
+    if (transposeSnapshot(capo) != applied) return false
+    keyRoot = before.key
+    mode = before.mode
+    replaceProgression(before.progression)
+    selectedBar = before.selectedBar
+    showChord(before.chord)
+    selectedVoicingFrets = before.frets
+    debugFret = before.debugFret
+    return true
 }

@@ -96,6 +96,8 @@ class DualTrackSyncController(
         togglePlayPause()
     }
 
+    fun nextPracticeTempo(bpm: Int): Boolean = practice?.nextTempo(bpm) == true
+
     fun endPractice() {
         if (practice == null) return
         practice = null

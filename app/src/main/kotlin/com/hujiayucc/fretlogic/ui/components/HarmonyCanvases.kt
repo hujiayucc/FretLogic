@@ -50,7 +50,9 @@ fun CircleOfFifthsCanvas(
     description: String,
     onSelect: (NoteSpelling, ScaleMode) -> Unit,
     onToggleEnharmonic: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    modeLabel: String = "",
+    pickingTarget: Boolean = false
 ) {
     val tokens = LocalFretLogicTheme.current
     val text = rememberTextMeasurer()
@@ -123,7 +125,8 @@ fun CircleOfFifthsCanvas(
                 val r = if (minor) inner else outer
                 val n = note(i, minor)
                 val selected = i == index && minor == minorKey
-                val comparison = targetIndex == i && minor == (targetMode == ScaleMode.NATURAL_MINOR)
+                val comparison = targetIndex == i &&
+                    minor == (targetMode == ScaleMode.NATURAL_MINOR || targetMode == ScaleMode.HARMONIC_MINOR)
                 val fill = when {
                     selected -> tokens.accentColor
                     comparison -> tokens.tone(com.hujiayucc.fretlogic.core.theory.model.ChordToneRole.SEVENTH)
@@ -132,10 +135,18 @@ fun CircleOfFifthsCanvas(
                 }
                 drawArc(fill, i * 30f - 104f, 28f, false, center - Offset(r, r), Size(r * 2, r * 2),
                     style = Stroke(radius * if (minor) 0.24f else 0.26f))
-                centerText(text, n.displayName() + if (minor) "m" else "", pos(i, r), inkOn(fill), 13)
+                if (selected || comparison) {
+                    val edge = r + radius * if (comparison) 0.15f else -0.15f
+                    drawArc(if (comparison) tokens.textPrimary else tokens.accentColor, i * 30f - 102f, 24f, false,
+                        center - Offset(edge, edge), Size(edge * 2, edge * 2), style = Stroke(2.dp.toPx()))
+                }
+                centerText(text, n.displayName() + if (minor) "m" else "", pos(i, r), inkOn(fill), 13,
+                    maxWidthPx = r * 0.42f, maxHeightPx = radius * 0.20f)
             }
         }
-        centerText(text, key.displayName() + if (minorKey) "m" else "", center - Offset(0f, 9.dp.toPx()), tokens.textPrimary, 23)
+        val centerLabel = if (pickingTarget) key.displayName() + " → " + (target?.displayName() ?: "?") else key.displayName()
+        centerText(text, centerLabel, center - Offset(0f, radius * 0.08f), tokens.textPrimary, 22,
+            maxWidthPx = radius * 0.53f, maxHeightPx = radius * 0.23f)
         val entry = entries[index]
         val signature = when {
             index == 6 && preferFlats -> "6b"
@@ -143,7 +154,9 @@ fun CircleOfFifthsCanvas(
             entry.sharpFlatCount < 0 -> "${-entry.sharpFlatCount}b"
             else -> "0"
         }
-        centerText(text, signature, center + Offset(0f, 15.dp.toPx()), tokens.textSecondary, 11)
+        centerText(text, listOf(modeLabel, signature).filter { it.isNotEmpty() }.joinToString(" · "),
+            center + Offset(0f, radius * 0.10f), tokens.textSecondary, 12,
+            maxWidthPx = radius * 0.54f, maxHeightPx = radius * 0.15f)
     }
 }
 

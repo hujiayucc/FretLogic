@@ -1,5 +1,13 @@
 package com.hujiayucc.fretlogic.ui.transcribe
 
+import com.hujiayucc.fretlogic.ui.shared.WorkbenchSwitch
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.hujiayucc.fretlogic.ui.shared.Disclosure
+import com.hujiayucc.fretlogic.ui.shared.AdaptivePanes
+import com.hujiayucc.fretlogic.ui.shared.rememberTickFeedback
+import androidx.compose.ui.platform.LocalDensity
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,7 +29,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +43,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hujiayucc.fretlogic.R
-import com.hujiayucc.fretlogic.core.transcribe.api.GridSubdivision
 import com.hujiayucc.fretlogic.core.transcribe.api.PlayingStyle
 import com.hujiayucc.fretlogic.core.transcribe.api.TranscriptionConfig
 import com.hujiayucc.fretlogic.core.transcribe.mapping.RecomputeConflictReason
@@ -68,6 +74,21 @@ internal fun TranscribeSyncReviewPanel(
     val activeBpm = (cfg.manualBpm ?: syncState.estimatedBpm).roundToInt().coerceIn(40, 240)
     val offsetMs = (cfg.gridOffsetSec * 1000.0).roundToInt()
     val tapTempoTracker = remember { TapTempoTracker() }
+    val feedback = rememberTickFeedback()
+
+    fun tempo(change: (Float) -> Float) {
+        onConfigRecompute {
+            it.copy(manualBpm = change(it.manualBpm ?: syncState.estimatedBpm).coerceIn(40f, 240f))
+        }
+        feedback()
+    }
+
+    fun nudge(deltaMs: Int) {
+        onConfigRecompute {
+            it.copy(gridOffsetSec = (((it.gridOffsetSec * 1000).roundToInt() + deltaMs).coerceIn(0, 2000)) / 1000.0)
+        }
+        feedback()
+    }
 
     GlassSurface(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -87,233 +108,130 @@ internal fun TranscribeSyncReviewPanel(
                     color = MaterialTheme.colorScheme.error)
             }
 
-            if (audioAvailable) {
-                AudioPosition(syncState, position, onTogglePlayPause, onSeekAudioMs)
-
-                // Speed & A-B Loop
-                Text(
-                    text = stringResource(R.string.transcribe_sync_speed, syncState.speed),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(0.50f, 0.75f, 1.00f).forEach { spd ->
-                        FilterChip(
-                            selected = kotlin.math.abs(syncState.speed - spd) < 0.02f,
-                            onClick = { onSpeedChanged(spd) },
-                            label = { Text(String.format(Locale.ROOT, "%.2fx", spd)) }
+            AdaptivePanes(threshold = 680.dp * LocalDensity.current.fontScale.coerceAtLeast(1f), first = {
+                if (audioAvailable) {
+                    AudioPosition(syncState, position, onTogglePlayPause, onSeekAudioMs)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0.5f, 0.75f, 1f).forEach { speed ->
+                            val name = stringResource(R.string.transcribe_sync_speed, speed)
+                            FilterChip(
+                                selected = kotlin.math.abs(syncState.speed - speed) < 0.02f,
+                                onClick = { onSpeedChanged(speed); feedback() },
+                                modifier = Modifier.semantics { contentDescription = name },
+                                label = { Text(String.format(Locale.ROOT, "%.2f×", speed)) }
+                            )
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        OutlinedButton({ onSetLoopA(); feedback() }, contentPadding = padding) {
+                            Text(stringResource(R.string.transcribe_sync_loop_a))
+                        }
+                        OutlinedButton({ onSetLoopB(); feedback() }, contentPadding = padding) {
+                            Text(stringResource(R.string.transcribe_sync_loop_b))
+                        }
+                        if (syncState.loopStartMs != null || syncState.loopEndMs != null) {
+                            TextButton(onClearLoop, contentPadding = padding) {
+                                Text(stringResource(R.string.transcribe_sync_loop_clear))
+                            }
+                        }
+                    }
+                    if (syncState.loopStartMs != null && syncState.loopEndMs != null) {
+                        Text(
+                            stringResource(R.string.transcribe_sync_loop_range,
+                                syncState.loopStartMs / 1000.0, syncState.loopEndMs / 1000.0),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    OutlinedButton(
-                        onClick = onSetLoopA,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) { Text(stringResource(R.string.transcribe_sync_loop_a), maxLines = 1) }
-                    OutlinedButton(
-                        onClick = onSetLoopB,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) { Text(stringResource(R.string.transcribe_sync_loop_b), maxLines = 1) }
-                    if (syncState.loopStartMs != null || syncState.loopEndMs != null) {
-                        TextButton(
-                            onClick = onClearLoop,
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                        ) { Text(stringResource(R.string.transcribe_sync_loop_clear), maxLines = 1) }
-                    }
+                    val mix = stringResource(R.string.transcribe_sync_mix)
+                    Text(mix, style = MaterialTheme.typography.labelMedium)
+                    FretSlider(syncState.mixBalance, onMixBalanceChanged,
+                        Modifier.fillMaxWidth().semantics { contentDescription = mix })
                 }
-                if (syncState.loopStartMs != null && syncState.loopEndMs != null) {
-                    Text(
-                        text = stringResource(
-                            R.string.transcribe_sync_loop_range,
-                            syncState.loopStartMs / 1000.0,
-                            syncState.loopEndMs / 1000.0
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                val title = stringResource(R.string.transcribe_grid_offset, offsetMs)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                if (syncState.introWaveformPeaks.isNotEmpty()) {
+                    GridOffsetWaveformAligner(
+                        syncState.introWaveformPeaks, syncState.introWaveformBinSec, activeBpm, cfg.gridOffsetSec
+                    ) { nextSec -> onConfigRecompute { it.copy(gridOffsetSec = nextSec) } }
+                    Text(stringResource(R.string.transcribe_waveform_drag_hint),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-
-                // Mix Balance Slider (Original Audio <-> Synthesized TAB)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.transcribe_sync_mix),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ nudge(-10) }, enabled = offsetMs > 0, contentPadding = PaddingValues(6.dp)) { Text("−10 ms") }
                     FretSlider(
-                        value = syncState.mixBalance,
-                        onValueChange = onMixBalanceChanged,
-                        modifier = Modifier.weight(1f)
+                        value = cfg.gridOffsetSec.toFloat(),
+                        onValueChange = { next -> onConfigRecompute { it.copy(gridOffsetSec = next.toDouble()) } },
+                        valueRange = 0f..2f,
+                        modifier = Modifier.weight(1f).semantics { contentDescription = title }
                     )
+                    TextButton({ nudge(10) }, enabled = offsetMs < 2000, contentPadding = PaddingValues(6.dp)) { Text("+10 ms") }
                 }
-
-                HorizontalDivider()
-            }
-            // Live Recompute Panel (< 50ms)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.transcribe_recompute_bpm, activeBpm),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.CenterVertically)
-                )
-                TextButton(
-                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm).roundToInt() - 1).coerceIn(40, 240).toFloat()) } },
-                    contentPadding = PaddingValues(horizontal = 6.dp)
-                ) { Text("−") }
-                TextButton(
-                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm).roundToInt() + 1).coerceIn(40, 240).toFloat()) } },
-                    contentPadding = PaddingValues(horizontal = 6.dp)
-                ) { Text("+") }
-                OutlinedButton(
-                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm) * 0.5f).coerceIn(40f, 240f)) } },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text(stringResource(R.string.transcribe_half_bpm)) }
-                OutlinedButton(
-                    onClick = { onConfigRecompute { it.copy(manualBpm = ((it.manualBpm ?: syncState.estimatedBpm) * 2f).coerceIn(40f, 240f)) } },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text(stringResource(R.string.transcribe_double_bpm)) }
-                OutlinedButton(
-                    onClick = {
-                        tapTempoTracker.tap(SystemClock.elapsedRealtime())?.let { tapped ->
-                            onConfigRecompute { it.copy(manualBpm = tapped.toFloat()) }
-                        }
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text(stringResource(R.string.transcribe_tap_tempo), maxLines = 1) }
-            }
-
-            // Grid Offset fine-tuning (+/-10ms & interactive waveform drag alignment)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.transcribe_grid_offset, offsetMs),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                TextButton(
-                    onClick = {
-                        onConfigRecompute { it.copy(gridOffsetSec = (it.gridOffsetSec - 0.010).coerceAtLeast(0.0)) }
-                    },
-                    contentPadding = PaddingValues(horizontal = 6.dp)
-                ) { Text("-10ms") }
-                FretSlider(
-                    value = cfg.gridOffsetSec.toFloat().coerceIn(0f, 1.5f),
-                    onValueChange = { nextSec ->
-                        onConfigRecompute { it.copy(gridOffsetSec = nextSec.toDouble()) }
-                    },
-                    valueRange = 0f..1.5f,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    onClick = {
-                        onConfigRecompute { it.copy(gridOffsetSec = (it.gridOffsetSec + 0.010).coerceAtMost(2.0)) }
-                    },
-                    contentPadding = PaddingValues(horizontal = 6.dp)
-                ) { Text("+10ms") }
-            }
-            if (syncState.introWaveformPeaks.isNotEmpty()) {
-                GridOffsetWaveformAligner(
-                    peaks = syncState.introWaveformPeaks,
-                    binSec = syncState.introWaveformBinSec,
-                    bpm = activeBpm,
-                    gridOffsetSec = cfg.gridOffsetSec,
-                    onOffsetChanged = { nextSec ->
-                        onConfigRecompute { it.copy(gridOffsetSec = nextSec) }
+            }, second = {
+                Text(stringResource(R.string.transcribe_recompute_bpm, activeBpm), style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val padding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    OutlinedButton({ tempo { it - 1f } }, enabled = activeBpm > 40, contentPadding = padding) {
+                        Text("−1 BPM")
                     }
-                )
-                Text(
-                    text = stringResource(R.string.transcribe_waveform_drag_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Subdivision & Chord detection & Cleaner sensitivity
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                listOf(
-                    GridSubdivision.SIXTEENTH to "1/16",
-                    GridSubdivision.EIGHTH to "1/8",
-                    GridSubdivision.TRIPLET_EIGHTH to "1/8T"
-                ).forEach { (sub, label) ->
-                    FilterChip(
-                        selected = cfg.subdivision == sub,
-                        onClick = { onConfigRecompute { it.copy(subdivision = sub) } },
-                        label = { Text(label) }
+                    OutlinedButton({ tempo { it + 1f } }, enabled = activeBpm < 240, contentPadding = padding) {
+                        Text("+1 BPM")
+                    }
+                    OutlinedButton({
+                        tapTempoTracker.tap(SystemClock.elapsedRealtime())?.let { tapped -> tempo { tapped.toFloat() } }
+                    }, contentPadding = padding) { Text(stringResource(R.string.transcribe_tap_tempo)) }
+                    OutlinedButton({ tempo { it / 2f } }, enabled = activeBpm >= 80, contentPadding = padding) {
+                        Text(stringResource(R.string.transcribe_half_bpm))
+                    }
+                    OutlinedButton({ tempo { it * 2f } }, enabled = activeBpm <= 120, contentPadding = padding) {
+                        Text(stringResource(R.string.transcribe_double_bpm))
+                    }
+                    if (cfg.manualBpm != null) TextButton({
+                        onConfigRecompute { it.copy(manualBpm = null) }
+                    }) { Text(stringResource(R.string.transcribe_style_auto)) }
+                }
+                SubdivisionChips(cfg.subdivision, true) { sub ->
+                    onConfigRecompute { it.copy(subdivision = sub) }
+                }
+                HorizontalDivider()
+                Disclosure(stringResource(R.string.ui_advanced),
+                    summary = stringResource(R.string.transcribe_playing_style) + " · " +
+                        stringResource(R.string.transcribe_sensitivity)) {
+                    WorkbenchSwitch(cfg.detectChords, { enabled ->
+                        onConfigRecompute { it.copy(detectChords = enabled) }
+                    }) {
+                        Text(stringResource(R.string.transcribe_detect_chords), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text(stringResource(R.string.transcribe_playing_style), style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            PlayingStyle.AUTO to R.string.transcribe_style_auto,
+                            PlayingStyle.FINGERSTYLE to R.string.transcribe_style_fingerstyle,
+                            PlayingStyle.STRUMMING to R.string.transcribe_style_strumming
+                        ).forEach { (style, labelRes) ->
+                            FilterChip(
+                                selected = cfg.playingStyle == style,
+                                onClick = { onConfigRecompute { it.copy(playingStyle = style) } },
+                                label = { Text(stringResource(labelRes)) }
+                            )
+                        }
+                    }
+                    val label = stringResource(R.string.transcribe_sensitivity)
+                    Text(label, style = MaterialTheme.typography.labelMedium)
+                    FretSlider(
+                        value = 1f - cfg.cleanerMinConfidence / 0.6f,
+                        onValueChange = { value -> onConfigRecompute { it.copy(cleanerMinConfidence = (1f - value) * 0.6f) } },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.transcribe_detect_chords),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Switch(
-                        checked = cfg.detectChords,
-                        onCheckedChange = { enabled -> onConfigRecompute { it.copy(detectChords = enabled) } }
-                    )
-                }
-            }
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                listOf(
-                    PlayingStyle.AUTO to R.string.transcribe_style_auto,
-                    PlayingStyle.FINGERSTYLE to R.string.transcribe_style_fingerstyle,
-                    PlayingStyle.STRUMMING to R.string.transcribe_style_strumming
-                ).forEach { (style, labelRes) ->
-                    FilterChip(
-                        selected = cfg.playingStyle == style,
-                        onClick = { onConfigRecompute { it.copy(playingStyle = style) } },
-                        label = { Text(stringResource(labelRes)) }
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.transcribe_sensitivity),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                val sensitivity = (1f - (cfg.cleanerMinConfidence / 0.6f)).coerceIn(0f, 1f)
-                FretSlider(
-                    value = sensitivity,
-                    onValueChange = { sens ->
-                        val minConf = ((1f - sens.coerceIn(0f, 1f)) * 0.6f)
-                        onConfigRecompute { it.copy(cleanerMinConfidence = minConf) }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            })
         }
     }
 }
 
-private fun formatTimeSec(sec: Double): String {
-    val clamped = sec.coerceAtLeast(0.0)
-    val mins = (clamped / 60.0).toInt()
-    val rem = clamped - mins * 60.0
-    return String.format(Locale.ROOT, "%d:%04.1f", mins, rem)
+internal fun formatTimeSec(sec: Double): String {
+    val tenths = (sec.coerceAtLeast(0.0) * 10.0).roundToInt()
+    return String.format(Locale.ROOT, "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10)
 }
 
 @Composable
@@ -339,12 +257,13 @@ private fun GridOffsetWaveformAligner(
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
             .pointerInput(windowDurationSec) {
-                detectHorizontalDragGestures { change, dragAmount ->
+                var offset = latestOffset
+                detectHorizontalDragGestures(onDragStart = { offset = latestOffset }) { change, dragAmount ->
                     change.consume()
                     val widthPx = size.width.toFloat().coerceAtLeast(1f)
                     val deltaSec = (dragAmount / widthPx) * windowDurationSec
-                    val next = (latestOffset + deltaSec).coerceIn(0.0, 2.0)
-                    latestOnChange(next)
+                    offset = (offset + deltaSec).coerceIn(0.0, 2.0)
+                    latestOnChange(offset)
                 }
             }
     ) {
@@ -431,31 +350,23 @@ private fun AudioPosition(
     syncState: SyncReviewUiState, position: () -> Long,
     onTogglePlayPause: () -> Unit, onSeekAudioMs: (Long) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Button(
-            onClick = onTogglePlayPause,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Text(
-                stringResource(
-                    if (syncState.isPlaying) R.string.transcribe_sync_pause else R.string.transcribe_sync_play
-                ),
-                maxLines = 1
-            )
+    val duration = syncState.durationMs.coerceAtLeast(1L)
+    val current = position().coerceIn(0L, duration)
+    val time = "${formatTimeSec(current / 1000.0)} / ${formatTimeSec(duration / 1000.0)}"
+    val speed = stringResource(R.string.transcribe_sync_speed, syncState.speed)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = onTogglePlayPause, contentPadding = PaddingValues(horizontal = 16.dp)) {
+            Text(stringResource(if (syncState.isPlaying) R.string.transcribe_sync_pause else R.string.transcribe_sync_play))
         }
-        val durMs = syncState.durationMs.coerceAtLeast(1L)
-        FretSlider(
-            value = (position().toFloat() / durMs.toFloat()).coerceIn(0f, 1f),
-            onValueChange = { frac -> onSeekAudioMs((frac * durMs).toLong()) },
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = "${formatTimeSec(position() / 1000.0)} / ${formatTimeSec(durMs / 1000.0)}",
-            style = MaterialTheme.typography.labelSmall
-        )
+        Column(Modifier.align(Alignment.CenterVertically)) {
+            Text(time, style = MaterialTheme.typography.labelLarge)
+            Text(speed, style = MaterialTheme.typography.bodySmall)
+        }
     }
+    val seek = stringResource(R.string.ui_seek_audio)
+    FretSlider(
+        value = current.toFloat() / duration,
+        onValueChange = { fraction -> onSeekAudioMs((fraction * duration).toLong().coerceIn(0L, duration)) },
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seek; stateDescription = time }
+    )
 }

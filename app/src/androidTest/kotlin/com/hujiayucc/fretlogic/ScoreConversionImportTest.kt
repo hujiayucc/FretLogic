@@ -119,6 +119,7 @@ class ScoreConversionImportTest {
         bitmap.recycle()
         val calls = AtomicInteger()
         val committed = AtomicReference<TablatureScore>()
+        val invalidReply = CompletableDeferred<Unit>()
         val finishStream = CompletableDeferred<Unit>()
         val badTab = """{"kind":"tab","systems":[[[[0,7,3]]]]}"""
         val tab = """{"kind":"tab","bpm":75,"systems":[[[[0,2,9,"SLIDE"]]],[[[16,4,5]]]]}"""
@@ -136,7 +137,11 @@ class ScoreConversionImportTest {
             assertEquals(200, encoded.outHeight)
             when (calls.incrementAndGet()) {
                 1 -> throw ScoreHttpException(503)
-                2 -> { emit(ScoreStreamDelta(ScoreStreamKind.SCORE, badTab)); badTab }
+                2 -> {
+                    emit(ScoreStreamDelta(ScoreStreamKind.SCORE, badTab))
+                    invalidReply.complete(Unit)
+                    badTab
+                }
                 3 -> {
                     emit(com.hujiayucc.fretlogic.core.score.ScoreStreamDelta(
                         com.hujiayucc.fretlogic.core.score.ScoreStreamKind.SCORE, tab.substring(0, split)))
@@ -193,10 +198,15 @@ class ScoreConversionImportTest {
             button(R.string.ai_review)
             assertEquals(0, calls.get())
             button(R.string.ai_review).click()
+            runBlocking { withTimeout(10_000) { invalidReply.await() } }
+            // Transport errors retry automatically. Invalid notes require a new user submission.
+            val retry = button(R.string.ai_review)
+            assertEquals(2, calls.get())
+            assertNull(committed.get())
+            retry.click()
             fun heading(id: Int) = context.getString(R.string.ai_stream_page, 1, 1, context.getString(id))
             assertTrue(device.wait(Until.hasObject(By.text(heading(com.hujiayucc.fretlogic.core.score.R.string.ai_stage_continue))), 10_000))
-            assertEquals("The fourth retry should be blocked until the test releases its response", 4, calls.get())
-            assertEquals(4, calls.get())
+            assertEquals("The continuation should wait for the test response", 4, calls.get())
             assertNull(committed.get())
             finishStream.complete(Unit)
             val confirm = button(R.string.score_import_add_tab)

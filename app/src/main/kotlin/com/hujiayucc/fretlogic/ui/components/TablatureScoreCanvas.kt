@@ -1,19 +1,22 @@
 package com.hujiayucc.fretlogic.ui.components
 
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import kotlinx.coroutines.delay
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -23,12 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -42,15 +39,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,11 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hujiayucc.fretlogic.R
@@ -91,16 +79,6 @@ import com.hujiayucc.fretlogic.ui.theme.LocalReducedGraphicsEffects
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private data class InlineFretEntry(
-    val id: Int,
-    val measure: Int,
-    val tick: Int,
-    val stringNumber: Int,
-    val x: Float,
-    val y: Float,
-    val field: TextFieldState = TextFieldState()
-)
-
 @Composable
 fun TablatureScoreCanvas(
     score: TablatureScore,
@@ -118,6 +96,7 @@ fun TablatureScoreCanvas(
     onEditChord: ((measure: Int, tick: Int) -> Unit)? = null,
     onEditCell: ((measure: Int, tick: Int, stringNumber: Int) -> Unit)? = null,
     onAddCell: ((measure: Int, tick: Int, stringNumber: Int, value: String) -> Unit)? = null,
+    onAddTimedCell: ((measure: Int, tick: Int, stringNumber: Int, value: String, duration: Int) -> TablatureScore?)? = null,
     onExpandCell: ((measure: Int, tick: Int, stringNumber: Int, draft: String) -> Unit)? = null,
     onInvalidFretInput: ((maxFret: Int) -> Unit)? = null,
     maximumFret: Int = 24,
@@ -129,6 +108,8 @@ fun TablatureScoreCanvas(
     numberedNotationPreferFlats: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     liveTick: State<PlaybackTick?>? = null,
+    controlDensity: Density = LocalDensity.current,
+    performanceMode: Boolean = false,
     header: (@Composable () -> Unit)? = null,
     selectedRowFooter: (@Composable (measure: Int) -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null
@@ -139,9 +120,11 @@ fun TablatureScoreCanvas(
     val currentMeasureLongPress = rememberUpdatedState(onLongPressMeasure)
     val currentChordEditor = rememberUpdatedState(onEditChord)
     val currentCellEditor = rememberUpdatedState(onEditCell)
-    val currentCellAdder = rememberUpdatedState(onAddCell)
+    val canAddCell = rememberUpdatedState(onAddCell != null || onAddTimedCell != null)
+    val feedback = com.hujiayucc.fretlogic.ui.shared.rememberTickFeedback()
     val currentInvalidFret = rememberUpdatedState(onInvalidFretInput)
     val currentPlaying = rememberUpdatedState(tick != null)
+    val readOnly = rememberUpdatedState(performanceMode)
     val pageActive = LocalWorkbenchPageActive.current
     val theme = LocalFretLogicTheme.current
     val reduced = LocalReducedGraphicsEffects.current
@@ -257,31 +240,57 @@ fun TablatureScoreCanvas(
         var nextEntryId by remember { mutableIntStateOf(0) }
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
-        fun finishInlineEntry(commit: Boolean = false) {
-            val entry = inlineEntry ?: return
+        var duration by remember(score.ticksPerBeat) { mutableIntStateOf(score.ticksPerBeat) }
+        var inputHeight by remember { mutableIntStateOf(0) }
+        fun finishInlineEntry() {
+            if (inlineEntry == null) return
             inlineEntry = null
-            val value = entry.field.text.toString().uppercase()
-            if (commit && validInlineFret(value, measureFretLimits[entry.measure] ?: maximumFret)) {
-                currentCellAdder.value?.invoke(entry.measure, entry.tick, entry.stringNumber, value)
-            }
             keyboardController?.hide()
             focusManager.clearFocus()
         }
         BackHandler(enabled = pageActive && inlineEntry != null) { finishInlineEntry() }
-        LaunchedEffect(multiSelectEnabled, pageActive, score, availableWidth, notationMode) {
-            if (inlineEntry != null) {
-                inlineEntry = null
-                keyboardController?.hide()
-                focusManager.clearFocus()
-            }
+        LaunchedEffect(multiSelectEnabled, pageActive, score, notationMode, performanceMode, tick != null) {
+            val entry = inlineEntry ?: return@LaunchedEffect
+            if (multiSelectEnabled || !pageActive || performanceMode || tick != null || entry.score != score) finishInlineEntry()
         }
+        val inputInset = if (inlineEntry == null) 0.dp else with(density) { inputHeight.toDp() }
+        val listInsets = PaddingValues(top = contentPadding.calculateTopPadding(),
+            bottom = contentPadding.calculateBottomPadding() + inputInset)
         val anchorMultiMeasure = remember(multiSelectEnabled, selectedMeasureNumbers, score.measureCount) {
             if (!multiSelectEnabled) null
             else selectedMeasureNumbers.maxOrNull()?.coerceIn(1, score.measureCount) ?: 1
         }
         val hasHeader = header != null
-        LaunchedEffect(listState, activeRow, hasHeader, contentPadding, maxHeight) {
-            if (activeRow == null) return@LaunchedEffect
+        var detached by remember(pageActive, active != null) { mutableStateOf(false) }
+        var lastBrowse by remember { mutableIntStateOf(0) }
+        val browsing = rememberUpdatedState<() -> Unit> {
+            if (active != null) { detached = true; lastBrowse++ }
+        }
+        LaunchedEffect(listState) {
+            listState.interactionSource.interactions.collect {
+                if (it is DragInteraction.Start || it is DragInteraction.Stop) browsing.value()
+            }
+        }
+        LaunchedEffect(detached, lastBrowse, listState.isScrollInProgress) {
+            if (detached && !listState.isScrollInProgress) {
+                delay(8000)
+                detached = false
+            }
+        }
+        LaunchedEffect(inlineEntry?.id, listInsets, maxHeight) {
+            val entry = inlineEntry ?: return@LaunchedEffect
+            val rowIndex = rows.indexOfFirst { entry.measure - 1 in it }
+            if (rowIndex < 0) return@LaunchedEffect
+            val item = rowIndex + if (hasHeader) 1 else 0
+            val layout = listState.layoutInfo
+            val top = layout.viewportStartOffset + with(density) { listInsets.calculateTopPadding().roundToPx() }
+            val bottom = layout.viewportEndOffset - with(density) { listInsets.calculateBottomPadding().roundToPx() }
+            if (layout.visibleItemsInfo.none { it.index == item && it.offset >= top && it.offset + it.size <= bottom }) {
+                listState.scrollToItem(item)
+            }
+        }
+        LaunchedEffect(listState, activeRow, hasHeader, contentPadding, maxHeight, detached) {
+            if (detached || activeRow == null) return@LaunchedEffect
             val target = activeRow + if (hasHeader) 1 else 0
             val layout = listState.layoutInfo
             val visible = layout.visibleItemsInfo.any {
@@ -296,10 +305,12 @@ fun TablatureScoreCanvas(
         LazyColumn(
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
             state = listState,
-            contentPadding = contentPadding,
+            contentPadding = listInsets,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (header != null) item(key = "controls") { header() }
+            if (header != null) item(key = "controls") {
+                CompositionLocalProvider(LocalDensity provides controlDensity) { header() }
+            }
             items(rows.size, key = { rows[it].first }) { rowIndex ->
                 val range = rows[rowIndex]
                 val rowMeasures = rowMeasureLists[rowIndex]
@@ -363,8 +374,13 @@ fun TablatureScoreCanvas(
                     val current = if (liveTick != null) liveTick.value else active
                     return current?.takeIf { !it.isCountIn && it.barIndex in range }
                 }
-                LaunchedEffect(active, liveTick, availableWidth, rowMeasures) {
-                    if (active == null || active.barIndex !in range || rowWidth <= availableWidth + 1f) return@LaunchedEffect
+                LaunchedEffect(scroll) {
+                    scroll.interactionSource.interactions.collect {
+                        if (it is DragInteraction.Start || it is DragInteraction.Stop) browsing.value()
+                    }
+                }
+                LaunchedEffect(active, liveTick, availableWidth, rowMeasures, detached) {
+                    if (detached || active == null || active.barIndex !in range || rowWidth <= availableWidth + 1f) return@LaunchedEffect
                     snapshotFlow { rowTick() }.collect { cursorTick ->
                         if (cursorTick == null) return@collect
                         val i = cursorTick.barIndex - range.first
@@ -383,16 +399,13 @@ fun TablatureScoreCanvas(
                         else stemDepth + 13.dp.toPx()
                     (geometry.bottom + lower).toDp()
                 }
-                var inlineFieldHasFocus by remember(inlineEntry?.id) { mutableStateOf(false) }
-                val focusRequester = remember(range.first) { FocusRequester() }
-                val inputDescription = stringResource(R.string.score_cell_input_fret)
-                val applyFretDescription = stringResource(R.string.score_apply_fret)
-                val quickXDescription = stringResource(R.string.score_chord_quick_x)
-                val rowHasInput = inlineEntry?.measure?.let { it in (range.first + 1)..(range.last + 1) } == true
-                LaunchedEffect(inlineEntry?.id) {
-                    if (rowHasInput) {
-                        focusRequester.requestFocus()
-                        keyboardController?.show()
+                LaunchedEffect(inlineEntry?.id, availableWidth, rowMeasures) {
+                    val entry = inlineEntry ?: return@LaunchedEffect
+                    if (entry.measure - 1 !in range || rowWidth <= availableWidth) return@LaunchedEffect
+                    val i = entry.measure - 1 - range.first
+                    val x = rowMeasures.take(i).sumOf { it.width.toDouble() }.toFloat() + rowMeasures[i].ticks[entry.tick]
+                    if (x !in scroll.value.toFloat()..(scroll.value + availableWidth - metrics.minGap)) {
+                        scroll.scrollTo((x - availableWidth / 2f).roundToInt().coerceAtLeast(0))
                     }
                 }
                 val sweepHeadPath = remember { Path() }
@@ -405,28 +418,28 @@ fun TablatureScoreCanvas(
                 GlassSurface(Modifier.fillMaxWidth(), canvas = true) {
                     Column(Modifier.fillMaxWidth()) {
                         val interactive = onSelectBar != null || onEditChord != null ||
-                            onEditCell != null || onAddCell != null ||
+                            onEditCell != null || canAddCell.value ||
                             onToggleMeasureSelection != null || onLongPressMeasure != null
+                        val actions = range.map { index ->
+                            val label = stringResource(R.string.ui_select_bar, index + 1)
+                            CustomAccessibilityAction(label) {
+                                if (currentMultiSelect.value) currentMeasureToggle.value?.invoke(index + 1)
+                                else currentSelection.value?.invoke(index)
+                                true
+                            }
+                        }
                         val rowModifier = Modifier.fillMaxWidth().height(rowHeight)
                             .semantics {
                                 contentDescription = rowLabel
+                                if (onSelectBar != null) customActions = actions
                                 if (onSelectBar != null) onClick(label = rowLabel) {
-                                    onSelectBar(range.first)
+                                    if (currentMultiSelect.value) currentMeasureToggle.value?.invoke(range.first + 1)
+                                    else onSelectBar(range.first)
                                     true
                                 }
                             }
                             .then(if (interactive) Modifier.pointerInput(range, rowMeasures, score, geometry, maximumFret, measureFretLimits) {
                                 fun handleRowTouch(point: Offset, longPress: Boolean) {
-                                    val activeEntry = inlineEntry
-                                    val inputHalfWidth = with(density) { 20.dp.toPx() }
-                                    val inputHalfHeight = with(density) { 15.dp.toPx() }
-                                    val inputBelongsToRow = activeEntry?.measure
-                                        ?.let { it in (range.first + 1)..(range.last + 1) } == true
-                                    if (inputBelongsToRow &&
-                                        point.x in (activeEntry.x - inputHalfWidth)..(activeEntry.x + with(density) { 118.dp.toPx() }) &&
-                                        point.y in (activeEntry.y - inputHalfHeight)..(activeEntry.y + inputHalfHeight)
-                                    ) return
-
                                     val left = gutter.toPx()
                                     val right = left + rowWidth
                                     val fit = 1f
@@ -434,9 +447,9 @@ fun TablatureScoreCanvas(
                                     val headerTap = point.y < geometry.headerHeight
                                     val stringIndex = geometry.stringIndex(point.y)
                                     val stringCenter = geometry.strings[stringIndex]
-                                    val tappedString = (currentCellEditor.value != null || currentCellAdder.value != null) &&
+                                    val tappedString = (currentCellEditor.value != null || canAddCell.value) &&
                                         stringIndex in 0..5 && abs(point.y - stringCenter) <= gap / 2f
-                                    val noteHitHalfWidth = minOf(inputHalfWidth, 13.dp.toPx())
+                                    val noteHitHalfWidth = 13.dp.toPx()
                                     var barLeft = left
                                     for ((offsetInRow, index) in range.withIndex()) {
                                         val bar = rowMeasures[offsetInRow]
@@ -444,6 +457,10 @@ fun TablatureScoreCanvas(
                                         val hitWidth = if (index == range.last) right - barLeft else contentWidth
                                         if (point.x in barLeft..(barLeft + hitWidth)) {
                                             val measureNumber = index + 1
+                                            if (readOnly.value) {
+                                                currentSelection.value?.invoke(index)
+                                                break
+                                            }
                                             if (currentMultiSelect.value) {
                                                 finishInlineEntry()
                                                 currentMeasureToggle.value?.invoke(measureNumber)
@@ -507,7 +524,7 @@ fun TablatureScoreCanvas(
                                                     }
                                                 }
                                             } else if (tappedString) {
-                                                val (tickIndex, nearColumn) = bar.hitTick(
+                                                val (tickIndex, _) = bar.hitTick(
                                                     stringIndex, fit, localX, timelineX, noteHitHalfWidth, score.measureTicks)
                                                 finishInlineEntry()
                                                 val stringNumber = stringIndex + 1
@@ -517,24 +534,9 @@ fun TablatureScoreCanvas(
                                                     .firstOrNull { it.stringNumber == stringNumber }
                                                 if (existingNote != null || (longPress && currentCellEditor.value != null)) {
                                                     currentCellEditor.value?.invoke(measureNumber, tickIndex, stringNumber)
-                                                } else if (currentCellAdder.value != null) {
+                                                } else if (canAddCell.value) {
                                                     currentSelection.value?.invoke(index)
-                                                    val anchorLocalX = if (nearColumn && !bar.displayTicks[tickIndex].isNaN()) {
-                                                        bar.displayTicks[tickIndex] * fit
-                                                    } else {
-                                                        contentLocalX
-                                                    }
-                                                    val anchorX = (barLeft + anchorLocalX)
-                                                        .coerceIn(inputHalfWidth, (size.width - with(density) { 118.dp.toPx() }).coerceAtLeast(inputHalfWidth))
-                                                    val anchorY = stringCenter
-                                                    inlineEntry = InlineFretEntry(
-                                                        id = ++nextEntryId,
-                                                        measure = measureNumber,
-                                                        tick = tickIndex,
-                                                        stringNumber = stringNumber,
-                                                        x = anchorX,
-                                                        y = anchorY
-                                                    )
+                                                    inlineEntry = InlineFretEntry(++nextEntryId, score, measureNumber, tickIndex, stringNumber)
                                                 }
                                             } else {
                                                 finishInlineEntry()
@@ -573,12 +575,18 @@ fun TablatureScoreCanvas(
                                 val barHighlightWidth = if (index == range.last) right - barLeft else bar.width * fit
                                 val isMultiSelected = multiSelectEnabled && measureNumber in selectedMeasureNumbers
                                 val isSingleSelected = !multiSelectEnabled && index == selectedBarIndex
+                                if (rowTick()?.barIndex == index) {
+                                    drawRect(accent.copy(alpha = 0.09f), Offset(barLeft, 0f), Size(barHighlightWidth, size.height))
+                                    drawLine(accent, Offset(barLeft, 1.dp.toPx()), Offset(barLeft + barHighlightWidth, 1.dp.toPx()), 2.dp.toPx())
+                                }
                                 if (isMultiSelected) {
                                     drawRect(accent.copy(alpha = 0.22f), Offset(barLeft, 0f), Size(barHighlightWidth, size.height))
                                     drawLine(accent, Offset(barLeft, 1.dp.toPx()), Offset(barLeft + barHighlightWidth, 1.dp.toPx()), 2.dp.toPx())
                                     drawLine(accent, Offset(barLeft, size.height - 1.dp.toPx()), Offset(barLeft + barHighlightWidth, size.height - 1.dp.toPx()), 2.dp.toPx())
                                 } else if (isSingleSelected) {
-                                    drawRect(accent.copy(alpha = 0.13f), Offset(barLeft, 0f), Size(barHighlightWidth, size.height))
+                                    drawRect(accent.copy(alpha = 0.09f), Offset(barLeft, 0f), Size(barHighlightWidth, size.height))
+                                    drawRect(accent, Offset(barLeft, 1.dp.toPx()), Size(barHighlightWidth, size.height - 2.dp.toPx()),
+                                        style = Stroke(1.3.dp.toPx()))
                                 }
                                 drawLine(theme.boardText, Offset(barLeft, top), Offset(barLeft, bottom), 1.dp.toPx())
                                 val numberWidth = barNumberWidths[bar.number] ?: 12f
@@ -643,6 +651,12 @@ fun TablatureScoreCanvas(
                                             style = Stroke(width = 1.2.dp.toPx())
                                         )
                                     }
+                                }
+                                inlineEntry?.takeIf { it.measure == measureNumber }?.let { input ->
+                                    val x = barLeft + bar.ticks[input.tick] * fit
+                                    val y = geometry.strings[input.stringNumber - 1]
+                                    drawCircle(accent.copy(alpha = 0.22f), gap * 0.60f, Offset(x, y))
+                                    drawCircle(accent, gap * 0.5f, Offset(x, y), style = Stroke(1.8.dp.toPx()))
                                 }
                                 val cursor = rowTick()?.takeIf { it.barIndex == index }
                                 cursor?.let { position ->
@@ -727,129 +741,56 @@ fun TablatureScoreCanvas(
                                     score.measureCount, slurOpenAtStart)
                             }
                         }
-                        inlineEntry?.takeIf { it.measure in (range.first + 1)..(range.last + 1) }?.let { entry ->
-                            val cursorColor = accent
-                            val entryFieldState = entry.field
-                            val normalized = entryFieldState.text.toString().uppercase()
-                            val limit = measureFretLimits[entry.measure] ?: maximumFret
-                            val canApplyEntry = validInlineFret(normalized, limit)
-                            val fretInputTransformation = remember(limit) {
-                                InputTransformation {
-                                    val upper = asCharSequence().toString().uppercase()
-                                    val fret = upper.toIntOrNull()
-                                    if (upper.isEmpty() || validInlineFret(upper, limit)) {
-                                        if (asCharSequence().toString() != upper) {
-                                            replace(0, length, upper)
-                                        }
-                                    } else {
-                                        if (fret != null && fret > limit) {
-                                            currentInvalidFret.value?.invoke(limit)
-                                        }
-                                        revertAllChanges()
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .offset {
-                                        IntOffset(
-                                            x = entry.x.roundToInt() - 20.dp.roundToPx(),
-                                            y = entry.y.roundToInt() - 15.dp.roundToPx()
-                                        )
-                                    }
-                                    .height(30.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(theme.fretboardBg.copy(alpha = 0.96f))
-                                    .border(1.5.dp, cursorColor, RoundedCornerShape(6.dp)),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                BasicTextField(
-                                    state = entryFieldState,
-                                    modifier = Modifier
-                                        .width(40.dp)
-                                        .height(30.dp)
-                                        .focusRequester(focusRequester)
-                                        .onFocusChanged { focusState ->
-                                            if (focusState.isFocused) {
-                                                inlineFieldHasFocus = true
-                                            } else if (inlineFieldHasFocus && inlineEntry?.id == entry.id) {
-                                                finishInlineEntry()
-                                            }
-                                        }
-                                        .semantics { contentDescription = inputDescription },
-                                    inputTransformation = fretInputTransformation,
-                                    lineLimits = TextFieldLineLimits.SingleLine,
-                                    textStyle = TextStyle(
-                                        color = theme.boardText,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        textAlign = TextAlign.Center
-                                    ),
-                                    cursorBrush = SolidColor(cursorColor),
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Text,
-                                        imeAction = ImeAction.Done
-                                    ),
-                                    onKeyboardAction = { finishInlineEntry(commit = true) }
-                                )
-                                if (canApplyEntry) {
-                                    Text(
-                                        text = "✓",
-                                        color = cursorColor,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clickable { finishInlineEntry(commit = true) }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                                            .semantics { contentDescription = applyFretDescription }
-                                    )
-                                } else if (normalized.isEmpty()) {
-                                    Text(
-                                        text = "X",
-                                        color = cursorColor,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clickable {
-                                                currentCellAdder.value?.invoke(
-                                                    entry.measure,
-                                                    entry.tick,
-                                                    entry.stringNumber,
-                                                    "X"
-                                                )
-                                                inlineEntry = null
-                                                keyboardController?.hide()
-                                                focusManager.clearFocus()
-                                            }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                                            .semantics { contentDescription = quickXDescription }
-                                    )
-                                }
-                                if (onExpandCell != null) {
-                                    val expandDescription = stringResource(R.string.tab_choose_technique)
-                                    Text("…", color = accent, modifier = Modifier
-                                        .clickable {
-                                            finishInlineEntry()
-                                            onExpandCell(entry.measure, entry.tick, entry.stringNumber, normalized)
-                                        }
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
-                                        .semantics { contentDescription = expandDescription })
-                                }
-                                val cancel = stringResource(R.string.label_cancel)
-                                Text("✕", color = theme.boardText, modifier = Modifier
-                                    .clickable { finishInlineEntry() }
-                                    .padding(horizontal = 7.dp, vertical = 3.dp)
-                                    .semantics { contentDescription = cancel })
-                            }
                         }
-                    }
                     if (selectedMeasureInRow != null && selectedRowFooter != null) {
-                        selectedRowFooter(selectedMeasureInRow)
+                        CompositionLocalProvider(LocalDensity provides controlDensity) { selectedRowFooter(selectedMeasureInRow) }
                     }
                 }
                 }
             }
-            footer?.let { content -> item(key = "footer") { content() } }
+            footer?.let { content -> item(key = "footer") {
+                CompositionLocalProvider(LocalDensity provides controlDensity) { content() }
+            } }
+        }
+        inlineEntry?.let { entry ->
+            val effective = duration.coerceIn(1, (entry.score.measureTicks - entry.tick).coerceAtLeast(1))
+            val margin = with(controlDensity) { with(density) { contentPadding.calculateBottomPadding().toPx() }.toDp() }
+            CompositionLocalProvider(LocalDensity provides controlDensity) {
+                QuickFretInput(entry, measureFretLimits[entry.measure] ?: maximumFret, onAddTimedCell != null, effective,
+                    onDuration = { duration = it }, onInvalid = { currentInvalidFret.value?.invoke(it) },
+                    commit = commit@{ value, next ->
+                        if (entry.score != score || entry.id != inlineEntry?.id) return@commit
+                        val updated = when {
+                            value.isEmpty() && next != null -> score
+                            onAddTimedCell != null -> onAddTimedCell(entry.measure, entry.tick, entry.stringNumber, value, effective)
+                                ?: return@commit
+                            else -> {
+                                onAddCell?.invoke(entry.measure, entry.tick, entry.stringNumber, value)
+                                score
+                            }
+                        }
+                        feedback()
+                        if (next == null) finishInlineEntry() else {
+                            currentSelection.value?.invoke(next.first - 1)
+                            inlineEntry = InlineFretEntry(++nextEntryId, updated, next.first, next.second, entry.stringNumber)
+                        }
+                    },
+                    expand = onExpandCell?.let { expand ->
+                        { draft -> finishInlineEntry(); expand(entry.measure, entry.tick, entry.stringNumber, draft) }
+                    },
+                    cancel = ::finishInlineEntry,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = margin).fillMaxWidth(),
+                    height = { inputHeight = it })
+            }
+        }
+        if (detached && active != null) {
+            val margin = with(controlDensity) { with(density) { contentPadding.calculateBottomPadding().toPx() }.toDp() }
+            CompositionLocalProvider(LocalDensity provides controlDensity) {
+                FilledTonalButton({ detached = false }, Modifier.align(Alignment.BottomEnd).padding(bottom = margin)) {
+                    WorkbenchGlyph(WorkbenchIcon.Locate)
+                    Text(stringResource(R.string.ui_follow))
+                }
+            }
         }
     }
 }

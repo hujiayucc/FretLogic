@@ -35,7 +35,7 @@ class ScoreRepairImportTest {
             val user = Json.parseToJsonElement(body).jsonObject.getValue("messages").jsonArray.last().jsonObject
             val data = Json.parseToJsonElement(user.getValue("content").jsonPrimitive.content).jsonObject
             assertEquals(20, data.getValue("measures").jsonArray.size)
-            assertEquals("tab", data.getValue("kind").jsonPrimitive.content)
+            assertEquals("tablature", data.getValue("kind").jsonPrimitive.content)
             assertFalse(body.contains("image_url"))
             """{"repairs":[{"index":1,"notes":[[0,1,23,"SLIDE"]]}]}""".let {
                 emit(ScoreStreamDelta(ScoreStreamKind.SCORE, it))

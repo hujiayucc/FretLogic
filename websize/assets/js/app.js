@@ -45,7 +45,16 @@ const langButton=$('#language'), menuButton=$('#menu'), links=$('#links')
 function navToggle(open){links.classList.toggle('open',open);menuButton.setAttribute('aria-expanded',open);menuButton.innerHTML=icon(open?'close':'menu')}
 function languages(open){$('#langs').hidden=!open;langButton.setAttribute('aria-expanded',open)}
 langButton.onclick=()=>{navToggle(false);languages($('#langs').hidden)}
-menuButton.onclick=()=>{languages(false);navToggle(!links.classList.contains('open'))}
+menuButton.onclick=event=>{
+  languages(false)
+  const open=!links.classList.contains('open')
+  navToggle(open)
+  if(open && event.detail===0)links.querySelector('a').focus({preventScroll:true})
+}
+document.addEventListener('focusin',e=>{
+  if(!e.target.closest('.langBox')&&!$('#langs').hidden)languages(false)
+  if(!links.contains(e.target)&&e.target!==menuButton&&links.classList.contains('open'))navToggle(false)
+})
 document.addEventListener('click',e=>{
  if(!e.target.closest('.langBox'))languages(false)
  if(!e.composedPath().includes(menuButton)&&links.classList.contains('open'))navToggle(false)
@@ -82,11 +91,20 @@ for(let k=0;k<36;k++){
 const files=['chords','harmony','transpose','progression','tab','transcribe']
 const shotPath=i=>'assets/images/'+files[i]+'-'+theme()+'.webp'
 const zoom=$('#zoom'),video=$('#video')
+const featurePicker=$('#featurePicker')
+featurePicker.onchange=()=>show(featurePicker.selectedIndex)
+function updateZoom(title){
+ const screenshot=zoom.querySelector('img')
+ screenshot.src=shotPath(selected)
+ screenshot.alt=title
+ $('#zoomCaption').textContent=title+'  ·  '+(selected+1)+' / '+files.length
+}
 function show(i){
  selected=(i+files.length)%files.length
+ featurePicker.selectedIndex=selected
  const title=t('s'+(selected+1))
  $('#screen').src=shotPath(selected);$('#screen').alt=title
- if(zoom.open){$('#zoom img').src=shotPath(selected);$('#zoom img').alt=title;$('#zoom figcaption').textContent=title+'  ·  '+(selected+1)+' / 6'}
+ if(zoom.open)updateZoom(title)
  $$('#featureList article').forEach((el,n)=>{
  const active=n===selected
  el.querySelector('button').setAttribute('aria-expanded',active)
@@ -97,8 +115,10 @@ function show(i){
 }
 function buildShowcase(){
  $('#featureList').replaceChildren();$('#dots').replaceChildren()
+ featurePicker.replaceChildren()
  const glyphs=['chord','circle','transpose','practice','tab','wave']
  files.forEach((_,i)=>{
+ featurePicker.add(new Option(t('s'+(i+1)),String(i)))
  const el=document.createElement('article')
  el.innerHTML='<h3><button aria-controls="desc'+i+'">'+icon(glyphs[i])+t('s'+(i+1))+'<span></span></button></h3><p id="desc'+i+'">'+t(i===5?'audio':'k'+(16+i*2))+'</p>'
  el.querySelector('button').onclick=()=>show(i)
@@ -109,7 +129,10 @@ function buildShowcase(){
 }
 $$('.prev').forEach(b=>b.onclick=()=>show(selected-1))
 $$('.next').forEach(b=>b.onclick=()=>show(selected+1))
-$('#shot').onclick=()=>{zoom.showModal();show(selected)}
+$('#shot').onclick=()=>{
+ updateZoom($('#screen').alt)
+ zoom.showModal()
+}
 zoom.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))show(selected+(e.key==='ArrowLeft'?-1:1))}
 for(const el of [zoom,$('#shot')]){
  let x,y
@@ -119,8 +142,19 @@ for(const el of [zoom,$('#shot')]){
 function updateVideo(){
  const time=video.currentTime,playing=!video.paused
  video.src=$('#direct').href='assets/videos/audio-to-tab-'+theme()+'.mp4'
- video.onloadedmetadata=()=>{if(time)video.currentTime=time;if(playing)video.play().catch(()=>{})}
+ video.onloadedmetadata=()=>{if(time)video.currentTime=time;videoProgress();if(playing)video.play().catch(()=>{})}
 }
+function videoProgress(){
+ const duration=video.duration
+ $('.videoStatus').hidden=!Number.isFinite(duration)||duration<=0
+ if($('.videoStatus').hidden)return
+ const stamp=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
+ const progress=$('#videoProgress')
+ progress.max=duration
+ progress.value=video.currentTime
+ $('#videoTime').textContent=stamp(video.currentTime)+' / '+stamp(duration)
+}
+video.ontimeupdate=video.ondurationchange=videoProgress
 $('#watch').onclick=()=>{video.scrollIntoView({block:'center'});if(video.paused)video.play().catch(()=>{$('#direct').focus()});else video.pause()}
 function playbackButton(){
  const active=!video.paused
@@ -240,6 +274,7 @@ function digestDetails(label, value) {
 function renderDownloads(release) {
   function build(file) {
     const section = element('section')
+    if (file.recommended) section.classList.add('recommended')
     const heading = element('h3', file.arch)
     heading.append(element('small', ' · ' + (file.size / 1048576).toFixed(1) + ' MiB'))
     const options = element('div', '', 'options')
@@ -267,21 +302,43 @@ function renderDownloads(release) {
     'SHA256SUMS.txt', 'checksums'))
 }
 
-const releaseData = loadRelease()
-$$('[data-download]').forEach(link => {
-  link.onclick = async event => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    const dialog = $('#downloads')
-    if (!dialog.showModal) return
-    event.preventDefault()
-    const release = await releaseData
-    if (!release) {
-      location.assign(link.href)
-      return
-    }
-    if (dialog.open) return
+const downloadDialog = $('#downloads')
+const downloadStatus = $('#downloadStatus')
+const retryDownload = $('#retryDownload')
+let release
+function updateDownloadDialog() {
+  retryDownload.hidden = release !== null
+  if (release) {
+    downloadStatus.textContent = ''
     renderDownloads(release)
-    dialog.showModal()
-    dialog.scrollTop = 0
+  } else {
+    $('#builds').replaceChildren()
+    downloadStatus.textContent = t(release === undefined ? 'dm_loading' : 'dm_unavailable')
+  }
+}
+
+async function refreshDownloads() {
+  release = undefined
+  if (downloadDialog.open) updateDownloadDialog()
+  release = await loadRelease()
+  if (downloadDialog.open) updateDownloadDialog()
+}
+retryDownload.onclick = () => {
+  if (release !== null) return
+  downloadDialog.querySelector('.close').focus({preventScroll: true})
+  refreshDownloads()
+}
+refreshDownloads()
+
+$$('[data-download]').forEach(link => {
+  link.onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (!downloadDialog.showModal) return
+    event.preventDefault()
+    if (downloadDialog.open) return
+    if (release === null) refreshDownloads()
+    updateDownloadDialog()
+    downloadDialog.showModal()
+    downloadDialog.scrollTop = 0
   }
 })

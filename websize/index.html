@@ -81,6 +81,7 @@
 <h2 data-t="k13"></h2><p data-t="k14"></p>
 </div>
 <div class="showcase">
+<select id="featurePicker" data-label="features" aria-controls="screens featureList"></select>
 <div class="device" id="screens">
 <div class="orbit"></div>
 <button id="shot" data-label="lb_l"><img id="screen" alt="" width="1308" height="2732" loading="lazy"><i data-icon="zoom"></i></button>
@@ -97,6 +98,7 @@
 <p data-t="audio"></p>
 <button id="watch" class="btn secondary"><i data-icon="play"></i><span data-t="v0"></span></button>
 <a id="direct" target="_blank" rel="noopener" data-t="mp4"></a>
+<div class="videoStatus" hidden><progress id="videoProgress" data-label="vtitle"></progress><span id="videoTime"></span></div>
 <h3 data-t="k25"></h3>
 <p data-t="k26"></p>
 </div>
@@ -125,15 +127,17 @@
 <a href="https://github.com/hujiayucc/FretLogic" data-t="k43"></a>
 <a href="mailto:hujiayucc@qq.com">hujiayucc@qq.com</a></div></div></footer>
 
-<dialog id="zoom">
+<dialog id="zoom" aria-labelledby="zoomCaption">
 <button class="close" data-label="lb_c" autofocus><i data-icon="close"></i></button>
 <button class="prev" data-label="lb_p"><i data-icon="left"></i></button>
-<figure><img alt=""><figcaption></figcaption></figure>
+<figure><img alt=""><figcaption id="zoomCaption"></figcaption></figure>
 <button class="next" data-label="lb_n"><i data-icon="right"></i></button>
 </dialog>
 <dialog id="downloads" aria-labelledby="downloadTitle">
 <button class="close" data-label="lb_c" autofocus><i data-icon="close"></i></button>
 <h2 id="downloadTitle" data-t="dm_t"></h2>
+<p id="downloadStatus" role="status"></p>
+<button id="retryDownload" class="btn secondary" data-t="dm_retry" hidden></button>
 <div id="builds"></div>
 <a class="all" href="https://github.com/hujiayucc/FretLogic/releases" data-t="dm_all"></a>
 </dialog>

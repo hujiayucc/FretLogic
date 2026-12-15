@@ -298,8 +298,8 @@ class FingeringAndBenchmarkTest {
     }
 
     @Test
-    fun oddEighthTimeSignaturesWithTripletGridRoundTripScoreCodec() {
-        for (num in listOf(3, 5, 7, 9)) {
+    fun eighthTimeSignaturesWithTripletGridRoundTripAndRemainEditable() {
+        for (num in listOf(3, 5, 6, 7, 9)) {
             val cfg = TranscriptionConfig(
                 tuningMidi = listOf(40, 45, 50, 55, 59, 64),
                 capoFret = 0,
@@ -324,6 +324,15 @@ class FingeringAndBenchmarkTest {
             )
             val decoded = ScoreDocumentCodec.decode(encoded).getOrThrow() as ImportedScoreDocument.Tablature
             assertEquals(score, decoded.score, "Codec round-trip failed for $num/8 + TRIPLET_EIGHTH")
+            // The cell editor labels every grid position. In 6/8 each notated beat is 1.5 ticks.
+            val labels = (0 until score.measureTicks).map(decoded.score::beatPositionLabel)
+            assertEquals("1", labels.first())
+            if (num == 6) {
+                assertEquals("1.667", labels[1])
+                assertEquals("3", labels[3])
+                assertEquals(listOf(0, 2, 3, 5, 6, 8), decoded.score.beatStartTicks())
+                assertEquals(8, decoded.score.lastSelectableBeatTick())
+            }
         }
     }
 }

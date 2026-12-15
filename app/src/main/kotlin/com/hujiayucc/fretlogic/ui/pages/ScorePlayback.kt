@@ -20,6 +20,18 @@ import com.hujiayucc.fretlogic.workbench.ScoreDocument
 import com.hujiayucc.fretlogic.workbench.ScoreEditorViewModel
 import com.hujiayucc.fretlogic.workbench.WorkbenchPage
 
+/** Preserve the other endpoint where possible, otherwise suggest up to four seconds inside the recording. */
+internal fun SyncReviewUiState.loopAt(positionMs: Long, start: Boolean): LongRange? {
+    if (durationMs <= 0) return null
+    val pos = positionMs.coerceIn(0L, durationMs)
+    if (start) {
+        if (pos == durationMs) return null
+        return pos..(loopEndMs?.takeIf { it > pos } ?: (pos + 4000L)).coerceAtMost(durationMs)
+    }
+    if (pos == 0L) return null
+    return (loopStartMs?.takeIf { it < pos } ?: (pos - 4000L)).coerceAtLeast(0L)..pos
+}
+
 /** Draft controls remain usable when no media player is attached. */
 internal fun SyncReviewUiState.reviewState(
     draft: AudioDraft?,
@@ -56,7 +68,7 @@ internal fun rememberScorePlayback(
             onSynthVolumeChanged = { vol -> audio.setScoreVolume(vol) },
             onSynthSeekAndSync = { tabTimeSec, isPlaying, speed ->
                 if (!isPlaying) {
-                    if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES) {
+                    if (audio.isPlaying.value && !audio.filePlayback && session.playbackPage == WorkbenchPage.SCORES) {
                         audio.stop()
                     }
                 } else {

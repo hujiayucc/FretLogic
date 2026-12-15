@@ -141,6 +141,18 @@ class SystemMusicSessionTest {
                     withTimeout(2000) { while (notifications.isEmpty()) delay(30) }
                     assertEquals(if (background) MusicNotification.SERVICE_ID else MusicNotification.ID,
                         notifications.single().id)
+                    controller.transportControls.pause()
+                    withTimeout(2000) {
+                        while (audio.transport.value?.paused != true ||
+                            controller.playbackState?.state != PlaybackState.STATE_PAUSED) delay(25)
+                    }
+                    assertTrue(audio.isPlaying.value)
+                    assertEquals(2, notifications.single().notification.actions.size)
+                    controller.transportControls.play()
+                    withTimeout(2000) {
+                        while (audio.transport.value?.paused != false ||
+                            controller.playbackState?.state != PlaybackState.STATE_PLAYING) delay(25)
+                    }
                     if (background) {
                         withContext(Dispatchers.IO) { UiDevice.getInstance(instrumentation).pressHome() }
                         withTimeout(2000) {
@@ -150,7 +162,7 @@ class SystemMusicSessionTest {
                         assertEquals(controller.sessionToken, app.musicController?.sessionToken)
                         android.util.Log.i("HiFiCheck", "Background music active")
                         if (inspectIsland) delay(6500)
-                        notifications.single().notification.actions.single().actionIntent.send()
+                        notifications.single().notification.actions.last().actionIntent.send()
                     } else {
                         controller.transportControls.stop()
                     }

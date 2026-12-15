@@ -84,7 +84,7 @@ internal data class ExportInput(
 internal data class Replacement(
     val document: ScoreDocument = ScoreDocument(), val imported: ImportedScoreDocument? = null,
     val metadata: TablatureDraftMetadata? = null, val config: TranscriptionConfig? = null,
-    val stagedClip: File? = null
+    val stagedClip: File? = null, val transcriptionId: java.util.UUID? = null
 )
 
 internal enum class ExportPhase { IDLE, OPTIONS, WAV_OPTIONS, PREPARING, CONFIRM, PICK, WAITING, RENDERING, COPYING }

@@ -1,5 +1,8 @@
 package com.hujiayucc.fretlogic.ui.settings
 
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIconButton
+import com.hujiayucc.fretlogic.ui.shared.WorkbenchSwitch
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -50,82 +53,89 @@ internal fun SettingsSheet(container: AppContainer, tuning: Tuning, applyLanguag
     customTuning: () -> Unit, backup: () -> Unit, manageLibrary: () -> Unit,
     openReference: (IntroductionReference) -> Unit, dismiss: () -> Unit) {
     val prefs = container.preferences
-    var aiSettings by rememberSaveable { mutableStateOf(false) }
     var checkUpdates by rememberSaveable { mutableStateOf(false) }
-    if (aiSettings) ScoreApiSettingsDialog(container) { aiSettings = false }
     if (checkUpdates) AppUpdateDialog(container) { checkUpdates = false }
     val language = currentAppLanguage(prefs.language)
     ModalBottomSheet(onDismissRequest = dismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.label_settings), style = MaterialTheme.typography.titleLarge)
-            LanguageSetting(language) { chosen ->
-                applyLanguage(chosen.tag)
-                container.updatePreferences { p -> p.copy(language = chosen) }
-            }
-            AppearanceSettings(prefs.theme, prefs.darkMode, { theme -> container.updatePreferences { it.copy(theme = theme) } },
-                { mode -> container.updatePreferences { it.copy(darkMode = mode) } })
-            NavigationSettings(
-                prefs.bottomNavigationStyle,
-                prefs.bottomNavigationAppearance,
-                { style -> container.updatePreferences { it.copy(bottomNavigationStyle = style) } },
-                { appearance -> container.updatePreferences { it.copy(bottomNavigationAppearance = appearance) } }
-            )
-            HorizontalDivider()
-            val performance = listOf(R.string.label_auto, R.string.label_high_quality, R.string.label_power_saver).map { stringResource(it) }
-            SettingMenu(R.string.label_performance_mode, performance, prefs.performance.ordinal) {
-                container.updatePreferences { p -> p.copy(performance = PerformanceMode.entries[it]) }
-            }
-            SettingSwitch(R.string.label_glass_motion, prefs.glassMotion) { value -> container.updatePreferences { it.copy(glassMotion = value) } }
-            SettingSwitch(R.string.label_left_handed, prefs.leftHanded) { value -> container.updatePreferences { it.copy(leftHanded = value) } }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.label_tuning), Modifier.weight(1f))
-                TuningMenu(container, tuning) {
-                    if (it == null) { dismiss(); customTuning() }
-                    else {
-                        container.audio.stop()
-                        container.session.selectedVoicingFrets = null
-                        container.updatePreferences { p -> p.copy(tuningId = it.id) }
-                    }
+            Disclosure(stringResource(R.string.ui_visual), initiallyOpen = true) {
+                LanguageSetting(language) { chosen ->
+                    applyLanguage(chosen.tag)
+                    container.updatePreferences { p -> p.copy(language = chosen) }
                 }
-            }
-            HiFiSetting(container)
-            val instruments = SoundBankPreset.entries
-            val names = instruments.map { stringResource(it.instrumentName) }
-            SettingMenu(R.string.label_instrument, names, instruments.indexOf(prefs.soundBank)) { index ->
-                container.updatePreferences { it.copy(soundBank = instruments[index]) }
-            }
-            SettingSwitch(R.string.label_metronome, prefs.metronome) { value -> container.updatePreferences { it.copy(metronome = value) } }
-            SettingSwitch(R.string.label_prebeat, prefs.countIn) { value -> container.updatePreferences { it.copy(countIn = value) } }
-            TextButton({ aiSettings = true }) { Text(stringResource(R.string.ai_settings)) }
-            TextButton({ dismiss(); manageLibrary() }, enabled = container.canWriteLibrary) { Text(stringResource(R.string.label_manage_library)) }
-            TextButton({ dismiss(); backup() }) { Text(stringResource(R.string.label_backup)) }
-            Text(stringResource(R.string.label_legend), style = MaterialTheme.typography.titleSmall)
-            val legend = listOf(R.string.tone_root, R.string.tone_third, R.string.tone_fifth, R.string.tone_seventh, R.string.tone_tension)
-            val tokens = LocalFretLogicTheme.current
-            ChipRow {
-                legend.forEachIndexed { index, name ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (index == 0) "◎" else if (index == 4) "◇" else "●", color = tokens.tone(ChordToneRole.entries[index]))
-                        Text(stringResource(name), style = MaterialTheme.typography.labelSmall)
-                    }
+                AppearanceSettings(prefs.theme, prefs.darkMode, { theme -> container.updatePreferences { it.copy(theme = theme) } },
+                    { mode -> container.updatePreferences { it.copy(darkMode = mode) } })
+                NavigationSettings(
+                    prefs.bottomNavigationStyle,
+                    prefs.bottomNavigationAppearance,
+                    { style -> container.updatePreferences { it.copy(bottomNavigationStyle = style) } },
+                    { appearance -> container.updatePreferences { it.copy(bottomNavigationAppearance = appearance) } }
+                )
+                HorizontalDivider()
+                val performance = listOf(R.string.label_auto, R.string.label_high_quality, R.string.label_power_saver).map { stringResource(it) }
+                SettingMenu(R.string.label_performance_mode, performance, prefs.performance.ordinal) {
+                    container.updatePreferences { p -> p.copy(performance = PerformanceMode.entries[it]) }
+                }
+                SettingSwitch(R.string.label_glass_motion, prefs.glassMotion) { value -> container.updatePreferences { it.copy(glassMotion = value) } }
+                SettingSwitch(R.string.ui_haptic, prefs.hapticFeedback) { value ->
+                    container.updatePreferences { it.copy(hapticFeedback = value) }
                 }
             }
             HorizontalDivider()
-            SettingMenu(R.string.label_update_source, updateSourceOptions(), prefs.updateSource.ordinal) { index ->
-                container.updatePreferences { p -> p.copy(updateSource = UpdateSource.entries[index]) }
-            }
-            TextButton({ checkUpdates = true }) {
-                Text(stringResource(R.string.label_check_updates_version, BuildConfig.VERSION_NAME))
+            Disclosure(stringResource(R.string.ui_perform)) {
+                SettingSwitch(R.string.label_left_handed, prefs.leftHanded) { value -> container.updatePreferences { it.copy(leftHanded = value) } }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.label_tuning), Modifier.weight(1f))
+                    TuningMenu(container, tuning) {
+                        if (it == null) { dismiss(); customTuning() }
+                        else {
+                            container.audio.stop()
+                            container.session.selectedVoicingFrets = null
+                            container.updatePreferences { p -> p.copy(tuningId = it.id) }
+                        }
+                    }
+                }
+                val instruments = SoundBankPreset.entries
+                val names = instruments.map { stringResource(it.instrumentName) }
+                SettingMenu(R.string.label_instrument, names, instruments.indexOf(prefs.soundBank)) { index ->
+                    container.updatePreferences { it.copy(soundBank = instruments[index]) }
+                }
+                SettingSwitch(R.string.label_metronome, prefs.metronome) { value -> container.updatePreferences { it.copy(metronome = value) } }
+                SettingSwitch(R.string.label_prebeat, prefs.countIn) { value -> container.updatePreferences { it.copy(countIn = value) } }
+                Text(stringResource(R.string.label_legend), style = MaterialTheme.typography.titleSmall)
+                ChordToneLegend()
             }
             HorizontalDivider()
-            val uriHandler = LocalUriHandler.current
-            IntroductionReference.entries.forEach { reference ->
-                TextButton({ dismiss(); openReference(reference) }) { Text(stringResource(reference.title)) }
+            AudioOutputSettings(container)
+            HorizontalDivider()
+            ScoreApiSettings(container)
+            HorizontalDivider()
+            Disclosure(stringResource(R.string.ui_library)) {
+                TextButton({ dismiss(); manageLibrary() }, enabled = container.canWriteLibrary) { Text(stringResource(R.string.label_manage_library)) }
+                TextButton({ dismiss(); backup() }) { Text(stringResource(R.string.label_backup)) }
             }
-            TextButton({
-                try { uriHandler.openUri("https://github.com/hujiayucc/FretLogic") } catch (_: Exception) {}
-            }) { Text(stringResource(R.string.label_github_repo)) }
+            HorizontalDivider()
+            Disclosure(stringResource(R.string.ui_about), initiallyOpen = true) {
+                SettingMenu(R.string.label_update_source, updateSourceOptions(), prefs.updateSource.ordinal) { index ->
+                    container.updatePreferences { p -> p.copy(updateSource = UpdateSource.entries[index]) }
+                }
+                TextButton({ checkUpdates = true }) {
+                    Text(stringResource(R.string.label_check_updates_version, BuildConfig.VERSION_NAME))
+                }
+                HorizontalDivider()
+                TextButton({ container.updatePreferences { it.copy(dismissedHints = emptySet()) } },
+                    enabled = prefs.dismissedHints.isNotEmpty()) { Text(stringResource(R.string.ui_show_tips)) }
+                val uriHandler = LocalUriHandler.current
+                IntroductionReference.entries.forEach { reference ->
+                    TextButton({ dismiss(); openReference(reference) }) { Text(stringResource(reference.title)) }
+                }
+                TextButton({
+                    try { uriHandler.openUri("https://github.com/hujiayucc/FretLogic") } catch (_: Exception) {}
+                }) { Text(stringResource(R.string.label_github_repo)) }
+            }
+            HorizontalDivider()
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -242,10 +252,7 @@ internal fun SettingMenu(label: Int, values: List<String>, index: Int, change: (
 
 @Composable
 internal fun SettingSwitch(label: Int, checked: Boolean, change: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), Modifier.weight(1f))
-        Switch(checked, change)
-    }
+    WorkbenchSwitch(checked, change) { Text(stringResource(label)) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -593,8 +600,13 @@ internal fun CustomTuningDialog(container: AppContainer, source: Tuning, dismiss
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val note = PitchSpelling.canonicalMajorKeySpelling(PitchClass.of(midi)).displayName()
                     Text("${notes.size - index}   $note${midi / 12 - 1}", Modifier.weight(1f))
-                    TextButton({ notes = notes.mapIndexed { i, value -> if (i == index) midi - 1 else value } }, enabled = midi > 12) { Text("−") }
-                    TextButton({ notes = notes.mapIndexed { i, value -> if (i == index) midi + 1 else value } }, enabled = midi < 108) { Text("+") }
+                    val number = notes.size - index
+                    WorkbenchIconButton(WorkbenchIcon.Minus, stringResource(R.string.ui_lower_string, number), enabled = midi > 12) {
+                        notes = notes.mapIndexed { i, value -> if (i == index) midi - 1 else value }
+                    }
+                    WorkbenchIconButton(WorkbenchIcon.Plus, stringResource(R.string.ui_raise_string, number), enabled = midi < 108) {
+                        notes = notes.mapIndexed { i, value -> if (i == index) midi + 1 else value }
+                    }
                 }
             }
             if (failed) Text(stringResource(R.string.label_storage_failed))

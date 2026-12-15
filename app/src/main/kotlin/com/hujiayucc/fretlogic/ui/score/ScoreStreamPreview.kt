@@ -247,7 +247,8 @@ private fun AutoFollowList(
         }
     }
     LaunchedEffect(version, count) {
-        if (followTail && count > 0 && !scroll.isScrollInProgress) scroll.animateScrollToItem(count)
+        // A running animation would look like a manual scroll when the next frame arrives.
+        if (followTail && count > 0 && !scroll.isScrollInProgress) scroll.requestScrollToItem(count)
     }
 }
 

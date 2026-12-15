@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.ui.theme.LocalFretLogicTheme
 import com.hujiayucc.fretlogic.ui.theme.LocalReducedGraphicsEffects
+import com.hujiayucc.fretlogic.ui.theme.launcherIcon
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,9 +51,7 @@ private val LaunchEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
 internal fun WorkbenchLaunchScreen(
-    animateEntrance: Boolean,
     readyToDismiss: Boolean,
-    onEntranceFinished: () -> Unit,
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -59,43 +59,39 @@ internal fun WorkbenchLaunchScreen(
     val reduced = LocalReducedGraphicsEffects.current
     val density = LocalDensity.current
     val iconSize = 88.dp
+    val icon = remember(tokens.style) { tokens.style.launcherIcon }
 
-    val iconProgress = remember { Animatable(if (reduced && animateEntrance) 1f else 0f) }
-    val titleProgress = remember { Animatable(if (reduced && animateEntrance) 1f else 0f) }
-    val copyrightProgress = remember { Animatable(if (reduced && animateEntrance) 1f else 0f) }
+    val iconProgress = remember { Animatable(if (reduced) 1f else 0f) }
+    val titleProgress = remember { Animatable(if (reduced) 1f else 0f) }
+    val copyrightProgress = remember { Animatable(if (reduced) 1f else 0f) }
     val exitProgress = remember { Animatable(0f) }
 
-    LaunchedEffect(animateEntrance, reduced) {
-        if (!animateEntrance) return@LaunchedEffect
+    LaunchedEffect(reduced) {
         if (reduced) {
             iconProgress.snapTo(1f)
             titleProgress.snapTo(1f)
             copyrightProgress.snapTo(1f)
-            onEntranceFinished()
         } else {
             coroutineScope {
                 launch {
-                    delay(80L)
-                    iconProgress.animateTo(1f, tween(durationMillis = 900, easing = LaunchEaseOut))
+                    iconProgress.animateTo(1f, tween(durationMillis = 400, easing = LaunchEaseOut))
                 }
                 launch {
-                    delay(360L)
-                    titleProgress.animateTo(1f, tween(durationMillis = 880, easing = LaunchEaseOut))
+                    delay(65L)
+                    titleProgress.animateTo(1f, tween(durationMillis = 410, easing = LaunchEaseOut))
                 }
                 launch {
-                    delay(660L)
-                    copyrightProgress.animateTo(1f, tween(durationMillis = 820, easing = LaunchEaseOut))
+                    delay(130L)
+                    copyrightProgress.animateTo(1f, tween(durationMillis = 400, easing = LaunchEaseOut))
                 }
             }
-            onEntranceFinished()
         }
     }
 
     LaunchedEffect(readyToDismiss, reduced) {
         if (!readyToDismiss) return@LaunchedEffect
         if (!reduced) {
-            delay(60L)
-            exitProgress.animateTo(1f, tween(durationMillis = 650, easing = LaunchEaseOut))
+            exitProgress.animateTo(1f, tween(durationMillis = 180, easing = LaunchEaseOut))
         }
         onDismissed()
     }
@@ -178,15 +174,10 @@ internal fun WorkbenchLaunchScreen(
                         ambientShadowColor = shadowColor
                         spotShadowColor = shadowColor
                     }
+                    .background(colorResource(icon.background))
             ) {
                 Image(
-                    painter = painterResource(R.mipmap.ic_launcher_background),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Image(
-                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                    painter = painterResource(icon.foreground),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

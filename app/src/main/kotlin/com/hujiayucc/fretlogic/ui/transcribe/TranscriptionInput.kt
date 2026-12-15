@@ -1,5 +1,15 @@
 package com.hujiayucc.fretlogic.ui.transcribe
 
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.provider.OpenableColumns
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.FlowRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,7 +18,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,12 +59,62 @@ internal class TranscriptionInput {
     var micDurationSec by mutableFloatStateOf(0f)
     var recordedFile by mutableStateOf<File?>(null)
     val isRecording get() = micJob != null
+
+    companion object {
+        val Saver = mapSaver(
+            save = { input: TranscriptionInput ->
+                mapOf("source" to input.inputSource.name, "file" to input.fileUri, "recording" to input.recordingUri,
+                    "length" to input.micDurationSec)
+            },
+            restore = { saved ->
+                TranscriptionInput().apply {
+                    inputSource = TranscribeInputSource.valueOf(saved["source"] as String)
+                    fileUri = saved["file"] as Uri?
+                    recordingUri = saved["recording"] as Uri?
+                    recordedFile = recordingUri?.path?.let(::File)
+                    micDurationSec = saved["length"] as Float
+                }
+            }
+        )
+    }
+}
+
+internal data class AudioDetails(val name: String?, val durationSec: Double?)
+
+@Composable
+internal fun rememberAudioDetails(uri: Uri?): AudioDetails? {
+    val context = LocalContext.current.applicationContext
+    if (uri == null) return null
+    return key(uri) {
+        produceState<AudioDetails?>(null, uri) {
+            value = withContext(Dispatchers.IO) { context.audioDetails(uri) }
+        }.value
+    }
+}
+
+private fun Context.audioDetails(uri: Uri): AudioDetails {
+    if (uri.scheme != "content" && uri.scheme != "file") return AudioDetails(null, null)
+    val name = if (uri.scheme == "file") uri.lastPathSegment else try {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (_: Exception) { null }
+    val seconds = try {
+        val reader = MediaMetadataRetriever()
+        try {
+            reader.setDataSource(this, uri)
+            reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()?.takeIf { it > 0L }?.div(1000.0)
+        } finally { reader.release() }
+    } catch (_: Exception) { null }
+    return AudioDetails(name, seconds)
 }
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun TranscriptionInput.SourcePicker(
     externalBusy: Boolean,
+    details: AudioDetails?,
     onError: (String?) -> Unit
 ) {
     val context = LocalContext.current
@@ -121,7 +180,7 @@ internal fun TranscriptionInput.SourcePicker(
         }
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = inputSource == TranscribeInputSource.FILE,
             onClick = { inputSource = TranscribeInputSource.FILE },
@@ -143,9 +202,13 @@ internal fun TranscriptionInput.SourcePicker(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                selectedUri?.lastPathSegment
-                    ?: stringResource(R.string.transcribe_pick_audio)
+                details?.name ?: selectedUri?.lastPathSegment?.substringAfterLast('/')
+                    ?: stringResource(R.string.transcribe_pick_audio),
+                maxLines = 2, overflow = TextOverflow.Ellipsis
             )
+        }
+        details?.durationSec?.let {
+            Text(stringResource(R.string.ui_duration, formatTimeSec(it)), style = MaterialTheme.typography.bodySmall)
         }
     } else {
         OutlinedButton(

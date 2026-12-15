@@ -123,6 +123,34 @@ class ScoreMarkdownUiTest {
     }
 
     @Test
+    fun rapidScoreUpdatesKeepTheLastBlockVisibleWithoutTouch() {
+        val output = ScoreStreamOutput().apply {
+            update(1, 1, ScoreStage.RECEIVE)
+            append(1, 1, "START".padEnd(256))
+        }
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                DefaultTestTheme {
+                    Column { ScoreStreamPreview(output, receiving = true, issue = null, repairing = false) }
+                }
+            }
+        }
+        compose.onNodeWithTag("ai-score-stream").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        try {
+            repeat(12) {
+                output.append(1, 1, "01234567".repeat(768))
+                compose.mainClock.advanceTimeBy(112)
+            }
+            output.append(1, 1, "TAIL")
+            compose.mainClock.advanceTimeBy(1_000)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.onNodeWithText("TAIL").assertIsDisplayed()
+    }
+
+    @Test
     fun userScrollPausesTailFollowAndReturningToTheEndResumesIt() {
         val output = ScoreStreamOutput().apply {
             update(1, 1, ScoreStage.RECEIVE)

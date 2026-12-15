@@ -8,7 +8,8 @@ private data class TimedTick(val frame: Long, val position: PlaybackTick)
 
 internal fun streamScore(
     output: AudioOutput, score: ScorePcmRenderer, pcm: DoubleArray, current: () -> Boolean,
-    instrument: () -> SoundBankPreset, onFrames: (Long) -> Unit, emitTick: (PlaybackTick) -> Unit
+    instrument: () -> SoundBankPreset, onFrames: (Long) -> Unit, emitTick: (PlaybackTick) -> Unit,
+    gate: PlaybackGate? = null
 ) {
     score.prepareLiveDefaults()
     val ticks = ArrayDeque<TimedTick>()
@@ -28,6 +29,8 @@ internal fun streamScore(
     var totalFrames = 0L
     var started = false
     while (current() && !score.finished) {
+        gate?.checkpoint(output, started)
+        if (!current()) return
         score.selectInstrument(instrument())
         val frames = score.renderTimed(pcm) { frame, tick -> ticks.addLast(TimedTick(frame, tick)) }
         var copied = 0
@@ -58,6 +61,8 @@ internal fun streamScore(
         }
     }
     while (current() && played < totalFrames) {
+        gate?.checkpoint(output, started)
+        if (!current()) return
         Thread.sleep(8)
         updatePosition()
     }

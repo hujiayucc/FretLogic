@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.hujiayucc.fretlogic.R
 import com.hujiayucc.fretlogic.ui.shared.instrumentFretLimits
 import com.hujiayucc.fretlogic.application.AppContainer
@@ -68,7 +70,7 @@ import com.hujiayucc.fretlogic.core.theory.codec.TablaturePosition
 import com.hujiayucc.fretlogic.core.theory.model.Progression
 import com.hujiayucc.fretlogic.core.theory.model.ScaleMode
 import com.hujiayucc.fretlogic.data.ScoreImportMode
-import com.hujiayucc.fretlogic.ui.settings.ScoreApiSettingsDialog
+import com.hujiayucc.fretlogic.ui.settings.ScoreApiSettings
 import com.hujiayucc.fretlogic.ui.shared.LocalWorkbenchPageActive
 import com.hujiayucc.fretlogic.ui.shared.OptionMenu
 import com.hujiayucc.fretlogic.ui.shared.keyRoots
@@ -544,13 +546,11 @@ internal fun ScoreImportDialog(
         if (!pageActive) closeDialog()
     }
 
-    if (pageActive && aiSettings) ScoreApiSettingsDialog(container) {
-        aiSettings = false
-        checkpointRefresh++
-    }
     if (pageActive) {
         AlertDialog(
-            onDismissRequest = { if (!busy) closeDialog() },
+            modifier = Modifier.imePadding(),
+            properties = DialogProperties(decorFitsSystemWindows = false),
+            onDismissRequest = { if (!busy && !aiSettings) closeDialog() },
             title = { Text(stringResource(R.string.score_import_title)) },
             text = {
                 Column(
@@ -590,7 +590,7 @@ internal fun ScoreImportDialog(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(
                                         onClick = { resumeCheckpoint(checkpoint) },
-                                        enabled = !busy && compatible
+                                        enabled = !busy && !aiSettings && compatible
                                     ) { Text(stringResource(R.string.ai_checkpoint_resume)) }
                                     TextButton(
                                         onClick = {
@@ -620,7 +620,7 @@ internal fun ScoreImportDialog(
                                     ScoreImportMode.REPAIR -> R.string.ai_repair
                                 }
                                 FilterChip(selected = importMode == option, onClick = { setMode(option) },
-                                    enabled = !busy, label = { Text(stringResource(label)) })
+                                    enabled = !busy && !aiSettings, label = { Text(stringResource(label)) })
                             }
                         }
                         if (importMode == ScoreImportMode.LOCAL) Text(stringResource(R.string.score_import_supported))
@@ -638,12 +638,13 @@ internal fun ScoreImportDialog(
                                     Text(stringResource(R.string.ai_repair_images_notice), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            TextButton({ aiSettings = true }, enabled = !busy) {
-                                Text(stringResource(R.string.ai_settings))
+                            ScoreApiSettings(container, aiSettings, enabled = !busy) { expanded ->
+                                aiSettings = expanded
+                                if (!expanded) checkpointRefresh++
                             }
                         }
                         if (converted && direct) Text(stringResource(R.string.ai_applied))
-                        if (needsRepair && canImport) TextButton(::commitDraft, enabled = !busy) {
+                        if (needsRepair && canImport) TextButton(::commitDraft, enabled = !busy && !aiSettings) {
                             Text(stringResource(R.string.ai_import_draft))
                         }
                         if (converted && repairing) {
@@ -812,7 +813,7 @@ internal fun ScoreImportDialog(
                 }
             },
             confirmButton = {
-                TextButton(
+                if (!aiSettings) TextButton(
                     onClick = {
                         if (needsConversion || needsRepair) startConversion() else commitDraft()
                     },
@@ -827,12 +828,12 @@ internal fun ScoreImportDialog(
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
+                if (!aiSettings) TextButton(onClick = {
                     if (conversion != null) {
                         conversion?.cancel()
                         issue = ScoreIssue(ScoreR.string.ai_cancelled)
                         diagnostic = null
-                        } else closeDialog()
+                    } else closeDialog()
                 }, enabled = !processing) {
                     Text(stringResource(if (conversion != null) R.string.ai_cancel else R.string.label_cancel))
                 }

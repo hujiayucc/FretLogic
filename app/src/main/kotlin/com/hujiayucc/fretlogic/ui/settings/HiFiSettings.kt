@@ -1,5 +1,10 @@
 package com.hujiayucc.fretlogic.ui.settings
 
+import com.hujiayucc.fretlogic.workbench.scoreEditor
+import com.hujiayucc.fretlogic.core.audio.engine.PlaybackSource
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIcon
+import com.hujiayucc.fretlogic.ui.components.WorkbenchIconButton
+import com.hujiayucc.fretlogic.ui.shared.Disclosure
 import android.net.Uri
 import android.text.format.Formatter
 import android.widget.Toast
@@ -80,16 +85,36 @@ private fun FormatSettings(
 }
 
 @Composable
-internal fun HiFiSetting(container: AppContainer) {
-    var visible by rememberSaveable { mutableStateOf(false) }
-    TextButton({ visible = true }) { Text(stringResource(R.string.label_audio_quality) + " · HiFi") }
-    if (!visible) return
+internal fun AudioOutputSettings(container: AppContainer) {
+    Disclosure(
+        title = stringResource(R.string.ui_output),
+        summary = stringResource(R.string.label_audio_quality) + " · HiFi · USB · Bluetooth"
+    ) {
+        HiFiControls(container)
+    }
+}
+
+@Composable
+internal fun HiFiPlayerDialog(container: AppContainer, close: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.label_audio_quality) + " · HiFi") },
+        text = { HiFiControls(container, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(close) { Text(stringResource(R.string.label_done)) } }
+    )
+}
+
+@Composable
+private fun HiFiControls(container: AppContainer, modifier: Modifier = Modifier) {
     val audio = container.audio
     val hifi = audio.hiFi
     val status by hifi.status.collectAsState()
     val prefs = container.preferences
     var selectDevice by remember { mutableStateOf(false) }
-    var file by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val editor = scoreEditor(container)
+    val transport by audio.transport.collectAsState()
+    val filePlayer = transport?.takeIf { it.source == PlaybackSource.FILE }
+    var file by rememberSaveable { mutableStateOf<Uri?>(audio.currentFile) }
     val picker = rememberLauncherForActivityResult(OpenDocument()) { if (it != null) file = it }
     if (selectDevice) {
         val devices = remember { hifi.devices() }
@@ -107,71 +132,79 @@ internal fun HiFiSetting(container: AppContainer) {
                 }
             }, confirmButton = { TextButton({ selectDevice = false }) { Text(stringResource(R.string.label_cancel)) } })
     }
-    AlertDialog(
-        onDismissRequest = { visible = false },
-        title = { Text(stringResource(R.string.label_audio_quality) + " · HiFi") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FormatSettings(prefs.audioQuality, prefs.audioBitDepth,
-                    { q -> container.updatePreferences { it.copy(audioQuality = q) } },
-                    { depth -> container.updatePreferences { it.copy(audioBitDepth = depth) } })
-                HorizontalDivider()
-                val usb = status.mode == AudioOutputMode.USB
-                Text(stringResource(if (usb) R.string.hifi_usb else R.string.hifi_system), style = MaterialTheme.typography.titleMedium)
-                if (usb) {
-                    Text(status.device ?: "—")
-                    status.volumeDb?.let { value ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton({ hifi.volume(false) }) { Text("−") }
-                            Text("${value / 256.0} dB")
-                            TextButton({ hifi.volume(true) }) { Text("+") }
-                        }
-                    } ?: Text(stringResource(R.string.hifi_fixed))
-                } else {
-                    Text(stringResource(R.string.hifi_mixer))
-                    SettingSwitch(R.string.music_background, prefs.backgroundMusic) { enabled ->
-                        container.updatePreferences { it.copy(backgroundMusic = enabled) }
-                    }
-                    Text(stringResource(R.string.music_background_hint), style = MaterialTheme.typography.bodySmall)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FormatSettings(prefs.audioQuality, prefs.audioBitDepth,
+            { rate -> container.updatePreferences { it.copy(audioQuality = rate) } },
+            { depth -> container.updatePreferences { it.copy(audioBitDepth = depth) } })
+        HorizontalDivider()
+        val usb = status.mode == AudioOutputMode.USB
+        Text(stringResource(if (usb) R.string.hifi_usb else R.string.hifi_system), style = MaterialTheme.typography.titleMedium)
+        if (usb) {
+            Text(status.device ?: "—")
+            status.volumeDb?.let { value ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WorkbenchIconButton(WorkbenchIcon.Minus, stringResource(R.string.ui_lower_volume)) { hifi.volume(false) }
+                    Text("${value / 256.0} dB")
+                    WorkbenchIconButton(WorkbenchIcon.Plus, stringResource(R.string.ui_raise_volume)) { hifi.volume(true) }
                 }
-                status.requested?.let { Text(stringResource(R.string.hifi_request, it)) }
-                status.negotiated?.let {
-                    Text(stringResource(R.string.hifi_active, it, status.channels))
-                    Text(stringResource(R.string.hifi_buffer, status.bufferFrames, status.underruns))
-                }
-                status.problem?.let { Text(stringResource(it.message), color = MaterialTheme.colorScheme.error) }
-                if (status.options.isNotEmpty()) {
-                    Text(stringResource(R.string.hifi_formats), style = MaterialTheme.typography.labelLarge)
-                    Text(status.options.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                }
-                if (status.device == null) OutlinedButton({ selectDevice = true }) { Text(stringResource(R.string.hifi_connect)) }
-                if (!usb) {
-                    val connected by hifi.wirelessDevices.collectAsState(initial = emptyList())
-                    WirelessAudioSettings(connected, status.systemRoutes, prefs.audioQuality, prefs.audioBitDepth) { preset ->
-                        container.updatePreferences { it.copy(audioQuality = preset.rate, audioBitDepth = preset.depth) }
-                    }
-                }
-                if (usb) TextButton({
-                    container.updatePreferences { it.copy(audioOutput = AudioOutputMode.SYSTEM) }
-                    hifi.disconnect()
-                }) { Text(stringResource(R.string.hifi_system)) }
-                HorizontalDivider()
-                Text(stringResource(R.string.hifi_local), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.hifi_files))
-                SettingMenu(R.string.hifi_dsd, listOf("DSD Native", "DoP"), prefs.dsdMode.ordinal) { index ->
-                    container.updatePreferences { it.copy(dsdMode = DsdMode.entries[index]) }
-                }
-                OutlinedButton({ picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.hifi_pick)) }
-                file?.let { Text(it.lastPathSegment?.substringAfterLast('/') ?: "—", maxLines = 2) }
-                Row {
-                    Button({ file?.let { audio.playFile(it, prefs.dsdMode) } }, enabled = file != null && (!usb || status.device != null)) {
-                        Text(stringResource(R.string.label_play))
-                    }
-                    TextButton({ audio.stop() }) { Text(stringResource(R.string.label_stop)) }
-                }
+            } ?: Text(stringResource(R.string.hifi_fixed))
+        } else {
+            Text(stringResource(R.string.hifi_mixer))
+            SettingSwitch(R.string.music_background, prefs.backgroundMusic) { enabled ->
+                container.updatePreferences { it.copy(backgroundMusic = enabled) }
             }
-        }, confirmButton = { TextButton({ visible = false }) { Text(stringResource(R.string.label_done)) } }
-    )
+            Text(stringResource(R.string.music_background_hint), style = MaterialTheme.typography.bodySmall)
+        }
+        status.requested?.let { Text(stringResource(R.string.hifi_request, it)) }
+        status.negotiated?.let {
+            Text(stringResource(R.string.hifi_active, it, status.channels))
+        }
+        status.problem?.let { Text(stringResource(it.message), color = MaterialTheme.colorScheme.error) }
+        if (status.negotiated != null) {
+            Text(stringResource(R.string.hifi_buffer, status.bufferFrames, status.underruns))
+        }
+        if (status.options.isNotEmpty()) {
+            Disclosure(stringResource(R.string.hifi_formats)) {
+                Text(status.options.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (status.device == null) OutlinedButton({ selectDevice = true }) { Text(stringResource(R.string.hifi_connect)) }
+        if (!usb) {
+            val connected by hifi.wirelessDevices.collectAsState(initial = emptyList())
+            WirelessAudioSettings(connected, status.systemRoutes, prefs.audioQuality, prefs.audioBitDepth) { preset ->
+                container.updatePreferences { it.copy(audioQuality = preset.rate, audioBitDepth = preset.depth) }
+            }
+        }
+        if (usb) TextButton({
+            container.updatePreferences { it.copy(audioOutput = AudioOutputMode.SYSTEM) }
+            hifi.disconnect()
+        }) { Text(stringResource(R.string.hifi_system)) }
+        HorizontalDivider()
+        Text(stringResource(R.string.hifi_local), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.hifi_files))
+        SettingMenu(R.string.hifi_dsd, listOf("DSD Native", "DoP"), prefs.dsdMode.ordinal) { index ->
+            container.updatePreferences { it.copy(dsdMode = DsdMode.entries[index]) }
+        }
+        OutlinedButton({ picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.hifi_pick)) }
+        file?.let { Text(it.lastPathSegment?.substringAfterLast('/') ?: "—", maxLines = 2) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (filePlayer?.canPause == true && file == audio.currentFile) {
+                Button({ audio.setPaused(filePlayer.id, !filePlayer.paused) }) {
+                    Text(stringResource(if (filePlayer.paused) R.string.ui_resume else R.string.transcribe_sync_pause))
+                }
+            } else Button({
+                file?.let { uri ->
+                    editor.stopPractice?.invoke()
+                    editor.onStopSync?.invoke()
+                    container.session.playbackPage = null
+                    audio.playFile(uri, prefs.dsdMode)
+                }
+            }, enabled = file != null && (!usb || status.device != null)) {
+                Text(stringResource(R.string.label_play))
+            }
+            TextButton({ audio.stop() }, enabled = filePlayer != null) { Text(stringResource(R.string.label_stop)) }
+        }
+    }
 }
 
 @Composable

@@ -70,6 +70,8 @@ class ScoreRecoveryDeviceTest {
                     body.concatToString()
                 }
             }
+            // A previous test process may have stopped with a partial request on disk.
+            if (phase != "resume") store().clear()
             if (phase == null) {
                 val response = serve(prefix + suffix, finish = false, lateThought = true)
                 val output = ScoreStreamOutput()
@@ -151,7 +153,6 @@ class ScoreRecoveryDeviceTest {
                 assertTrue(store().list().isEmpty())
             }
             if (phase != "resume") {
-                store().clear()
                 val response = serve(prefix, false)
                 val converter = ScoreConverter({ config }, pause = { throw CancellationException() }, checkpointStore = store())
                 try {

@@ -1,9 +1,12 @@
 package com.hujiayucc.fretlogic.ui.pages
 
+import com.hujiayucc.fretlogic.core.audio.engine.PlaybackSource
+import com.hujiayucc.fretlogic.ui.transcribe.ObserveTranscriptionResult
+import com.hujiayucc.fretlogic.ui.transcribe.TranscriptionStatus
+import com.hujiayucc.fretlogic.ui.transcribe.rememberTranscriptionInbox
 import android.widget.Toast
 import com.hujiayucc.fretlogic.core.audio.model.AudioOutputMode
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -33,7 +36,6 @@ import com.hujiayucc.fretlogic.core.theory.codec.ScoreFormat
 import com.hujiayucc.fretlogic.core.transcribe.mapping.TranscriptionReviewAnalyzer
 import com.hujiayucc.fretlogic.application.AppContainer
 import com.hujiayucc.fretlogic.core.theory.codec.NumberedNotationScoreMark
-import com.hujiayucc.fretlogic.core.theory.codec.TablatureDraftMetadata
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureNoteEvent
 import com.hujiayucc.fretlogic.core.theory.codec.TablaturePosition
 import com.hujiayucc.fretlogic.core.theory.codec.TablatureScore
@@ -85,6 +87,19 @@ internal fun ScoresPage(
     val tuning = doc.tuning ?: workbenchTuning
     val scoreCapo = doc.capo ?: prefs.capo
     val pageActive = LocalWorkbenchPageActive.current
+    val chrome = LocalWorkbenchChrome.current
+    val standaloneFocus = rememberSaveable { mutableStateOf(false) }
+    val focus = chrome?.focus ?: standaloneFocus
+    var performance by rememberSaveable { mutableStateOf(false) }
+    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    val immersive = focus.value && doc.chords == null
+    val feedback = rememberTickFeedback()
+    fun exitFocus() {
+        focus.value = false
+        performance = false
+    }
+    BackHandler(enabled = pageActive && immersive) { exitFocus() }
+    LaunchedEffect(doc.chords != null) { if (doc.chords != null) exitFocus() }
     val maximumFret = (prefs.soundBank.maxPlayableFret - scoreCapo).coerceAtLeast(0)
     val audio = container.audio
     val context = LocalContext.current
@@ -204,13 +219,14 @@ internal fun ScoresPage(
         RecomputeProposalCard(proposal, doc.tab) { accept ->
             if (accept) {
                 syncController.stopPlayback()
-                if (session.playbackPage == WorkbenchPage.SCORES) audio.stop()
+                if (!audio.filePlayback && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
             }
             editor.resolve(accept)
         }
     }
     val playing by audio.isPlaying.collectAsState()
-    val scorePlaying = playing && session.playbackPage == WorkbenchPage.SCORES
+    val transport by audio.transport.collectAsState()
+    val scorePlaying = playing && transport?.source != PlaybackSource.FILE && session.playbackPage == WorkbenchPage.SCORES
     val playbackPosition = audio.playbackPosition.collectAsState()
     // Only bar, count-in and practice changes affect page layout. Draw individual steps in the active row.
     val pageTick by remember(playbackPosition) {
@@ -256,10 +272,19 @@ internal fun ScoresPage(
         if (practice == null) return
         syncController.stopPlayback()
         syncController.endPractice()
-        if (session.playbackPage == WorkbenchPage.SCORES) audio.stop()
+        if (!audio.filePlayback && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
         audio.setScoreVolume(1f)
         practice = null
         editor.stopPractice = null
+    }
+    // A rejected audio route or a focus loss may end a practice stream outside the UI.
+    // Only clear the stale controls here. A replacement stream may already be playing.
+    LaunchedEffect(practice, transport?.id, syncState.practiceRound > 0) {
+        if (practice != null && syncController.state.value.practiceRound == 0 &&
+            audio.transport.value?.source != PlaybackSource.PRACTICE) {
+            practice = null
+            editor.stopPractice = null
+        }
     }
     DisposableEffect(state.revision, pageActive) {
         onDispose { endPractice() }
@@ -271,6 +296,11 @@ internal fun ScoresPage(
             syncController.stopPlayback()
             if (syncController.state.value.practiceRound > 0) endPractice()
         }
+    }
+    fun markLoop(start: Boolean) {
+        val loop = syncState.loopAt(syncController.currentAudioPositionMs(), start) ?: return
+        endPractice()
+        syncController.setAbLoop(loop.first, loop.last)
     }
     fun dualAllowed(): Boolean {
         if (!audio.hiFi.exclusive) return true
@@ -288,7 +318,7 @@ internal fun ScoresPage(
         dismissButton = { TextButton({ exitExclusive = false }) { Text(stringResource(R.string.label_cancel)) } }
     )
     if (practiceDialog) PracticeDialog(tab?.measureCount ?: chords?.bars?.size ?: 1, selectedMeasures, bpm,
-        tab, doc.draft?.takeIf { audioAvailable }, prefs.countIn, { practiceDialog = false }) { plan, dual ->
+        tab, doc.draft?.takeIf { audioAvailable }, prefs.countIn, (selectedBar ?: 0) + 1, { practiceDialog = false }) { plan, dual ->
         if (dual && !dualAllowed()) return@PracticeDialog
         practiceDialog = false
         reviewOpen = false
@@ -321,7 +351,7 @@ internal fun ScoresPage(
     fun selectBar(index: Int) {
         endPractice()
         editor.selectBar(index)
-        if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES && !audio.seekToScoreBar(index)) {
+        if (audio.isPlaying.value && !audio.filePlayback && session.playbackPage == WorkbenchPage.SCORES && !audio.seekToScoreBar(index)) {
             playFrom(index, countIn = false)
         }
     }
@@ -329,7 +359,7 @@ internal fun ScoresPage(
     fun stopScore() {
         endPractice()
         syncController.stopPlayback()
-        if (audio.isPlaying.value && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
+        if (audio.isPlaying.value && !audio.filePlayback && session.playbackPage == WorkbenchPage.SCORES) audio.stop()
     }
 
     fun openInstruments(targets: Set<Int>) {
@@ -377,6 +407,9 @@ internal fun ScoresPage(
     fun exitMultiSelect() = editor.select(null)
 
     fun resetDocumentUi() {
+        exitFocus()
+        zoom = 1f
+        reviewOpen = false
         instrumentTargets = emptySet()
         stopScore()
         syncController.detachDraft()
@@ -389,6 +422,8 @@ internal fun ScoresPage(
 
     fun enterMultiSelect(initialMeasure: Int? = null) {
         val score = doc.tab ?: tab ?: return
+        endPractice()
+        reviewOpen = false
         editingCell = null
         editingChordPosition = null
         editingNumberedNotationMarkMeasure = 0
@@ -510,44 +545,180 @@ internal fun ScoresPage(
         }
     }
 
-    val project = rememberProjectControls(container, editor, exports, ::exportInput, pageActive, ::resetDocumentUi)
+    val consecutive = selectedMeasures.isEmpty() || selectedMeasures.max() - selectedMeasures.min() + 1 == selectedMeasures.size
+    val inbox = rememberTranscriptionInbox()
+    val project = rememberProjectControls(
+        container, editor, exports, ::exportInput, pageActive, ::resetDocumentUi, inbox::clear
+    )
     fun configurePractice() {
         if (practice != null) endPractice()
-        else if (selectedMeasures.isNotEmpty() && selectedMeasures.max() - selectedMeasures.min() + 1 != selectedMeasures.size)
-            Toast.makeText(context, R.string.practice_contiguous, Toast.LENGTH_SHORT).show()
+        else if (!consecutive) return
         else if ((tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) practiceDialog = true
         else Toast.makeText(context, R.string.practice_unavailable, Toast.LENGTH_SHORT).show()
     }
-    val controls: @Composable () -> Unit = {
-        project.status()
-        if (chords != null) practice?.let { plan ->
-            val round = maxOf(1, syncState.practiceRound, tick?.practiceRound ?: 0)
-            Text(stringResource(R.string.practice_status, plan.first + 1, plan.last + 1, round, plan.tempo(round - 1)))
+    val loaded = doc.content != ScoreContent.Blank
+    val playable = (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()
+    val playingHere = practice != null || reviewing || scorePlaying || syncState.isPlaying
+    fun toggleScore() {
+        if (playingHere) stopScore() else playFrom(doc.startBar ?: 0, prefs.countIn)
+    }
+    fun newScore() {
+        project.replace(Replacement(ScoreDocument(ScoreContent.Tab(blankTab), startBar = 0, selectedMeasure = 1)))
+    }
+    val projectTitle = chords?.customName ?: stringResource(R.string.ui_project)
+    val history: @Composable () -> Unit = {
+        ScoreHistoryButton(WorkbenchIcon.Undo, R.string.score_undo, state.undo.isNotEmpty(), ::undoLastEdit)
+        ScoreHistoryButton(WorkbenchIcon.Redo, R.string.score_redo, state.redo.isNotEmpty()) {
+            stopScore()
+            editor.redo()
         }
-        if (container.storageError) Text(stringResource(R.string.label_storage_failed), color = MaterialTheme.colorScheme.error)
-        val hasLoadedContent = doc.tab != null || chords != null
-        if (tab != null || chords != null) {
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+    }
+    PageActions(WorkbenchPage.SCORES, pinned = history) {
+        val actionWidth = LocalWorkbenchWidth.current / LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val compactProject = chrome != null && actionWidth < 520.dp
+        val compactExport = chrome != null && actionWidth < 440.dp
+        // Six standard touch targets and the app bar's two horizontal insets.
+        val groupExport = chrome != null && LocalWorkbenchWidth.current < 304.dp
+        Box {
+            var fileMenu by remember { mutableStateOf(false) }
+            if (compactProject) {
+                WorkbenchIconButton(WorkbenchIcon.Score, projectTitle) { fileMenu = true }
+            } else TextButton({ fileMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(projectTitle, Modifier.widthIn(max = 108.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                WorkbenchGlyph(WorkbenchIcon.Down)
+            }
+            DropdownMenu(fileMenu, { fileMenu = false }) {
+                fun run(action: () -> Unit) { fileMenu = false; action() }
+                DropdownMenuItem({ Text(stringResource(R.string.ui_new_score)) }, { run(::newScore) })
+                DropdownMenuItem({ Text(stringResource(R.string.project_open)) }, { run(project.open) })
+                DropdownMenuItem({ Text(stringResource(R.string.score_import_title)) }, { run { importing = true } })
+                DropdownMenuItem({ Text(stringResource(R.string.transcribe_entry_button)) }, { run { transcribingAudio = true } })
+                DropdownMenuItem({ Text(stringResource(R.string.ai_create_title)) }, { run { creatingAi = true } })
+                if (loaded) {
+                    HorizontalDivider()
+                    DropdownMenuItem({ Text(stringResource(R.string.project_save)) }, { run(project.save) }, enabled = canExport)
+                    if (groupExport) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.ui_export)) },
+                        leadingIcon = { WorkbenchGlyph(WorkbenchIcon.Export) },
+                        enabled = canExport,
+                        onClick = { run { exportMenuOpen = true } }
+                    )
+                    DropdownMenuItem({ Text(stringResource(R.string.score_import_clear_tab)) }, { run { project.replace(Replacement()) } })
+                }
+            }
+        }
+        Box {
+            val exportMenuDescription = stringResource(R.string.score_export_menu)
+            if (compactExport && !groupExport) {
+                WorkbenchIconButton(WorkbenchIcon.Export, exportMenuDescription, enabled = canExport) { exportMenuOpen = true }
+            } else if (!groupExport) TextButton({ exportMenuOpen = true }, enabled = canExport,
+                modifier = Modifier.semantics { contentDescription = exportMenuDescription },
+                contentPadding = PaddingValues(horizontal = 4.dp)) {
+                WorkbenchGlyph(WorkbenchIcon.Export)
+                Text(stringResource(R.string.ui_export), maxLines = 1)
+            }
+            DropdownMenu(
+                expanded = exportMenuOpen && canExport,
+                onDismissRequest = { exportMenuOpen = false }
             ) {
+                for (format in ScoreFormat.entries) {
+                    DropdownMenuItem(
+                        text = { Text(if (format == ScoreFormat.MIDI)
+                            "MIDI" else "MusicXML") },
+                        enabled = tabHasNotes || voicings.isNotEmpty(),
+                        onClick = { exportMenuOpen = false; exports.start(exportInput(), if (format == ScoreFormat.MIDI) ExportKind.MIDI else ExportKind.XML) }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.project_save)) },
+                    onClick = { exportMenuOpen = false; project.save() }
+                )
+                for ((kind, title) in listOf(
+                    ExportKind.WAV to R.string.score_export_wav,
+                    ExportKind.MP3 to R.string.score_export_mp3
+                )) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(title)) },
+                        enabled = (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty(),
+                        onClick = {
+                            exportMenuOpen = false
+                            exports.start(exportInput(), kind)
+                        }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.score_export_json)) },
+                    onClick = {
+                        exportMenuOpen = false
+                        exports.start(exportInput(), ExportKind.JSON)
+                    }
+                )
+            }
+        }
+    }
+    val practiceControls: @Composable (PracticeConfig) -> Unit = { plan ->
+        val player = transport?.takeIf { it.source == PlaybackSource.PRACTICE }
+        val dual = syncState.practiceRound > 0
+        val round = if (dual) syncState.practiceRound else (tick?.practiceRound ?: 1).coerceAtLeast(1)
+        val tempo = if (dual) (syncState.speed * bpm).roundToInt() else
+            tick?.practiceBpm?.takeIf { it > 0 } ?: plan.tempo(round - 1)
+        PracticeStatus(plan, round, tempo, if (dual) maxOf(20, (bpm + 1) / 2) else 40,
+            if (dual) !syncState.isPlaying else player?.paused == true, dual || player?.canPause == true,
+            change = { speed ->
+                if (dual) syncController.nextPracticeTempo(speed)
+                else player != null && audio.nextPracticeTempo(player.id, speed)
+            },
+            toggle = {
+                if (dual) syncController.togglePlayPause()
+                else if (player != null) audio.setPaused(player.id, !player.paused)
+            }, stop = ::endPractice)
+    }
+    val projectHeader: @Composable () -> Unit = {
+        project.status()
+        if (!transcribingAudio) TranscriptionStatus(inbox) { transcribingAudio = true }
+        if (chords != null) practice?.let { practiceControls(it) }
+        if (chords != null && !consecutive) Text(stringResource(R.string.practice_contiguous), style = MaterialTheme.typography.bodySmall)
+        if (container.storageError) Text(stringResource(R.string.label_storage_failed), color = MaterialTheme.colorScheme.error)
+        if (!loaded) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(::newScore) { Text(stringResource(R.string.ui_new_score)) }
                 OutlinedButton(project.open) { Text(stringResource(R.string.project_open)) }
-                OutlinedButton({ importing = true }) { Text(stringResource(R.string.score_import_title), maxLines = 1) }
-                OutlinedButton({ creatingAi = true }) { Text(stringResource(R.string.ai_create_title), maxLines = 1) }
-                OutlinedButton({ transcribingAudio = true }) { Text(stringResource(R.string.transcribe_entry_button), maxLines = 1) }
-                if (practice == null) OutlinedButton(::configurePractice,
-                    enabled = (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) {
-                    Text(stringResource(R.string.practice_title))
+                OutlinedButton({ importing = true }) { Text(stringResource(R.string.score_import_title)) }
+                OutlinedButton({ transcribingAudio = true }) { Text(stringResource(R.string.transcribe_entry_button)) }
+                OutlinedButton({ creatingAi = true }) { Text(stringResource(R.string.ai_create_title)) }
+            }
+        }
+    }
+    val controls: @Composable (Boolean) -> Unit = { inSidebar ->
+        if (!loaded) Text(stringResource(R.string.score_help_gestures), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (tab != null || chords != null) {
+            val wrap = inSidebar || LocalWorkbenchWidth.current < 320.dp
+            ScoreToolRow(wrap) {
+                if (loaded) {
+                    PlaybackButton(playingHere, enabled = playingHere || playable, onClick = ::toggleScore)
+                    if (practice == null && (!multiSelect || chords != null)) OutlinedButton(::configurePractice, enabled = playable && consecutive && (!multiSelect || selectedMeasures.isNotEmpty())) {
+                        Text(stringResource(R.string.practice_title))
+                    }
                 }
-                Button({
-                    if (practice != null || reviewing) { endPractice(); return@Button }
-                    syncController.stopPlayback()
-                    audio.setScoreVolume(1f)
-                    if (scorePlaying) audio.stop() else playFrom(doc.startBar ?: 0, prefs.countIn)
-                }, enabled = scorePlaying || (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty()) {
-                    Text(stringResource(if (scorePlaying || practice != null || reviewing) R.string.label_stop else R.string.label_play), maxLines = 1)
+                if (tab != null && !multiSelect) {
+                    WorkbenchIconButton(WorkbenchIcon.Focus, stringResource(R.string.ui_focus)) {
+                        reviewOpen = false
+                        focus.value = true
+                        feedback()
+                    }
+                    if (loaded) FilterChip(performance, {
+                        reviewOpen = false
+                        performance = true
+                        focus.value = true
+                    }, label = { Text(stringResource(R.string.ui_perform_score)) })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ZoomControls(zoom) { zoom = it }
+                    }
                 }
+            }
+            ScoreToolRow(wrap) {
                 val availableTunings = TuningCatalog.builtInTunings + container.library.customTunings
                 OptionMenu(tuningName(tuning), availableTunings.map { tuningName(it) }) { index ->
                     val selected = availableTunings[index]
@@ -564,83 +735,9 @@ internal fun ScoresPage(
                         editor.instrument(capo = capo)
                     }
                 }
-                if (state.undo.isNotEmpty()) {
-                    OutlinedButton(::undoLastEdit) { Text(stringResource(R.string.score_undo), maxLines = 1) }
-                }
-                if (state.redo.isNotEmpty()) {
-                    OutlinedButton({
-                        stopScore()
-                        editor.redo()
-                    }) { Text(stringResource(R.string.score_redo), maxLines = 1) }
-                }
-                Box {
-                    val exportMenuDescription = stringResource(R.string.score_export_menu)
-                    IconButton(
-                        onClick = { exportMenuOpen = true },
-                        enabled = canExport,
-                        modifier = Modifier.semantics {
-                            contentDescription = exportMenuDescription
-                        }
-                    ) {
-                        val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = if (canExport) 1f else 0.38f
-                        )
-                        Canvas(Modifier.size(24.dp)) {
-                            val dotRadius = 2.dp.toPx()
-                            val centerX = size.width / 2f
-                            for (position in 1..3) {
-                                drawCircle(
-                                    color = dotColor,
-                                    radius = dotRadius,
-                                    center = androidx.compose.ui.geometry.Offset(
-                                        centerX,
-                                        size.height * position / 4f
-                                    )
-                                )
-                            }
-                        }
-                    }
-                    DropdownMenu(
-                        expanded = exportMenuOpen && canExport,
-                        onDismissRequest = { exportMenuOpen = false }
-                    ) {
-                        for (format in ScoreFormat.entries) {
-                            DropdownMenuItem(
-                                text = { Text(if (format == ScoreFormat.MIDI)
-                                    "MIDI" else "MusicXML") },
-                                enabled = tabHasNotes || voicings.isNotEmpty(),
-                                onClick = { exportMenuOpen = false; exports.start(exportInput(), if (format == ScoreFormat.MIDI) ExportKind.MIDI else ExportKind.XML) }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.project_save)) },
-                            onClick = { exportMenuOpen = false; project.save() }
-                        )
-                        for ((kind, title) in listOf(
-                            ExportKind.WAV to R.string.score_export_wav,
-                            ExportKind.MP3 to R.string.score_export_mp3
-                        )) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(title)) },
-                                enabled = (tabHasNotes && tuning.stringCount == 6) || voicings.isNotEmpty(),
-                                onClick = {
-                                    exportMenuOpen = false
-                                    exports.start(exportInput(), kind)
-                                }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.score_export_json)) },
-                            onClick = {
-                                exportMenuOpen = false
-                                exports.start(exportInput(), ExportKind.JSON)
-                            }
-                        )
-                    }
-                }
-                if (hasLoadedContent) {
-                    TextButton({ project.replace(Replacement()) }) { Text(stringResource(R.string.score_import_clear_tab), maxLines = 1) }
-                }
+                OptionMenu(scoreKeyRoot.displayName(), keyRoots.map { it.displayName() }) { session.keyRoot = keyRoots[it] }
+                val modes = modeLabels.map { stringResource(it) }
+                OptionMenu(modes[session.mode.ordinal], modes) { session.mode = ScaleMode.entries[it] }
             }
             if (exporting) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -651,48 +748,47 @@ internal fun ScoresPage(
             val maxTempo = if (tab != null) 240 else 200
             val decreaseBpmDesc = stringResource(R.string.score_bpm_decrease)
             val increaseBpmDesc = stringResource(R.string.score_bpm_increase)
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                Text(stringResource(R.string.label_bpm, previewBpm ?: bpm), maxLines = 1)
-                TextButton(
-                    onClick = { commitTempo(bpm - 1) },
-                    enabled = bpm > 40,
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.semantics { contentDescription = decreaseBpmDesc }
-                ) { Text("−") }
-                FretSlider(
-                    value = (previewBpm ?: bpm).toFloat(),
-                    onValueChange = { previewBpm = it.roundToInt() },
-                    modifier = Modifier.weight(1f).widthIn(min = 48.dp),
-                    valueRange = 40f..maxTempo.toFloat(),
-                    onValueChangeFinished = { commitTempo(previewBpm ?: bpm) }
-                )
-                TextButton(
-                    onClick = { commitTempo(bpm + 1) },
-                    enabled = bpm < maxTempo,
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.semantics { contentDescription = increaseBpmDesc }
-                ) { Text("+") }
+            val tempoDescription = stringResource(R.string.ui_tempo)
+            val tempoButton: @Composable () -> Unit = {
+                NumberButton(tempoDescription, previewBpm ?: bpm, 40..maxTempo,
+                    display = stringResource(R.string.label_bpm, previewBpm ?: bpm), change = ::commitTempo)
+            }
+            val loopButton: @Composable () -> Unit = {
                 FilterChip(prefs.loop, {
                     endPractice()
                     if (scorePlaying) audio.stop()
                     container.updatePreferences { it.copy(loop = !it.loop) }
                 }, label = { Text(stringResource(R.string.label_loop), maxLines = 1) })
             }
-            if (!hasLoadedContent) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.scores_help), style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        stringResource(R.string.score_help_gestures),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            val tempoSlider: @Composable RowScope.() -> Unit = {
+                WorkbenchIconButton(WorkbenchIcon.Minus, decreaseBpmDesc, enabled = bpm > 40) { commitTempo(bpm - 1) }
+                FretSlider(
+                    value = (previewBpm ?: bpm).toFloat(),
+                    onValueChange = { previewBpm = it.roundToInt() },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = tempoDescription },
+                    valueRange = 40f..maxTempo.toFloat(),
+                    onValueChangeFinished = { commitTempo(previewBpm ?: bpm) }
+                )
+                WorkbenchIconButton(WorkbenchIcon.Plus, increaseBpmDesc, enabled = bpm < maxTempo) { commitTempo(bpm + 1) }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (maxWidth / LocalDensity.current.fontScale < 408.dp) {
+                    Column {
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            tempoButton()
+                            loopButton()
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, content = tempoSlider)
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        tempoButton()
+                        tempoSlider()
+                        loopButton()
+                    }
                 }
             }
-        } else OutlinedButton({ importing = true }) { Text(stringResource(R.string.score_import_title)) }
+        }
     }
     if (tab != null) {
         val list = rememberLazyListState()
@@ -711,235 +807,290 @@ internal fun ScoresPage(
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         var selectionBarHeight by remember { mutableIntStateOf(0) }
         val showReview = reviewOpen && reviewBars.isNotEmpty() && !multiSelect
-        val extraMultiSelectBottom = if (multiSelect || showReview) with(LocalDensity.current) { selectionBarHeight.toDp() } else 0.dp
+        val controlsBottom = if (multiSelect || showReview || practice != null) with(LocalDensity.current) { selectionBarHeight.toDp() } else 0.dp
         val effectiveStaffPadding = PaddingValues(
-            top = staffPadding.calculateTopPadding(),
+            top = staffPadding.calculateTopPadding() + if (immersive) 52.dp else 0.dp,
             bottom = staffPadding.calculateBottomPadding() +
-                extraMultiSelectBottom + (if (practice != null && !showReview) 52.dp else 0.dp) +
+                controlsBottom +
                 (imeBottom - staffPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
         )
-        Box(Modifier.fillMaxSize()) {
-        TablatureScoreCanvas(tab, tick, stringResource(
-            if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) R.string.score_notation_numbered else R.string.view_tab
-        ),
-            modifier = (if (connection != null) Modifier.nestedScroll(connection) else Modifier).fillMaxSize(),
-            listState = list,
-            contentPadding = effectiveStaffPadding,
-            liveTick = playbackPosition,
-            selectedBarIndex = selectedBar,
-            multiSelectEnabled = multiSelect,
-            selectedMeasureNumbers = selectedMeasures,
-            reviewMeasures = pendingBars,
-            notationMode = notationMode,
-            numberedNotationMidiNote = numberedNotationMidiNote,
-            numberedNotationTonicPitchClass = scoreKeyRoot.pitchClass.value,
-            numberedNotationMode = session.mode,
-            numberedNotationPreferFlats = PitchSpelling.prefersFlats(scoreKeyRoot, session.mode),
-            onSelectBar = { index ->
-                editor.focus(index + 1)
-                selectBar(index)
-            },
-            onToggleMeasureSelection = measures::toggleMeasureSelection,
-            onLongPressMeasure = { measure -> enterMultiSelect(measure) },
-            onEditChord = { measure, tick ->
-                editor.focus(measure)
-                editingChordPosition = TablatureChordPosition(measure, tick)
-            },
-            onEditCell = { measure, tick, stringNumber ->
-                editor.focus(measure)
-                editingCell = TablatureCellPosition(measure, tick, stringNumber)
-            },
-            onAddCell = cells::addCellNote,
-            onExpandCell = { measure, tick, string, value ->
-                editor.focus(measure)
-                editingCell = TablatureCellPosition(measure, tick, string, value)
-            },
-            onInvalidFretInput = { maxFret ->
-                Toast.makeText(context, resources.getString(R.string.score_fret_limit_hint, maxFret), Toast.LENGTH_SHORT).show()
-            },
-            maximumFret = maximumFret,
-            measureFretLimits = fretLimits,
-            header = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    controls()
-                    if (doc.draft != null) {
-                        if (reviewBars.isNotEmpty()) {
-                            TextButton({ if (reviewOpen) endPractice(); reviewOpen = !reviewOpen }) {
-                                Text(stringResource(R.string.review_bars, pendingBars.size))
-                            }
+        val scoreTools: @Composable (Boolean) -> Unit = { inSidebar ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                controls(inSidebar)
+                if (doc.draft != null) {
+                    if (reviewBars.isNotEmpty()) {
+                        TextButton({ endPractice(); reviewOpen = !reviewOpen }) {
+                            Text(stringResource(R.string.review_bars, pendingBars.size))
                         }
-                        TranscribeSyncReviewPanel(
-                            position = { playback.value.currentAudioMs },
-                            audioAvailable = audioAvailable,
-                            syncState = syncState,
-                            onTogglePlayPause = toggle@{
-                                if (!dualAllowed()) return@toggle
-                                if (syncState.practiceRound == 0 && !reviewing) endPractice()
-                                if (!syncState.isPlaying && scorePlaying) audio.stop()
-                                syncController.togglePlayPause()
-                            },
-                            onSeekAudioMs = { audioMs ->
-                                syncController.seekToAudioMs(audioMs)
-                                val activeTab = doc.tab
-                                val activeCfg = doc.draft.config
-                                if (activeTab != null && activeTab.measureTicks > 0) {
-                                    val tabSec = ((audioMs / 1000.0) - activeCfg.gridOffsetSec).coerceAtLeast(0.0)
-                                    val secPerTick = 60.0 / (activeTab.bpm.coerceIn(40, 240) * activeTab.ticksPerBeat)
-                                    val targetTick = (tabSec / secPerTick).toInt().coerceAtLeast(0)
-                                    val barIdx = (targetTick / activeTab.measureTicks)
-                                        .coerceIn(0, (activeTab.measureCount - 1).coerceAtLeast(0))
-                                    editor.selectBar(barIdx)
-                                }
-                            },
-                            onSpeedChanged = { endPractice(); syncController.setSpeed(it) },
-                            onMixBalanceChanged = syncController::setMixBalance,
-                            onSetLoopA = {
-                                endPractice()
-                                val pos = syncController.currentAudioPositionMs()
-                                syncController.setAbLoop(pos, syncState.loopEndMs ?: (pos + 4000L))
-                            },
-                            onSetLoopB = {
-                                endPractice()
-                                val pos = syncController.currentAudioPositionMs()
-                                val start = syncState.loopStartMs ?: (pos - 4000L).coerceAtLeast(0L)
-                                syncController.setAbLoop(start, pos)
-                            },
-                            onClearLoop = { endPractice(); syncController.setAbLoop(null, null) },
-                            onConfigRecompute = { change ->
-                                if (!syncState.isPlaying && scorePlaying) audio.stop()
-                                editor.recompute(change)
-                            },
-                            historyAvailable = doc.draft.history != null
-                        )
                     }
-                    if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) {
-                        Text(
-                            stringResource(
-                                R.string.score_numbered_notation_header,
-                                scoreKeyRoot.displayName(),
-                                when (session.mode) {
-                                    ScaleMode.MAJOR -> stringResource(R.string.label_mode_major)
-                                    ScaleMode.NATURAL_MINOR -> stringResource(R.string.label_mode_minor)
-                                    ScaleMode.HARMONIC_MINOR -> stringResource(R.string.label_mode_harmonic)
-                                    ScaleMode.DORIAN -> stringResource(R.string.label_mode_dorian)
-                                    ScaleMode.MIXOLYDIAN -> stringResource(R.string.label_mode_mixolydian)
+                    TranscribeSyncReviewPanel(
+                        position = { playback.value.currentAudioMs },
+                        audioAvailable = audioAvailable,
+                        syncState = syncState,
+                        onTogglePlayPause = toggle@{
+                            if (!dualAllowed()) return@toggle
+                            if (syncState.practiceRound == 0 && !reviewing) endPractice()
+                            if (!syncState.isPlaying && scorePlaying) audio.stop()
+                            syncController.togglePlayPause()
+                        },
+                        onSeekAudioMs = { audioMs ->
+                            syncController.seekToAudioMs(audioMs)
+                            val activeTab = doc.tab
+                            val activeCfg = doc.draft.config
+                            if (activeTab != null && activeTab.measureTicks > 0) {
+                                val tabSec = ((audioMs / 1000.0) - activeCfg.gridOffsetSec).coerceAtLeast(0.0)
+                                val secPerTick = 60.0 / (activeTab.bpm.coerceIn(40, 240) * activeTab.ticksPerBeat)
+                                val targetTick = (tabSec / secPerTick).toInt().coerceAtLeast(0)
+                                val barIdx = (targetTick / activeTab.measureTicks)
+                                    .coerceIn(0, (activeTab.measureCount - 1).coerceAtLeast(0))
+                                editor.selectBar(barIdx)
+                            }
+                        },
+                        onSpeedChanged = { endPractice(); syncController.setSpeed(it) },
+                        onMixBalanceChanged = syncController::setMixBalance,
+                        onSetLoopA = { markLoop(true) },
+                        onSetLoopB = { markLoop(false) },
+                        onClearLoop = { endPractice(); syncController.setAbLoop(null, null) },
+                        onConfigRecompute = { change ->
+                            if (!syncState.isPlaying && scorePlaying) audio.stop()
+                            editor.recompute(change)
+                        },
+                        historyAvailable = doc.draft.history != null
+                    )
+                }
+                if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) {
+                    Text(
+                        stringResource(
+                            R.string.score_numbered_notation_header,
+                            scoreKeyRoot.displayName(),
+                            when (session.mode) {
+                                ScaleMode.MAJOR -> stringResource(R.string.label_mode_major)
+                                ScaleMode.NATURAL_MINOR -> stringResource(R.string.label_mode_minor)
+                                ScaleMode.HARMONIC_MINOR -> stringResource(R.string.label_mode_harmonic)
+                                ScaleMode.DORIAN -> stringResource(R.string.label_mode_dorian)
+                                ScaleMode.MIXOLYDIAN -> stringResource(R.string.label_mode_mixolydian)
+                            },
+                            bpm,
+                            tab.timeSignatureNumerator,
+                            tab.beatUnit
+                        ),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val timeSignatureLabel = stringResource(R.string.score_time_signature)
+                    OptionMenu(
+                        "$timeSignatureLabel ${tab.timeSignatureNumerator}/${tab.beatUnit}",
+                        timeSignatureOptions
+                    ) { index ->
+                        timeSignatures.getOrNull(index)?.let { (numerator, beatUnit) ->
+                            changeTimeSignature(numerator, beatUnit)
+                        }
+                    }
+                    OptionMenu(
+                        "${stringResource(R.string.score_notation_style)} · ${notationModeOptions[notationModeIndex.coerceIn(notationModeOptions.indices)]}",
+                        notationModeOptions
+                    ) { notationModeIndex = it }
+                    FilterChip(
+                        selected = multiSelect,
+                        onClick = { if (multiSelect) exitMultiSelect() else enterMultiSelect() },
+                        label = {
+                            Text(
+                                if (multiSelect) {
+                                    pluralStringResource(R.plurals.score_multi_selected_count, selectedMeasures.size, selectedMeasures.size)
+                                } else {
+                                    stringResource(R.string.score_multi_select)
                                 },
-                                bpm,
-                                tab.timeSignatureNumerator,
-                                tab.beatUnit
-                            ),
-                            style = MaterialTheme.typography.labelMedium
+                                maxLines = 1
+                            )
+                        }
+                    )
+                    if (doc.tab != null) {
+                        Text(
+                            pluralStringResource(R.plurals.score_import_tab_loaded, tab.measureCount, tab.measureCount, bpm),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
+                }
+                val activeClipboard = state.clipboard
+                if (!multiSelect && activeClipboard != null) {
                     FlowRow(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        val timeSignatureLabel = stringResource(R.string.score_time_signature)
-                        OptionMenu(
-                            "$timeSignatureLabel ${tab.timeSignatureNumerator}/${tab.beatUnit}",
-                            timeSignatureOptions
-                        ) { index ->
-                            timeSignatures.getOrNull(index)?.let { (numerator, beatUnit) ->
-                                changeTimeSignature(numerator, beatUnit)
-                            }
-                        }
-                        OptionMenu(
-                            "${stringResource(R.string.score_notation_style)} · ${notationModeOptions[notationModeIndex.coerceIn(notationModeOptions.indices)]}",
-                            notationModeOptions
-                        ) { notationModeIndex = it }
-                        FilterChip(
-                            selected = multiSelect,
-                            onClick = { if (multiSelect) exitMultiSelect() else enterMultiSelect() },
-                            label = {
-                                Text(
-                                    if (multiSelect) {
-                                        pluralStringResource(R.plurals.score_multi_selected_count, selectedMeasures.size, selectedMeasures.size)
-                                    } else {
-                                        stringResource(R.string.score_multi_select)
-                                    },
-                                    maxLines = 1
-                                )
-                            }
+                        Text(
+                            pluralStringResource(R.plurals.score_clipboard_summary, activeClipboard.slices.size, activeClipboard.slices.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
-                        if (doc.tab != null) {
-                            Text(
-                                pluralStringResource(R.plurals.score_import_tab_loaded, tab.measureCount, tab.measureCount, bpm),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.align(Alignment.CenterVertically)
-                            )
+                        TextButton(onClick = { measures.pasteMeasuresAfter(tab.measureCount) }) {
+                            Text(pluralStringResource(R.plurals.score_paste_end, activeClipboard.slices.size, activeClipboard.slices.size), maxLines = 1)
+                        }
+                        TextButton(onClick = { editor.clipboard(null) }) {
+                            Text(stringResource(R.string.score_clipboard_clear), maxLines = 1)
                         }
                     }
-                    val activeClipboard = state.clipboard
-                    if (!multiSelect && activeClipboard != null) {
-                        FlowRow(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                pluralStringResource(R.plurals.score_clipboard_summary, activeClipboard.slices.size, activeClipboard.slices.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.align(Alignment.CenterVertically)
-                            )
-                            TextButton(onClick = { measures.pasteMeasuresAfter(tab.measureCount) }) {
-                                Text(pluralStringResource(R.plurals.score_paste_end, activeClipboard.slices.size, activeClipboard.slices.size), maxLines = 1)
-                            }
-                            TextButton(onClick = { editor.clipboard(null) }) {
-                                Text(stringResource(R.string.score_clipboard_clear), maxLines = 1)
-                            }
-                        }
-                    }
-                    if (tuning.stringCount != 6) Text(stringResource(R.string.score_import_tab_requires_six_strings))
                 }
-            },
-            selectedRowFooter = if (multiSelect) null else { measure ->
-                SelectedMeasureFooter(
-                    tab = tab,
-                    measure = measure,
-                    capo = scoreCapo,
-                    referenceChordVoicings = referenceChordVoicings,
-                    hasClipboard = state.clipboard != null,
-                    canPlayFromMeasure = doc.tab != null && tabHasNotes && tuning.stringCount == 6,
-                    canDeleteMeasure = doc.tab != null,
-                    onEditChord = { editingChordPosition = it },
-                    onEditNumberedNotationMark = if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) {
-                        { mark ->
-                            editingNumberedNotationMark = mark
-                            editingNumberedNotationMarkMeasure = measure
+                if (tuning.stringCount != 6) Text(stringResource(R.string.score_import_tab_requires_six_strings))
+            }
+        }
+        val panel: @Composable (Boolean) -> Unit = { inSidebar ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                projectHeader()
+                if (loaded || chrome == null) scoreTools(inSidebar)
+                else Disclosure(
+                    title = stringResource(R.string.ui_score_settings),
+                    initiallyOpen = LocalWorkbenchWidth.current >= 920.dp,
+                    summary = "${tab.timeSignatureNumerator}/${tab.beatUnit} · " + stringResource(R.string.label_bpm, bpm)
+                ) { scoreTools(inSidebar) }
+            }
+        }
+        val toolsPadding = PaddingValues(
+            top = staffPadding.calculateTopPadding(),
+            bottom = maxOf(staffPadding.calculateBottomPadding(), imeBottom)
+        )
+        ScoreWorkspace(immersive, toolsPadding, panel) { inlineHeader ->
+            ScoreViewport(zoom, effectiveStaffPadding, { zoom = it }) { controlDensity, scorePadding ->
+                TablatureScoreCanvas(tab, tick, stringResource(
+                    if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) R.string.score_notation_numbered else R.string.view_tab
+                ),
+                    modifier = (if (connection != null) Modifier.nestedScroll(connection) else Modifier).fillMaxSize(),
+                    listState = list,
+                    contentPadding = scorePadding,
+                    controlDensity = controlDensity,
+                    performanceMode = performance,
+                    liveTick = playbackPosition,
+                    selectedBarIndex = if (scorePlaying) doc.selectedMeasure.takeIf { it > 0 }?.minus(1) else selectedBar,
+                    multiSelectEnabled = multiSelect,
+                    selectedMeasureNumbers = selectedMeasures,
+                    reviewMeasures = pendingBars,
+                    notationMode = notationMode,
+                    numberedNotationMidiNote = numberedNotationMidiNote,
+                    numberedNotationTonicPitchClass = scoreKeyRoot.pitchClass.value,
+                    numberedNotationMode = session.mode,
+                    numberedNotationPreferFlats = PitchSpelling.prefersFlats(scoreKeyRoot, session.mode),
+                    onSelectBar = { index ->
+                        editor.focus(index + 1)
+                        selectBar(index)
+                    },
+                    onToggleMeasureSelection = measures::toggleMeasureSelection,
+                    onLongPressMeasure = { measure -> enterMultiSelect(measure) },
+                    onEditChord = { measure, tick ->
+                        editor.focus(measure)
+                        editingChordPosition = TablatureChordPosition(measure, tick)
+                    },
+                    onEditCell = { measure, tick, stringNumber ->
+                        editor.focus(measure)
+                        editingCell = TablatureCellPosition(measure, tick, stringNumber)
+                    },
+                    onAddTimedCell = cells::addCellNote,
+                    onExpandCell = { measure, tick, string, value ->
+                        editor.focus(measure)
+                        editingCell = TablatureCellPosition(measure, tick, string, value)
+                    },
+                    onInvalidFretInput = { maxFret ->
+                        Toast.makeText(context, resources.getString(R.string.score_fret_limit_hint, maxFret), Toast.LENGTH_SHORT).show()
+                    },
+                    maximumFret = maximumFret,
+                    measureFretLimits = fretLimits,
+                    header = inlineHeader,
+                    selectedRowFooter = if (multiSelect || performance) null else { measure ->
+                        SelectedMeasureFooter(
+                            tab = tab,
+                            measure = measure,
+                            capo = scoreCapo,
+                            referenceChordVoicings = referenceChordVoicings,
+                            hasClipboard = state.clipboard != null,
+                            canPlayFromMeasure = doc.tab != null && tabHasNotes && tuning.stringCount == 6,
+                            canDeleteMeasure = doc.tab != null,
+                            onEditCell = { position ->
+                                editor.focus(position.measure)
+                                editingCell = position
+                            },
+                            onEditChord = { editingChordPosition = it },
+                            onEditNumberedNotationMark = if (notationMode == TablatureNotationMode.NUMBERED_NOTATION) {
+                                { mark ->
+                                    editingNumberedNotationMark = mark
+                                    editingNumberedNotationMarkMeasure = measure
+                                }
+                            } else null,
+                            onEditInstruments = { openInstruments(setOf(it)) },
+                            onEnterMultiSelect = ::enterMultiSelect,
+                            onPasteAfter = measures::pasteMeasuresAfter,
+                            onPasteReplace = measures::pasteMeasuresReplace,
+                            onPlayFromMeasure = { playFrom(it - 1, false) },
+                            onRequestDeleteMeasure = { pendingDeleteMeasure = it }
+                        )
+                    },
+                    footer = if (performance) null else {
+                        {
+                            val addMeasureDescription = stringResource(R.string.score_add_measure)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(
+                                    onClick = ::appendMeasure,
+                                    modifier = Modifier.semantics { contentDescription = addMeasureDescription }
+                                ) {
+                                    WorkbenchGlyph(WorkbenchIcon.Plus, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(addMeasureDescription)
+                                }
+                            }
                         }
-                    } else null,
-                    onEditInstruments = { openInstruments(setOf(it)) },
-                    onEnterMultiSelect = ::enterMultiSelect,
-                    onPasteAfter = measures::pasteMeasuresAfter,
-                    onPasteReplace = measures::pasteMeasuresReplace,
-                    onPlayFromMeasure = { playFrom(it - 1, false) },
-                    onRequestDeleteMeasure = { pendingDeleteMeasure = it }
+                    }
                 )
-            },
-            footer = {
-                val addMeasureDescription = stringResource(R.string.score_add_measure)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(
-                        onClick = ::appendMeasure,
-                        modifier = Modifier.semantics { contentDescription = addMeasureDescription }
-                    ) { Text("+ ${stringResource(R.string.score_add_measure)}") }
-                }
-            })
-            if (!showReview && !multiSelect) practice?.let { plan ->
-                val round = maxOf(1, syncState.practiceRound, tick?.practiceRound ?: 0)
-                GlassSurface(Modifier.align(Alignment.BottomCenter).padding(bottom = staffPadding.calculateBottomPadding())) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text(stringResource(R.string.practice_status, plan.first + 1, plan.last + 1, round,
-                            plan.tempo(round - 1)), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        TextButton(::endPractice) { Text(stringResource(R.string.label_stop)) }
+            }
+            if (immersive) {
+                Surface(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = staffPadding.calculateTopPadding()),
+                    color = MaterialTheme.colorScheme.surface) {
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BoxWithConstraints(Modifier.weight(1f)) {
+                            val compactMode = maxWidth < 112.dp * LocalDensity.current.fontScale
+                            // Leave a full touch target before the first zoom control on split screens.
+                            val modeSize = if (maxWidth < 102.dp) Modifier.width(maxWidth) else Modifier
+                            ChipRow {
+                                transport?.takeIf { scorePlaying && it.canPause }?.let { player ->
+                                    WorkbenchIconButton(if (player.paused) WorkbenchIcon.Play else WorkbenchIcon.Pause,
+                                        stringResource(if (player.paused) R.string.ui_resume else R.string.transcribe_sync_pause),
+                                        filled = true) { audio.setPaused(player.id, !player.paused) }
+                                }
+                                if (loaded && !multiSelect) {
+                                    val title = stringResource(if (performance) R.string.ui_edit_score else R.string.ui_perform_score)
+                                    val toggle = { performance = !performance; feedback() }
+                                    if (compactMode) {
+                                        WorkbenchIconButton(if (performance) WorkbenchIcon.Edit else WorkbenchIcon.Perform,
+                                            title, modeSize, onClick = toggle)
+                                    } else {
+                                        FilterChip(performance, toggle, label = { Text(title) })
+                                    }
+                                }
+                                ZoomControls(zoom) { zoom = it }
+                            }
+                        }
+                        if (!performance) history()
+                        WorkbenchIconButton(if (playingHere) WorkbenchIcon.Stop else WorkbenchIcon.Play,
+                            stringResource(if (playingHere) R.string.label_stop else R.string.label_play),
+                            enabled = playingHere || (loaded && playable), filled = true, onClick = ::toggleScore)
+                        WorkbenchIconButton(WorkbenchIcon.Restore, stringResource(R.string.ui_exit_focus), onClick = ::exitFocus)
                     }
                 }
             }
+            if (!showReview && !multiSelect) practice?.let { plan ->
+                GlassSurface(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(bottom = maxOf(staffPadding.calculateBottomPadding(), imeBottom))
+                    .onSizeChanged { selectionBarHeight = it.height }) { practiceControls(plan) }
+            }
             if (showReview && doc.draft != null) {
                 GlassSurface(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .padding(bottom = staffPadding.calculateBottomPadding())
+                    .padding(bottom = maxOf(staffPadding.calculateBottomPadding(), imeBottom))
                     .onSizeChanged { selectionBarHeight = it.height }) {
                     Column(Modifier.padding(horizontal = 8.dp)) {
                         ReviewControls(reviewBars, pendingBars, editor::reviewed) { measure ->
@@ -1001,7 +1152,8 @@ internal fun ScoresPage(
             }
         }
     } else if (chords != null) {
-        controls()
+        projectHeader()
+        controls(false)
         val list = rememberLazyListState()
         val currentBar = tick?.barIndex?.takeIf { it in chords.bars.indices }
         val activeBarIndex = (selectedBar ?: 0).coerceIn(chords.bars.indices)
@@ -1124,16 +1276,19 @@ internal fun ScoresPage(
                 creatingAi = false
             }, dismiss = { creatingAi = false })
     }
-    if (transcribingAudio) {
-        AudioTranscribeDialog(tuning.id, tuning.openMidiNotes, scoreCapo, prefs.soundBank.maxPlayableFret,
-            onDismiss = { transcribingAudio = false },
-            onDraftReady = { score, cacheId, historyId, usedConfig ->
-                project.replace(Replacement(
-                    ScoreDocument(ScoreContent.Tab(score), tuning, scoreCapo).select(1),
-                    metadata = TablatureDraftMetadata(true, transcribeCacheId = cacheId,
-                        transcribeEditHistoryId = historyId), config = usedConfig))
-                transcribingAudio = false
-            })
+    val showTranscription = transcribingAudio && pageActive && exports.pending == null
+    ObserveTranscriptionResult(inbox, showTranscription) { id, imported, config ->
+        project.replace(Replacement(
+            imported.toScoreDocument().select(1), metadata = imported.draftMetadata,
+            config = config, transcriptionId = id
+        ))
+        transcribingAudio = false
+    }
+    if (showTranscription) {
+        AudioTranscribeDialog(
+            tuning.id, tuning.openMidiNotes, scoreCapo, prefs.soundBank.maxPlayableFret,
+            inbox = inbox, onDismiss = { transcribingAudio = false }
+        )
     }
     if (pageActive && pendingDeleteMeasure in 1..(doc.tab?.measureCount ?: 0)) {
         val measureToDelete = pendingDeleteMeasure

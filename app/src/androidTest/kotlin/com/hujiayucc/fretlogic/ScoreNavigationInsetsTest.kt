@@ -86,7 +86,7 @@ class ScoreNavigationInsetsTest {
 
             val toolbar = compose.onNodeWithContentDescription(activity.getString(R.string.label_settings))
             val navigation = compose.onNode(hasText(activity.getString(R.string.tab_scores)) and isSelectable())
-            val importButton = compose.onNodeWithText(activity.getString(R.string.score_import_title))
+            val practiceButton = compose.onNodeWithText(activity.getString(R.string.practice_title))
             val list = compose.onNodeWithContentDescription(activity.getString(R.string.view_tab))
             val firstSystem = compose.onNodeWithContentDescription(activity.getString(R.string.score_measure_range, 1, 2))
             val lastSystem = compose.onNodeWithContentDescription(activity.getString(R.string.score_measure_range, 39, 40))
@@ -97,23 +97,34 @@ class ScoreNavigationInsetsTest {
                 }
                 compose.waitForIdle()
                 list.performScrollToIndex(0)
+                val rail = compose.onRoot().fetchSemanticsNode().size.width >= with(compose.density) { 600.dp.roundToPx() }
                 val toolbarBounds = toolbar.fetchSemanticsNode().boundsInRoot
                 val navigationBounds = navigation.fetchSemanticsNode().boundsInRoot
-                importButton.assertIsDisplayed()
-                val importBounds = importButton.fetchSemanticsNode().boundsInRoot
-                assertTrue("$style import controls overlap the toolbar", importBounds.top >= toolbarBounds.bottom - 1)
-                assertTrue("$style import controls overlap navigation", importBounds.bottom <= navigationBounds.top + 1)
+                practiceButton.assertIsDisplayed()
+                val practiceBounds = practiceButton.fetchSemanticsNode().boundsInRoot
+                assertTrue("$style practice controls overlap the toolbar", practiceBounds.top >= toolbarBounds.bottom - 1)
+                if (rail) {
+                    assertTrue("$style practice controls overlap the rail", practiceBounds.left >= navigationBounds.right - 1)
+                } else {
+                    assertTrue("$style practice controls overlap navigation", practiceBounds.bottom <= navigationBounds.top + 1)
+                }
 
-                list.performScrollToIndex(0)
+                // Each staff row is keyed by the zero-based index of its first measure.
+                // The tool panel is a list header on phones and a separate column on tablets.
+                list.performScrollToKey(0)
                 firstSystem.assertIsDisplayed()
                 val firstBounds = firstSystem.fetchSemanticsNode().boundsInRoot
                 assertTrue("$style first system overlaps the toolbar", firstBounds.top >= toolbarBounds.bottom - 1)
 
-                list.performScrollToIndex(20)
+                list.performScrollToKey(38)
                 lastSystem.assertIsDisplayed()
                 val finalBounds = lastSystem.fetchSemanticsNode().boundsInRoot
                 assertTrue("$style final system overlaps the toolbar", finalBounds.top >= toolbarBounds.bottom - 1)
-                assertTrue("$style final system overlaps navigation", finalBounds.bottom <= navigationBounds.top + 1)
+                if (rail) {
+                    assertTrue("$style final system overlaps the rail", finalBounds.left >= navigationBounds.right - 1)
+                } else {
+                    assertTrue("$style final system overlaps navigation", finalBounds.bottom <= navigationBounds.top + 1)
+                }
             }
         } finally {
             compose.runOnUiThread {

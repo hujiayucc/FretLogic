@@ -62,6 +62,8 @@ data class WorkbenchPreferences(
     val backgroundMusic: Boolean = false,
     val dsdMode: DsdMode = DsdMode.NATIVE,
     val glassMotion: Boolean = true,
+    val hapticFeedback: Boolean = true,
+    val dismissedHints: Set<String> = emptySet(),
     val leftHanded: Boolean = false,
     val tuningId: String = "standard",
     val capo: Int = 0,
