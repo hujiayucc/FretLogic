@@ -10,6 +10,9 @@ import kotlin.math.min
 
 class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
 
+    private val harmonicIntervals = intArrayOf(12, 19, 24, 28, 31, 36)
+    private val onsetWindowSec = 0.038
+
     private fun effectiveStrength(n: RawNoteEvent): Float =
         if (n.onsetStrength > 0f) n.onsetStrength else n.confidence
 
@@ -42,41 +45,31 @@ class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
             PlayingStyle.FINGERSTYLE -> 0.42f
             PlayingStyle.AUTO, PlayingStyle.STRUMMING -> 0.52f
         }
-        val primaryHarmonics = setOf(12, 19, 24)
-        val upperHarmonics = setOf(28, 31, 36)
-
+        // groupBy preserves the pitch order and the chronological order within each pitch.
+        // A suppressed harmonic must never become a fundamental for a higher note.
+        val byPitch = filtered.indices.groupBy { filtered[it].midiPitch }
         val suppressed = BooleanArray(filtered.size)
-        for (i in filtered.indices) {
-            if (suppressed[i]) continue
-            val base = filtered[i]
-            for (j in (i + 1) until filtered.size) {
-                if (suppressed[j]) continue
-                val cand = filtered[j]
-                val diff = cand.midiPitch - base.midiPitch
-                if (diff <= 0) continue
-                if (diff > 36) break
-                if (diff !in primaryHarmonics && diff !in upperHarmonics) continue
-
-                val candStrength = effectiveStrength(cand)
-                val inWindow = abs(cand.startTimeSec - base.startTimeSec) <= 0.038 ||
-                    (cand.startTimeSec >= base.startTimeSec &&
-                        cand.startTimeSec <= base.endTimeSec &&
-                        (!cand.isOnsetAnchored || candStrength < 0.40f))
-                if (!inWindow) continue
-
-                if (diff in primaryHarmonics) {
-                    val keepAsChordTone = cand.isOnsetAnchored &&
-                        candStrength >= octaveKeepStrength &&
-                        cand.confidence >= 0.43f &&
-                        cand.confidence >= base.confidence * 0.60f
-                    if (!keepAsChordTone && cand.confidence < base.confidence * 0.90f) {
-                        suppressed[j] = true
-                    }
-                } else {
-                    val keepAsStrongUpper = candStrength >= 0.72f &&
-                        cand.confidence >= base.confidence * 0.80f
-                    if (!keepAsStrongUpper) {
-                        suppressed[j] = true
+        for ((pitch, bases) in byPitch) {
+            for (interval in harmonicIntervals) {
+                val candidates = byPitch[pitch + interval] ?: continue
+                var first = 0
+                for (i in bases) {
+                    if (suppressed[i]) continue
+                    val base = filtered[i]
+                    // Earlier candidates cannot overlap this or any later onset. The end
+                    // of a sustain, unlike its start, need not increase between notes.
+                    while (first < candidates.size &&
+                        base.startTimeSec - filtered[candidates[first]].startTimeSec > onsetWindowSec
+                    ) first++
+                    for (k in first until candidates.size) {
+                        val j = candidates[k]
+                        val cand = filtered[j]
+                        if (cand.startTimeSec - base.startTimeSec > onsetWindowSec &&
+                            cand.startTimeSec > base.endTimeSec
+                        ) break
+                        if (!suppressed[j] && isHarmonicGhost(base, cand, interval, octaveKeepStrength)) {
+                            suppressed[j] = true
+                        }
                     }
                 }
             }
@@ -135,6 +128,27 @@ class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
         }
 
         return enforcePolyphonyLimit(styleCleaned, maxVoices = stringCount)
+    }
+
+    private fun isHarmonicGhost(
+        base: RawNoteEvent,
+        cand: RawNoteEvent,
+        interval: Int,
+        octaveKeepStrength: Float
+    ): Boolean {
+        val strength = effectiveStrength(cand)
+        val inWindow = abs(cand.startTimeSec - base.startTimeSec) <= onsetWindowSec ||
+            (cand.startTimeSec >= base.startTimeSec && cand.startTimeSec <= base.endTimeSec &&
+                (!cand.isOnsetAnchored || strength < 0.40f))
+        if (!inWindow) return false
+
+        if (interval <= 24) {
+            val keepAsChordTone = cand.isOnsetAnchored && strength >= octaveKeepStrength &&
+                cand.confidence >= 0.43f && cand.confidence >= base.confidence * 0.60f
+            return !keepAsChordTone && cand.confidence < base.confidence * 0.90f
+        }
+        val keepAsStrongUpper = strength >= 0.72f && cand.confidence >= base.confidence * 0.80f
+        return !keepAsStrongUpper
     }
 
     private fun pruneStrumClusterNoise(sorted: List<RawNoteEvent>): List<RawNoteEvent> {

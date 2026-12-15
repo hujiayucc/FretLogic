@@ -31,6 +31,25 @@ class LightPipelineTest {
     }
 
     @Test
+    fun harmonicWindowsPreserveBoundariesAndSkipSuppressedFundamentals() {
+        val first = RawNoteEvent(41, 0.038, 0.50, 0.95f)
+        val second = RawNoteEvent(41, 1.0, 1.32, 0.95f)
+        val independent = RawNoteEvent(81, 0.01, 0.13, 0.50f)
+        val afterSustain = RawNoteEvent(65, 0.51, 0.70, 0.32f)
+        val beforeOnset = RawNoteEvent(53, 0.94, 1.12, 0.32f)
+        val raw = listOf(
+            second, first, independent, afterSustain, beforeOnset,
+            RawNoteEvent(53, 0.0, 0.12, 0.38f), // Exactly 38 ms early. Must not suppress 81.
+            RawNoteEvent(60, 0.50, 0.68, 0.32f), // Exactly at the end of the sustain.
+            RawNoteEvent(77, 1.03, 1.20, 0.56f)
+        )
+        assertEquals(
+            listOf(independent, first, afterSustain, beforeOnset, second),
+            cleaner.clean(raw, TranscriptionConfig())
+        )
+    }
+
+    @Test
     fun quantizerSplitsCrossBarSustainIntoTieAndMapsValidTablatureScore() {
         val config = TranscriptionConfig(
             tuningMidi = listOf(38, 45, 50, 55, 59, 64),
