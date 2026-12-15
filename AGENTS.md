@@ -58,7 +58,7 @@ FretLogic/
 
 ## 2. Toolchain & Host Environment
 
-- **Toolchain**: Gradle `9.9.3`, AGP `9.5.3`, Kotlin `2.5.0`, JDK `17` (Temurin 17 in CI), `compileSdk 37.2`, `minSdk 26`, `targetSdk 37`, `buildTools 37.0.0`, `ndk 27.0.12077973`, `cmake 3.22.1`, Compose BOM `2026.12.00` (Material 3 `1.5.0`), ONNX Runtime `1.32.0`, `jump3r 1.0.5`, `libusb 1.0.30`, `libFLAC 1.5.0`.
+- **Toolchain**: Gradle `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, JDK `17` (Temurin 17 in CI), `compileSdk 37.2`, `minSdk 26`, `targetSdk 37`, `buildTools 37.0.0`, `ndk 27.0.12077973`, `cmake 3.22.1`, Compose BOM `2026.12.00` (Material 3 `1.5.0`), ONNX Runtime `1.32.0`, `jump3r 1.0.5`, `libusb 1.0.30`, `libFLAC 1.5.0`.
 - **`:core:audio` native third-party archives**: `core/audio/src/main/cpp/CMakeLists.txt` verifies the SHA-256 checksums of upstream archives in `core/audio/src/main/cpp/third_party/` (`libusb.tar.bz2`, `flac.tar.xz`) before extracting them into the per-ABI build directory (never into source trees).
 - **`gradle.properties` ARM64 override**: `gradle.properties` sets `android.aapt2FromMavenOverride=/opt/arm64-build-tools/build-tools/aapt2` for Ubuntu ARM64 build hosts and `org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m`. On x86_64 Linux, macOS, or Windows, override on the CLI instead of editing `gradle.properties`:
   ```bash

@@ -151,7 +151,7 @@ FretLogic/
 - **端末内音声採譜**：ONNX Runtime Mobile `1.32.0`（16 KB ページアライン対応）、Spotify Basic Pitch（`Apache-2.0`）、SpeexDSP（`BSD-3-Clause`）、AndroidX WorkManager `2.12.0`、Media3 ExoPlayer `1.11.1`（選択式オンデマンド HTDemucs `MIT` ステム分離）
 - **Hi-Fi 音声・書き出し**：`libusb 1.0.30`（`LGPL-2.1+`、`libfretlogic_usb.so` として動的リンク）、`libFLAC 1.5.0`（`BSD-3-Clause`）、`jump3r 1.0.5`（`LGPL-2.1+`、MP3 エンコーダ）
 - **ネイティブビルド**：Android NDK `27.0.12077973`、CMake `3.22.1`（`:core:transcribe` JNI リサンプラおよび `:core:audio` ネイティブ USB / Hi-Fi エンジン用、すべて 16 KB ページアライン対応）
-- **ビルドシステム**：Gradle `9.9.3` / Android Gradle Plugin `9.5.3`
+- **ビルドシステム**：Gradle `9.9.4` / Android Gradle Plugin `9.5.3`
 
 ---
 

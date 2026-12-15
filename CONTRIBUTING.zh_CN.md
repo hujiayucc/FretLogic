@@ -53,7 +53,7 @@ FretLogic/
 
 ### 基础环境要求
 - **JDK**：Java 17（CI 使用 Temurin 17）
-- **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973` 与 `cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`，依赖版本统一收口在 `gradle/libs.versions.toml`）
+- **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973` 与 `cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.4`，依赖版本统一收口在 `gradle/libs.versions.toml`）
 - **Python 3**：用于运行 `scripts/` 下的本地校验与发布日志生成脚本
 - **Node.js** *（可选；使用 `scripts/copilot/` 需 `22.12+`）*：用于检查 `websize/js/app.js` 语法以及测试 `scripts/copilot/` 中的个人 GitHub Copilot USB 桥接
 - **宿主机原生与导出校验工具** *（Linux）*：Linux 下运行 `:core:transcribe:testDebugUnitTest`（通过 `buildHostTestResampler` 编译宿主机 SpeexDSP JNI）需要 `clang` 与 `clang++`；可选安装 `libusb`、`ffmpeg` 以运行 `scripts/verify_hifi.sh`，以及 Python 依赖 `mido`、`lxml`、`verovio` 以运行 `scripts/verify_score_exports.py`

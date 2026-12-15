@@ -53,7 +53,7 @@ FretLogic/
 
 ### 前提要件
 - **JDK**：Java 17（CI では Temurin 17 を使用）
-- **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973`、`cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`、バージョン定義は `gradle/libs.versions.toml` に一元化）
+- **Android SDK**：`platforms;android-37.2`、`build-tools;37.0.0`、`ndk;27.0.12077973`、`cmake;3.22.1`（AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.4`、バージョン定義は `gradle/libs.versions.toml` に一元化）
 - **Python 3**：`scripts/` 配下の検証およびリリースノート生成スクリプト実行に使用
 - **Node.js** *（任意、`scripts/copilot/` 利用時は `22.12+`）*：`websize/js/app.js` 編集時の構文チェックおよび `scripts/copilot/` の個人用 GitHub Copilot USB ブリッジ検証に使用
 - **ホスト向けネイティブ・書き出し検証ツール** *（Linux）*：Linux で `:core:transcribe:testDebugUnitTest`（`buildHostTestResampler` によるホスト向け SpeexDSP JNI ビルド）を実行するには `clang` と `clang++` が必要です。任意で `scripts/verify_hifi.sh` 用に `libusb`・`ffmpeg`、`scripts/verify_score_exports.py` 用に Python パッケージ `mido`・`lxml`・`verovio` を導入できます

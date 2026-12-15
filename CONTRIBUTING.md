@@ -53,7 +53,7 @@ FretLogic/
 
 ### Prerequisites
 - **JDK**: Java 17 (Temurin 17 in CI)
-- **Android SDK**: `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973`, and `cmake;3.22.1` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`; versions centralized in `gradle/libs.versions.toml`)
+- **Android SDK**: `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973`, and `cmake;3.22.1` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.4`; versions centralized in `gradle/libs.versions.toml`)
 - **Python 3**: Used by verification and release-notes scripts in `scripts/`
 - **Node.js** *(optional; `22.12+` for `scripts/copilot/`)*: Useful for syntax checking `websize/js/app.js` and testing the personal GitHub Copilot USB bridge in `scripts/copilot/`
 - **Host native & export validation tools** *(Linux)*: `clang` and `clang++` are required on Linux to run `:core:transcribe:testDebugUnitTest` (host SpeexDSP JNI build via `buildHostTestResampler`); optionally install `libusb` and `ffmpeg` for `scripts/verify_hifi.sh`, and Python packages `mido`, `lxml`, and `verovio` for `scripts/verify_score_exports.py`

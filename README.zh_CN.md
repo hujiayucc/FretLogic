@@ -151,7 +151,7 @@ FretLogic/
 - **端侧听曲扒谱**：ONNX Runtime Mobile `1.32.0`（16 KB 页对齐）、Spotify Basic Pitch（`Apache-2.0`）、SpeexDSP（`BSD-3-Clause`）、AndroidX WorkManager `2.12.0`、Media3 ExoPlayer `1.11.1`（可选按需 HTDemucs `MIT` 分轨模型）
 - **Hi-Fi 音频与导出**：`libusb 1.0.30`（`LGPL-2.1+`，动态链接为 `libfretlogic_usb.so`）、`libFLAC 1.5.0`（`BSD-3-Clause`）、`jump3r 1.0.5`（`LGPL-2.1+` MP3 编码）、可选 USB Host（`android.hardware.usb.host`）
 - **原生构建**：Android NDK `27.0.12077973`、CMake `3.22.1`（用于 `:core:transcribe` SpeexDSP JNI 重采样器与 `:core:audio` `libusb` / `libFLAC` Hi-Fi 原生库，全部 16 KB 页对齐）
-- **构建工具**：Gradle `9.9.3` / Android Gradle Plugin `9.5.3`
+- **构建工具**：Gradle `9.9.4` / Android Gradle Plugin `9.5.3`
 
 ---
 

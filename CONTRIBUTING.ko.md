@@ -53,7 +53,7 @@ FretLogic/
 
 ### 사전 요구 사항
 - **JDK**: Java 17 (CI는 Temurin 17 사용)
-- **Android SDK**: `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973`, `cmake;3.22.1` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.3`, 버전은 `gradle/libs.versions.toml`에서 통합 관리)
+- **Android SDK**: `platforms;android-37.2`, `build-tools;37.0.0`, `ndk;27.0.12077973`, `cmake;3.22.1` (AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.9.4`, 버전은 `gradle/libs.versions.toml`에서 통합 관리)
 - **Python 3**: `scripts/` 내 검증 및 릴리스 노트 생성 스크립트 실행에 사용
 - **Node.js** *(선택; `scripts/copilot/` 사용 시 `22.12+`)*: `websize/js/app.js` 문법 검사 및 `scripts/copilot/`의 개인용 GitHub Copilot USB 브리지 테스트에 사용
 - **호스트 네이티브 및 내보내기 검증 도구** *(Linux)*: Linux에서 `:core:transcribe:testDebugUnitTest`(`buildHostTestResampler`를 통한 호스트 SpeexDSP JNI 빌드)를 실행하려면 `clang`과 `clang++`가 필요합니다. 선택적으로 `scripts/verify_hifi.sh` 실행 시 `libusb`·`ffmpeg`, `scripts/verify_score_exports.py` 실행 시 Python 패키지 `mido`·`lxml`·`verovio`가 필요합니다

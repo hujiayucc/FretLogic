@@ -151,7 +151,7 @@ FretLogic/
 - **Audio-to-TAB en dispositivo**: ONNX Runtime Mobile `1.32.0` (alineado a páginas de 16 KB), Spotify Basic Pitch (`Apache-2.0`), SpeexDSP (`BSD-3-Clause`), AndroidX WorkManager `2.12.0`, Media3 ExoPlayer `1.11.1` (separación opcional bajo demanda HTDemucs `MIT`)
 - **Audio Hi-Fi y exportación**: `libusb 1.0.30` (`LGPL-2.1+`, enlazado dinámicamente como `libfretlogic_usb.so`), `libFLAC 1.5.0` (`BSD-3-Clause`), `jump3r 1.0.5` (`LGPL-2.1+`, codificador MP3)
 - **Compilación nativa**: Android NDK `27.0.12077973`, CMake `3.22.1` (remuestreador JNI de `:core:transcribe` y motor nativo USB/Hi-Fi de `:core:audio`, todos alineados a páginas de 16 KB)
-- **Sistema de compilación**: Gradle `9.9.3` / Android Gradle Plugin `9.5.3`
+- **Sistema de compilación**: Gradle `9.9.4` / Android Gradle Plugin `9.5.3`
 
 ---
 
