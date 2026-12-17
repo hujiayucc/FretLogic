@@ -76,49 +76,10 @@ class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
         }
         val deHarmonic = filtered.filterIndexed { idx, _ -> !suppressed[idx] }
 
-        // Open-string sympathetic resonance suppression
         val openPitches = config.tuningMidi.mapTo(hashSetOf()) { it + config.capoFret }
-        val deResonated = deHarmonic.filter { n ->
-            if (n.midiPitch !in openPitches) return@filter true
-            val str = effectiveStrength(n)
-            if ((n.isOnsetAnchored && str >= 0.38f) || n.confidence >= 0.45f) return@filter true
-            val maskedBySustain = deHarmonic.any { m ->
-                m.midiPitch != n.midiPitch &&
-                    m.confidence >= 0.55f &&
-                    m.startTimeSec + 0.05 < n.startTimeSec &&
-                    n.startTimeSec < m.endTimeSec
-            }
-            !maskedBySustain
-        }
-
-        // Onset-aware same-pitch fragment merge
+        val deResonated = suppressOpenStringResonance(deHarmonic, openPitches)
         val gapThreshold = if (config.playingStyle == PlayingStyle.STRUMMING) 0.060 else 0.045
-        val merged = mutableListOf<RawNoteEvent>()
-        deResonated.groupBy { it.midiPitch }.values.forEach { pitchGroup ->
-            val sorted = pitchGroup.sortedBy { it.startTimeSec }
-            var cur = sorted.first()
-            for (i in 1 until sorted.size) {
-                val next = sorted[i]
-                val gap = next.startTimeSec - cur.endTimeSec
-                val nextStrength = effectiveStrength(next)
-                val shouldMerge = if (!next.isOnsetAnchored) {
-                    gap < 0.220
-                } else {
-                    gap < gapThreshold && (nextStrength < 0.52f || next.confidence < 0.42f)
-                }
-                if (shouldMerge) {
-                    cur = cur.copy(
-                        endTimeSec = max(cur.endTimeSec, next.endTimeSec),
-                        confidence = max(cur.confidence, next.confidence),
-                        sourceIds = cur.sourceIds + next.sourceIds
-                    )
-                } else {
-                    merged += cur
-                    cur = next
-                }
-            }
-            merged += cur
-        }
+        val merged = mergeFragments(deResonated, gapThreshold)
 
         val timeSorted = merged.sortedWith(compareBy<RawNoteEvent> { it.startTimeSec }.thenBy { it.midiPitch })
         val styleCleaned = if (config.playingStyle == PlayingStyle.STRUMMING) {
@@ -128,6 +89,81 @@ class DefaultGuitarNoteCleaner : GuitarNoteCleaner {
         }
 
         return enforcePolyphonyLimit(styleCleaned, maxVoices = stringCount)
+    }
+
+    private fun suppressOpenStringResonance(
+        notes: List<RawNoteEvent>,
+        openPitches: Set<Int>
+    ): List<RawNoteEvent> {
+        val queries = mutableListOf<Int>()
+        for ((index, note) in notes.withIndex()) {
+            if (note.midiPitch !in openPitches || note.confidence >= 0.45f) continue
+            if (note.isOnsetAnchored && effectiveStrength(note) >= 0.38f) continue
+            queries += index
+        }
+        if (queries.isEmpty()) return notes
+        val sustains = notes.filterTo(mutableListOf()) { it.confidence >= 0.55f }
+        if (sustains.isEmpty()) return notes
+        queries.sortWith { a, b -> notes[a].startTimeSec.compareTo(notes[b].startTimeSec) }
+        sustains.sortWith { a, b -> a.startTimeSec.compareTo(b.startTimeSec) }
+
+        // A query excludes only its own pitch. Keep the latest two ends at distinct
+        // pitches. An expired maximum cannot hide a still-active shorter sustain.
+        var longest: RawNoteEvent? = null
+        var second: RawNoteEvent? = null
+        var cursor = 0
+        val masked = BooleanArray(notes.size)
+        for (index in queries) {
+            val note = notes[index]
+            // Preserve the addition and strict boundary even at floating-point ties.
+            while (cursor < sustains.size && sustains[cursor].startTimeSec + 0.05 < note.startTimeSec) {
+                val sustain = sustains[cursor++]
+                if (longest == null || sustain.endTimeSec > longest.endTimeSec) {
+                    if (sustain.midiPitch != longest?.midiPitch) second = longest
+                    longest = sustain
+                } else if (sustain.midiPitch != longest.midiPitch &&
+                    (second == null || sustain.endTimeSec > second.endTimeSec)
+                ) {
+                    second = sustain
+                }
+            }
+            val other = if (longest?.midiPitch == note.midiPitch) second else longest
+            masked[index] = other != null && note.startTimeSec < other.endTimeSec
+        }
+        return notes.filterIndexed { index, _ -> !masked[index] }
+    }
+
+    // Both suppression passes preserve pitch/start order, including equal onsets.
+    private fun mergeFragments(notes: List<RawNoteEvent>, gapThreshold: Double): List<RawNoteEvent> {
+        val merged = mutableListOf<RawNoteEvent>()
+        var i = 0
+        while (i < notes.size) {
+            val head = notes[i++]
+            var end = head.endTimeSec
+            var confidence = head.confidence
+            var ids: MutableList<Int>? = null
+            while (i < notes.size && notes[i].midiPitch == head.midiPitch) {
+                val next = notes[i]
+                val gap = next.startTimeSec - end
+                val shouldMerge = if (!next.isOnsetAnchored) {
+                    gap < 0.220
+                } else {
+                    gap < gapThreshold && (effectiveStrength(next) < 0.52f || next.confidence < 0.42f)
+                }
+                if (!shouldMerge) break
+                if (ids == null) ids = head.sourceIds.toMutableList()
+                ids.addAll(next.sourceIds)
+                end = max(end, next.endTimeSec)
+                confidence = max(confidence, next.confidence)
+                i++
+            }
+            merged += if (ids == null) head else head.copy(
+                endTimeSec = end,
+                confidence = confidence,
+                sourceIds = ids
+            )
+        }
+        return merged
     }
 
     private fun isHarmonicGhost(
