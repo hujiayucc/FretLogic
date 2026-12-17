@@ -203,17 +203,14 @@ dialog::backdrop{background:#10151bd9;backdrop-filter:blur(10px)}
 #zoom img{display:block;max-width:72vw;max-height:86dvh;margin:auto}
 #zoom figcaption{margin-top:12px;text-align:center}
 #zoom button{border-color:#ffffff52}
-#retryDownload{margin-top:16px;min-height:44px}
 #downloadTitle{font-size:1.8rem;padding-right:38px;letter-spacing:0}
 .version,#builds small,#builds p,#downloadStatus:not(:empty){color:var(--muted);font-size:.92rem;line-height:1.6;margin-top:6px}
 #builds section{padding:20px 0;border-top:1px solid var(--line);margin-top:20px}
 #builds section+section{margin-top:0}
 #builds .recommended{background:var(--shade);border:1px solid var(--edge);border-radius:16px;padding:16px}
 #builds .recommended p{color:var(--accent);font-weight:600}
-#builds .options{flex-wrap:wrap}
-#builds .options .btn{flex:auto}
-.options{display:flex;gap:10px;margin-top:16px}
-.options .btn{min-height:44px;padding:8px 16px;font-size:.95rem;text-align:center}
+.options{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.options .btn{flex:auto;min-height:44px;padding:8px 16px;font-size:.95rem;text-align:center}
 details{border-top:1px solid var(--line);padding:14px 0}
 section details{border-top:none;padding-bottom:0;font-size:.9rem;color:var(--muted)}
 summary{cursor:pointer}
@@ -224,7 +221,8 @@ code{display:block;margin-top:10px;font-size:.85rem;overflow-wrap:anywhere;line-
 .digest button:hover{background:var(--shade)}
 .copy-status{display:block;font-size:.88rem;color:var(--accent)}
 .copy-status:not(:empty){margin-top:6px}
-#builds .checksums{display:inline-block;color:var(--accent);margin-top:12px;text-decoration:underline;text-underline-offset:3px}
+.checksums{display:flex;flex-wrap:wrap;gap:12px 20px;margin-top:12px}
+.checksums a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .all{display:inline-block;color:var(--accent);padding-top:14px}
 @media(min-width:1601px){
  .art{width:1600px;left:50%;transform:translateX(-50%);mask-image:linear-gradient(180deg,#000 90%,transparent 100%),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-composite:intersect}

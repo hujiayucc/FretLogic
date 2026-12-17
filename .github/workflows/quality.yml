@@ -34,6 +34,10 @@ jobs:
           python3 -m pip install -r scripts/web_fonts_requirements.txt
           python3 -B scripts/verify_web_fonts.py
           python3 -B scripts/test_asset_checks.py
+      - name: Test website downloads in Chrome
+        run: |
+          python3 -m pip install playwright==1.62.0
+          python3 -B scripts/test_web_downloads.py
       - name: Prepare Android and JNI tools
         shell: bash
         run: |
