@@ -137,7 +137,10 @@
 <button class="close" data-label="lb_c" autofocus><i data-icon="close"></i></button>
 <h2 id="downloadTitle" data-t="dm_t"></h2>
 <p id="downloadStatus" role="status"></p>
-<button id="retryDownload" class="btn secondary" data-t="dm_retry" hidden></button>
+<div id="downloadFallback" class="options" hidden>
+<a class="btn primary" href="https://github.com/hujiayucc/FretLogic/releases/latest" data-t="dm_latest"></a>
+<button id="retryDownload" class="btn secondary" data-t="dm_retry"></button>
+</div>
 <div id="builds"></div>
 <a class="all" href="https://github.com/hujiayucc/FretLogic/releases" data-t="dm_all"></a>
 </dialog>

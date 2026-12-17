@@ -187,7 +187,7 @@ function downloadBase(value) {
   if (typeof value !== 'string' || !value.startsWith('https://')) return ''
   try {
     const url = new URL(value)
-    if (url.username || url.password || url.search || url.hash) return ''
+    if (url.username || url.password || /[?#]/.test(url.href)) return ''
     return url.href.endsWith('/') ? url.href : url.href + '/'
   } catch {
     return ''
@@ -212,13 +212,15 @@ function parseRelease(data) {
         (file.recommended != null && typeof file.recommended !== 'boolean')) return null
     seen.add(file.arch)
   }
-  return { ...data, githubBase, ossBase: downloadBase(data.ossBase) }
+  const ossBase = downloadBase(data.ossBase)
+  return { ...data, githubBase, ossBase: ossBase === githubBase ? '' : ossBase }
 }
 
 async function loadRelease() {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 5000)
+  let timeout
   try {
+    const controller = new AbortController()
+    timeout = setTimeout(() => controller.abort(), 5000)
     const response = await fetch('latest.json', {cache: 'no-cache', signal: controller.signal})
     return response.ok ? parseRelease(await response.json()) : null
   } catch {
@@ -298,16 +300,20 @@ function renderDownloads(release) {
     wrap.append(extra)
   }
   if (release.certSha256) wrap.append(digestDetails(t('dm_cert'), release.certSha256))
-  wrap.append(downloadLink((release.ossBase || release.githubBase) + 'SHA256SUMS.txt',
-    'SHA256SUMS.txt', 'checksums'))
+  const sums = element('div', '', 'checksums')
+  sums.append(downloadLink(release.githubBase + 'SHA256SUMS.txt', 'SHA256SUMS.txt (GitHub)'))
+  if (release.ossBase) {
+    sums.append(downloadLink(release.ossBase + 'SHA256SUMS.txt', 'SHA256SUMS.txt (OSS)'))
+  }
+  wrap.append(sums)
 }
 
 const downloadDialog = $('#downloads')
 const downloadStatus = $('#downloadStatus')
-const retryDownload = $('#retryDownload')
+const downloadFallback = $('#downloadFallback')
 let release
 function updateDownloadDialog() {
-  retryDownload.hidden = release !== null
+  downloadFallback.hidden = release !== null
   if (release) {
     downloadStatus.textContent = ''
     renderDownloads(release)
@@ -323,7 +329,7 @@ async function refreshDownloads() {
   release = await loadRelease()
   if (downloadDialog.open) updateDownloadDialog()
 }
-retryDownload.onclick = () => {
+$('#retryDownload').onclick = () => {
   if (release !== null) return
   downloadDialog.querySelector('.close').focus({preventScroll: true})
   refreshDownloads()
@@ -336,7 +342,6 @@ $$('[data-download]').forEach(link => {
     if (!downloadDialog.showModal) return
     event.preventDefault()
     if (downloadDialog.open) return
-    if (release === null) refreshDownloads()
     updateDownloadDialog()
     downloadDialog.showModal()
     downloadDialog.scrollTop = 0
