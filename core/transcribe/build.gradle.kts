@@ -128,6 +128,16 @@ tasks.withType<Test>().configureEach {
     dependsOn(buildHostTestResampler)
 }
 
+// Run separately from unit tests so JVM warmup and timing never affect CI assertions.
+tasks.register<JavaExec>("benchmarkNoteCleaner") {
+    group = "verification"
+    description = "Compare the reference and current note cleaners on synthetic note streams."
+    classpath = tasks.named<Test>("testDebugUnitTest").get().classpath
+    mainClass.set("com.hujiayucc.fretlogic.core.transcribe.NoteCleanerBenchmark")
+    minHeapSize = "256m"
+    maxHeapSize = "1536m"
+}
+
 dependencies {
     implementation(project(":core:theory"))
 
